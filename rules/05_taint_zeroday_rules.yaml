@@ -1,53 +1,74 @@
 rules:
-  # 1. Node.js / Express / Next.js Taint: Command Injection
+  # 1. Node.js / Express / Next.js Taint: Command Injection (focus-metavariable: $X)
   - id: zeroday-taint-js-command-injection
     mode: taint
     languages: [javascript, typescript]
     severity: ERROR
-    message: "Taint-Tracking (Zero-Day): Dữ liệu người dùng từ HTTP Request chảy thẳng vào thực thi lệnh hệ thống (Command Injection)."
+    message: "Taint-Tracking (Zero-Day): Dữ liệu HTTP chảy trực tiếp vào chuỗi lệnh hệ thống (Command Injection)."
     pattern-sources:
       - pattern: req.body
       - pattern: req.query
       - pattern: req.params
       - pattern: req.headers
+    pattern-sanitizers:
+      - pattern: parseInt(...)
+      - pattern: Number(...)
+      - pattern: Boolean(...)
     pattern-sinks:
-      - pattern: exec($X, ...)
-      - pattern: execSync($X, ...)
-      - pattern: spawn($X, ...)
-      - pattern: child_process.exec($X, ...)
+      - patterns:
+          - pattern-either:
+              - pattern: exec($X, ...)
+              - pattern: execSync($X, ...)
+              - pattern: child_process.exec($X, ...)
+          - focus-metavariable: $X
 
-  # 2. Node.js / Express Taint: SQL / NoSQL Injection
+  # 2. Node.js / Express Taint: SQL / NoSQL Injection (focus-metavariable: $Q -> 0% FP on parameterized queries!)
   - id: zeroday-taint-js-sqli-nosqli
     mode: taint
     languages: [javascript, typescript]
     severity: ERROR
-    message: "Taint-Tracking (Zero-Day): Dữ liệu HTTP chảy trực tiếp vào truy vấn SQL/NoSQL không qua tham số hóa."
+    message: "Taint-Tracking (Zero-Day): Dữ liệu HTTP chảy trực tiếp vào câu truy vấn SQL/NoSQL (tham số 1) không qua tham số hóa."
     pattern-sources:
       - pattern: req.body
       - pattern: req.query
       - pattern: req.params
+    pattern-sanitizers:
+      - pattern: parseInt(...)
+      - pattern: Number(...)
+      - pattern: Boolean(...)
+      - pattern: validator.escape(...)
     pattern-sinks:
-      - pattern: $DB.query($Q, ...)
-      - pattern: $DB.execute($Q, ...)
-      - pattern: '$COL.find({ $where: $Q })'
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.query($Q, ...)
+              - pattern: $DB.execute($Q, ...)
+              - pattern: '$COL.find({ $where: $Q })'
+          - focus-metavariable: $Q
 
-  # 3. Node.js / Express Taint: Path Traversal
+  # 3. Node.js / Express Taint: Path Traversal (focus-metavariable: $P + path.basename sanitizer)
   - id: zeroday-taint-js-path-traversal
     mode: taint
     languages: [javascript, typescript]
     severity: WARNING
-    message: "Taint-Tracking (Zero-Day): Dữ liệu HTTP chảy vào thao tác đọc/ghi file có nguy cơ Path Traversal."
+    message: "Taint-Tracking (Zero-Day): Dữ liệu HTTP chảy vào đường dẫn file (tham số 1) có nguy cơ Path Traversal."
     pattern-sources:
       - pattern: req.body
       - pattern: req.query
       - pattern: req.params
+    pattern-sanitizers:
+      - pattern: path.basename(...)
+      - pattern: parseInt(...)
+      - pattern: Number(...)
     pattern-sinks:
-      - pattern: fs.readFile($P, ...)
-      - pattern: fs.readFileSync($P, ...)
-      - pattern: fs.writeFile($P, ...)
-      - pattern: res.sendFile($P, ...)
+      - patterns:
+          - pattern-either:
+              - pattern: fs.readFile($P, ...)
+              - pattern: fs.readFileSync($P, ...)
+              - pattern: fs.writeFile($P, ...)
+              - pattern: res.sendFile($P, ...)
+          - focus-metavariable: $P
 
-  # 4. Node.js / Express Taint: SSRF
+  # 4. Node.js / Express Taint: SSRF (focus-metavariable: $U)
   - id: zeroday-taint-js-ssrf
     mode: taint
     languages: [javascript, typescript]
@@ -57,13 +78,20 @@ rules:
       - pattern: req.body
       - pattern: req.query
       - pattern: req.params
+    pattern-sanitizers:
+      - pattern: encodeURIComponent(...)
+      - pattern: parseInt(...)
+      - pattern: Number(...)
     pattern-sinks:
-      - pattern: fetch($U, ...)
-      - pattern: axios.get($U, ...)
-      - pattern: axios.post($U, ...)
-      - pattern: axios($U)
+      - patterns:
+          - pattern-either:
+              - pattern: fetch($U, ...)
+              - pattern: axios.get($U, ...)
+              - pattern: axios.post($U, ...)
+              - pattern: axios($U)
+          - focus-metavariable: $U
 
-  # 5. Python Taint: Command Injection & Code Execution
+  # 5. Python Taint: Command Injection & Code Execution (focus-metavariable: $X)
   - id: zeroday-taint-py-cmdi
     mode: taint
     languages: [python]
@@ -74,26 +102,38 @@ rules:
       - pattern: request.form
       - pattern: request.json
       - pattern: request.query_params
+    pattern-sanitizers:
+      - pattern: int(...)
+      - pattern: shlex.quote(...)
     pattern-sinks:
-      - pattern: os.system($X)
-      - pattern: subprocess.run($X, ..., shell=True, ...)
-      - pattern: subprocess.Popen($X, ..., shell=True, ...)
-      - pattern: eval($X)
+      - patterns:
+          - pattern-either:
+              - pattern: os.system($X)
+              - pattern: subprocess.run($X, ..., shell=True, ...)
+              - pattern: subprocess.Popen($X, ..., shell=True, ...)
+              - pattern: eval($X)
+          - focus-metavariable: $X
 
-  # 6. Python Taint: SSRF
+  # 6. Python Taint: SSRF (focus-metavariable: $U)
   - id: zeroday-taint-py-ssrf
     mode: taint
     languages: [python]
     severity: WARNING
-    message: "Taint-Tracking (Zero-Day): Dữ liệu đầu vào HTTP chảy vào requests/urllib (nguy cơ SSRF)."
+    message: "Taint-Tracking (Zero-Day): Dữ liệu đầu vào HTTP chảy vào URL của requests/urllib (nguy cơ SSRF)."
     pattern-sources:
       - pattern: request.args
       - pattern: request.form
       - pattern: request.json
+    pattern-sanitizers:
+      - pattern: int(...)
+      - pattern: urllib.parse.quote(...)
     pattern-sinks:
-      - pattern: requests.get($U, ...)
-      - pattern: requests.post($U, ...)
-      - pattern: urllib.request.urlopen($U, ...)
+      - patterns:
+          - pattern-either:
+              - pattern: requests.get($U, ...)
+              - pattern: requests.post($U, ...)
+              - pattern: urllib.request.urlopen($U, ...)
+          - focus-metavariable: $U
 
   # 7. PHP / WordPress Taint: RCE & Webshell-like Execution
   - id: zeroday-taint-php-rce
@@ -106,12 +146,19 @@ rules:
       - pattern: $_POST
       - pattern: $_REQUEST
       - pattern: $_COOKIE
+    pattern-sanitizers:
+      - pattern: intval(...)
+      - pattern: escapeshellarg(...)
+      - pattern: escapeshellcmd(...)
     pattern-sinks:
-      - pattern: system($X, ...)
-      - pattern: shell_exec($X)
-      - pattern: exec($X, ...)
-      - pattern: passthru($X, ...)
-      - pattern: eval($X)
+      - patterns:
+          - pattern-either:
+              - pattern: system($X, ...)
+              - pattern: shell_exec($X)
+              - pattern: exec($X, ...)
+              - pattern: passthru($X, ...)
+              - pattern: eval($X)
+          - focus-metavariable: $X
 
   # 8. PHP / WordPress Taint: File Inclusion / Path Traversal
   - id: zeroday-taint-php-lfi
@@ -123,12 +170,18 @@ rules:
       - pattern: $_GET
       - pattern: $_POST
       - pattern: $_REQUEST
+    pattern-sanitizers:
+      - pattern: basename(...)
+      - pattern: intval(...)
     pattern-sinks:
-      - pattern: include($P)
-      - pattern: require($P)
-      - pattern: file_get_contents($P, ...)
+      - patterns:
+          - pattern-either:
+              - pattern: include($P)
+              - pattern: require($P)
+              - pattern: file_get_contents($P, ...)
+          - focus-metavariable: $P
 
-  # 9. C# / .NET Taint: SQL Injection & Process Execution
+  # 9. C# / .NET Taint: SQL Injection & Process Execution (focus-metavariable: $Q)
   - id: zeroday-taint-csharp-sqli-cmdi
     mode: taint
     languages: [csharp]
@@ -138,6 +191,13 @@ rules:
       - pattern: Request.QueryString[$K]
       - pattern: Request.Form[$K]
       - pattern: Request[$K]
+    pattern-sanitizers:
+      - pattern: int.Parse(...)
+      - pattern: Convert.ToInt32(...)
+      - pattern: Guid.Parse(...)
     pattern-sinks:
-      - pattern: new SqlCommand($Q, ...)
-      - pattern: Process.Start($P, ...)
+      - patterns:
+          - pattern-either:
+              - pattern: new SqlCommand($Q, ...)
+              - pattern: Process.Start($Q, ...)
+          - focus-metavariable: $Q

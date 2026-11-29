@@ -193,11 +193,24 @@ def _gather_report_data(report_dir: Path):
         gl = []
     sg_raw = _load_json(report_dir / "03_semgrep_sast.json", {})
     sg = sg_raw.get("results", []) if isinstance(sg_raw, dict) else []
+    triage_map = enterprise_intel.load_triage()
     sg_norm = []
+    suppressed_count = 0
+    seen_fps = set()
     for r in sg:
         cid = r.get("check_id", "").split(".")[-1]
         raw_s = r.get("extra", {}).get("severity", "INFO")
         msg = r.get("extra", {}).get("message", "")
+        raw_path = r.get("path", "")
+        ln = r.get("start", {}).get("line", "")
+        ffp = enterprise_intel.finding_fingerprint("sast", cid, f"{raw_path}:{ln}")
+        if ffp in seen_fps:
+            continue
+        seen_fps.add(ffp)
+        t_status = triage_map.get(ffp, {}).get("status", "OPEN")
+        if t_status in ("FALSE_POSITIVE", "FIXED"):
+            suppressed_count += 1
+            continue
         sev = normalize_severity(raw_s, cid)
         cwe, cvss = get_cwe_cvss(cid, sev)
         sg_norm.append({
@@ -205,11 +218,12 @@ def _gather_report_data(report_dir: Path):
             "cwe": cwe,
             "cvss": cvss,
             "rule_id": cid,
-            "path": r.get("path", "").replace("/mnt/f/ERP-Audit-Lab/repo/", "").replace("/mnt/f/ERP-Audit-Lab/targets/", ""),
-            "line": r.get("start", {}).get("line", ""),
+            "path": raw_path.replace("/mnt/f/ERP-Audit-Lab/repo/", "").replace("/mnt/f/ERP-Audit-Lab/targets/", ""),
+            "line": ln,
             "message": msg,
             "solution": get_solution(cid, msg),
             "solution_html": get_solution_html(cid, msg, cwe),
+            "triage": t_status,
         })
     sev_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
     sg_norm.sort(key=lambda x: sev_order.get(x["severity"], 9))
@@ -297,6 +311,7 @@ def _gather_report_data(report_dir: Path):
             "sca_total": len(tr_items),
             "sca_crit_high": tr_crit,
             "kev_count": kev_count,
+            "suppressed_fp_fixed": suppressed_count,
         },
     }
 

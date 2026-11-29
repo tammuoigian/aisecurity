@@ -217,11 +217,17 @@ def detect_attack_paths(live_md: str, semgrep_norm: list, gitleaks: list, trivy_
         })
 
     if has_ioc:
+        is_win_os = "windows" in live_md.lower() and ("hotfix" in live_md.lower() or "runasppl" in live_md.lower())
+        contain = (
+            "SentinelOne Containment Playbook (Windows): 1) Stop-Process -Id <PID> -Force; 2) Disable-LocalUser -Name <user>; 3) New-NetFirewallRule -DisplayName 'Block-IOC' -Direction Outbound -RemoteAddress <IP> -Action Block."
+            if is_win_os else
+            "SentinelOne Containment Playbook (Linux): 1) sudo ufw insert 1 deny from <attacker_IP>; 2) sudo kill -9 <PID>; 3) sudo usermod -L <user>; 4) Cô lập & chụp bản sao bằng chứng DFIR trước khi xóa file."
+        )
         paths.append({
-            "severity": "CRITICAL" if any(k in live_md for k in ("IOC_WEBSHELL_SUSPECT", "IOC_LD_PRELOAD_FOUND", "IOC_CRYPTOMINER", "IOC_DELETED_BIN")) else "HIGH",
-            "title": "Dấu hiệu Xâm nhập / Persistence / Cryptominer (CrowdStrike Threat Hunting)",
-            "chain": "Phát hiện Webshell / Deleted-Binary / ld.so.preload / Cryptominer hoặc Unquoted Service Path / sudoers NOPASSWD",
-            "action": "Cách ly kiểm tra ngay các tiến trình & tệp được gắn cờ IOC_* trong Mục 8 (Live Threat Hunting) của báo cáo.",
+            "severity": "CRITICAL" if any(k in live_md for k in ("IOC_WEBSHELL_SUSPECT", "IOC_LD_PRELOAD_FOUND", "IOC_CRYPTOMINER", "IOC_DELETED_BIN", "IOC_DFIR_SHELL_HISTORY")) else "HIGH",
+            "title": "Dấu hiệu Xâm nhập / Persistence / DFIR IOC (CrowdStrike + Velociraptor + SentinelOne)",
+            "chain": "Phát hiện Webshell / Deleted-Binary / ld.so.preload / Cryptominer / DFIR Shell History hoặc Unquoted Service Path",
+            "action": contain,
         })
 
     if has_cloud_cred or has_exposed_admin:

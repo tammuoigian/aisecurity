@@ -205,6 +205,10 @@ for cf in /root/.aws/credentials /root/.kube/config /home/*/.aws/credentials /ho
   [ -f "$cf" ] && echo "IOC_CLOUD_CRED_EXPOSED: $cf ($(stat -c '%a' "$cf" 2>/dev/null))"
 done
 timeout 8s find /etc/systemd/system /usr/local/bin -maxdepth 2 -type f -mtime -7 2>/dev/null | head -n 15 | sed 's/^/  MODIFIED_7D: /' || true
+echo ""
+echo "[Velociraptor DFIR Artifacts: Suspicious Shell History & /etc/hosts Hijack]"
+timeout 6s grep -rnE "(curl\s+.*\|\s*(bash|sh)|wget\s+.*(/tmp|/dev/shm)|chmod\s+\+x\s+/tmp|nc\s+-e|/dev/tcp/)" /root/.bash_history /home/*/.bash_history 2>/dev/null | tail -n 10 | sed 's/^/IOC_DFIR_SHELL_HISTORY: /' || echo "  Shell history clean"
+grep -vE '^\s*(#|$|127\.|::1|fe00|ff0)' /etc/hosts 2>/dev/null | head -n 10 | sed 's/^/  HOSTS_ENTRY: /' || true
 echo '```'
 """
 
@@ -316,6 +320,8 @@ $f4625 = (Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625; StartTime
 Write-Output "Failed Logons (Event 4625, last 24h): $f4625"
 if ($f4625 -ge 30) { Write-Output "IOC_BRUTEFORCE_HIGH: $f4625 failed logon attempts in 24h" }
 Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4720; StartTime=(Get-Date).AddDays(-7)} -MaxEvents 10 -EA 0 | Select-Object TimeCreated, Message | Format-List | Out-String
+Write-Output "[Velociraptor DFIR Artifacts: Suspicious PowerShell History]"
+Get-ChildItem 'C:\Users\*\AppData\Roaming\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt' -EA 0 | Select-String -Pattern 'EncodedCommand|DownloadString|IEX|FromBase64String|mimikatz' -EA 0 | Select-Object -Last 10 Path, LineNumber, Line | Format-Table -AutoSize | Out-String
 Write-Output '```'
 """
 
