@@ -297,3 +297,77 @@ def compute_scan_delta(reports_root: Path, current_folder: Path) -> dict:
         "fixed_count": len(prev_fps - cur_fps),
         "persisting_count": len(cur_fps & prev_fps),
     }
+
+
+# ---------------------------------------------------------------------------
+# Module 6 (v6.0): Anti-AI-Attack Defense Pack (artex-global detections/ + SentinelOne)
+# ---------------------------------------------------------------------------
+def compute_anti_ai_defense(live_md: str = "", dast_md: str = "") -> dict:
+    """
+    Evaluate server readiness against autonomous multi-agent AI recon/attack frameworks
+    (inspired by artex-global detections/sigma, detections/suricata, docs/defense-en.md)
+    and generate ready-to-review Nginx/Sigma/SentinelOne Hyperautomation playbooks.
+    """
+    low_live = (live_md or "").lower()
+    low_dast = (dast_md or "").lower()
+    checks = []
+
+    def add(cid, title, status, weight, detail, fix):
+        checks.append({"id": cid, "title": title, "status": status, "weight": weight, "detail": detail, "fix": fix})
+
+    has_rate_limit = bool(re.search(r"limit_req_zone|limit_conn_zone|stick-table|rate-limit", low_live))
+    add("AI-DEF-01", "Giới hạn tốc độ chống AI Agent quét đa luồng (Rate Limiting)",
+        "PASS" if has_rate_limit else "WARN", 25,
+        "Đã cấu hình limit_req_zone / rate-limit trên Proxy/Web" if has_rate_limit else "Chưa thấy cấu hình Nginx limit_req_zone chống burst đa worker từ AI Agent",
+        "limit_req_zone $binary_remote_addr zone=ai_guard:10m rate=10r/s; limit_req zone=ai_guard burst=20 nodelay;")
+
+    has_waf_f2b = bool(re.search(r"modsecurity|fail2ban|crowdsec|wazuh", low_live))
+    add("AI-DEF-02", "WAF / Fail2Ban / SIEM chặn chuỗi 404/403 tốc độ cao",
+        "PASS" if has_waf_f2b else "WARN", 20,
+        "Phát hiện lớp phòng vệ ModSecurity / Fail2Ban / Wazuh" if has_waf_f2b else "Chưa xác nhận WAF/Fail2Ban tự động chặn IP dò đường dẫn (404 burst)",
+        "Bật Fail2Ban jail [nginx-botsearch] + quy tắc Sigma/Wazuh cảnh báo > 30 lỗi 404/403 trong 60 giây từ 1 IP.")
+
+    exposed_recon = bool(re.search(r"(\.env|\.git/head|swagger\.json|openapi\.json|graphql.*introspection|actuator/env)", low_dast))
+    add("AI-DEF-03", "Đóng bề mặt Recon nuôi Đồ thị AI Planner (/.env, /.git, Swagger, GraphQL)",
+        "FAIL" if exposed_recon else "PASS", 25,
+        "Phát hiện tệp/schema nhạy cảm lộ công khai [PROOF-VERIFIED] giúp AI Planner lập bản đồ tấn công" if exposed_recon else "Không phát hiện lộ /.env, /.git, Swagger hoặc GraphQL Introspection",
+        "Chặn cứng trên Nginx: location ~ /\\.(env|git) { deny all; } và tắt Swagger/GraphQL Introspection trên Production.")
+
+    ssh_hardened = not bool(re.search(r"permitrootlogin\s+yes|passwordauthentication\s+yes", low_live))
+    add("AI-DEF-04", "Chống AI Brute-Force SSH & Lộ cổng Quản trị",
+        "PASS" if ssh_hardened else "FAIL", 15,
+        "Không bật PermitRootLogin yes / PasswordAuthentication yes" if ssh_hardened else "SSH đang cho phép đăng nhập Root hoặc mật khẩu — mục tiêu hàng đầu của AI Agent",
+        "Đặt PermitRootLogin no, PasswordAuthentication no, MaxAuthTries 3 và giới hạn SSH qua VPN/IP quản trị.")
+
+    has_audit_log = bool(re.search(r"auditd|scriptblock|wazuh-agent|journald", low_live))
+    add("AI-DEF-05", "Khả năng ghi vết & Phát hiện hành vi (Auditd / ScriptBlock / Sigma)",
+        "PASS" if has_audit_log else "WARN", 15,
+        "Đã có nguồn log điều tra hành vi (Auditd/ScriptBlock/Wazuh)" if has_audit_log else "Khuyến nghị bật auditd (Linux) hoặc PowerShell ScriptBlock Logging (Windows) để dựng Storyline",
+        "Linux: apt install auditd; Windows: bật ScriptBlockLogging=1; nạp Sigma rule phát hiện AI recon burst.")
+
+    score = sum(c["weight"] if c["status"] == "PASS" else (c["weight"] // 2 if c["status"] == "WARN" else 0) for c in checks)
+    grade = "A" if score >= 90 else "B" if score >= 75 else "C" if score >= 60 else "D" if score >= 45 else "F"
+
+    sigma_rule = (
+        "title: Autonomous AI Agent High-Rate Web Recon Burst (artex-global Defense)\n"
+        "status: stable\n"
+        "logsource:\n"
+        "  category: webserver\n"
+        "detection:\n"
+        "  selection:\n"
+        "    sc-status:\n"
+        "      - 401\n"
+        "      - 403\n"
+        "      - 404\n"
+        "  condition: selection | count(cs-uri-stem) by c-ip > 30\n"
+        "  timeframe: 1m\n"
+        "level: high\n"
+    )
+    return {
+        "score": score,
+        "grade": grade,
+        "checks": checks,
+        "sigma_rule": sigma_rule,
+        "nginx_hardening": "limit_req_zone $binary_remote_addr zone=ai_guard:10m rate=10r/s;\nlimit_req zone=ai_guard burst=20 nodelay;\nlocation ~ /\\.(env|git|svn) { deny all; return 404; }",
+    }
+

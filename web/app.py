@@ -24,6 +24,9 @@ import sys as _sys
 _sys.path.insert(0, r"F:\ERP-Audit-Lab\scripts")
 import report_exporter
 import enterprise_intel
+import storyline_graph
+import agentic_verifier
+import purple_ai_hunter
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 LAB_ROOT = Path(r"F:\ERP-Audit-Lab")
@@ -299,7 +302,7 @@ def notify_scan_complete(title: str, report_tag: str):
         cis_s = f"{cis['score']}/100 ({cis['grade']})" if cis.get("available") else "N/A"
         dt_s = f"+{dt['new_count']} mới / -{dt['fixed_count']} đã vá" if dt.get("has_prev") else "Đợt đầu"
         msg = (
-            f"<b>[AI Security Audit v5.1] Cảnh báo Kiểm toán</b>\n"
+            f"<b>[AI Security Audit v6.0] Cảnh báo Kiểm toán</b>\n"
             f"• Tác vụ: <code>{title}</code>\n"
             f"• Báo cáo: <code>{report_tag}</code>\n"
             f"• Điểm CIS: <b>{cis_s}</b> | Wiz Attack Paths: <b>{len(aps)}</b>\n"
@@ -385,10 +388,10 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v5.1")
+app = FastAPI(title="AI Security Audit Platform v6.0")
 
 LOGIN_HTML = """<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v5.1</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v6.0</title>
 <style>
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}
 .card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:360px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
@@ -398,7 +401,7 @@ input{width:100%;box-sizing:border-box;padding:10px 12px;background:#0f172a;bord
 button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;border-radius:8px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}
 .err{color:#f87171;font-size:13px;margin-top:10px}
 </style></head><body><div class="card">
-<h1>AI Security Audit v5.1</h1>
+<h1>AI Security Audit v6.0</h1>
 <p>15 Ecosystems · Agentless SSH · 1-Line Push Collector (Port 2810)</p>
 <form method="post" action="/login">
 <label>Username</label><input name="username" value="admin" required>
@@ -407,7 +410,7 @@ button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;bo
 </form></div></body></html>"""
 
 MAIN_HTML = r"""<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v5.1 — Port 2810</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v6.0 — Port 2810</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:14px}
@@ -471,7 +474,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
 .md a,td a{color:#38bdf8;text-decoration:none} .md a:hover,td a:hover{text-decoration:underline}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v5.1 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">15 Hệ sinh thái</span></h1></div>
+  <div><h1>AI Security Audit v6.0 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">15 Hệ sinh thái</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -725,8 +728,32 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
         <button class="btn btn-danger" onclick="exportReport('pdf')">Xuất Báo cáo PDF (.pdf)</button>
         <button class="btn btn-green" onclick="exportReport('excel')">Xuất Báo cáo Excel (.xlsx — 5 Sheet)</button>
         <button class="btn btn-primary" onclick="exportReport('sbom')">Tải SBOM (CycloneDX JSON)</button>
+        <button class="btn btn-ai" onclick="buildStorylineGraph()">🕸️ Dựng Storyline Dual-Graph</button>
+        <button class="btn btn-ai" onclick="runAgenticVerify()">🛡️ AI Verify (Zero-FP)</button>
         <button class="btn btn-gray" onclick="delReportFolder()">Xóa đợt báo cáo này</button>
       </div>
+    </div>
+    <div class="card" style="border-color:#7c3aed;background:#0f172a">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+        <h2 style="margin:0;color:#c4b5fd">🟣 Purple AI Threat Hunter (Hỏi-Đáp Săn Mối Đe Dọa On-Premise)</h2>
+        <span class="badge" style="background:#4c1d95;color:#e9d5ff">SentinelOne Purple AI + ARTEX Guardrails · RTX 3050 VRAM-Aware</span>
+      </div>
+      <div class="row3" style="margin-bottom:8px">
+        <div style="grid-column:span 2"><label>Câu hỏi săn mối đe dọa (Tiếng Việt / Tiếng Anh)</label><input id="purpleQ" placeholder="VD: Tổng hợp mọi lỗ hổng CRITICAL/KEV đã xác thực và đề xuất 5 lệnh vá ưu tiên nhất?"></div>
+        <div><label>Model AI &amp; Phạm vi</label>
+          <div style="display:flex;gap:6px">
+            <select id="purpleModel" style="flex:1"><option value="qwen3-vl:8b">qwen3-vl:8b (Nhanh · 8GB VRAM)</option><option value="qwen3:30b-a3b">qwen3:30b-a3b (Sâu · MoE)</option><option value="deepseek-r1:14b">deepseek-r1:14b (Suy luận)</option></select>
+            <select id="purpleScope" style="width:130px"><option value="current">Báo cáo chọn</option><option value="all">5 BC gần nhất</option></select>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
+        <button class="btn btn-ai" onclick="runPurpleHunt()">🟣 Chạy Purple AI Hunt</button>
+        <button class="btn btn-gray" style="font-size:11.5px;padding:4px 9px" onclick="setPurplePreset('Tổng hợp các lỗ hổng CRITICAL, CISA KEV và phát hiện [PROOF-VERIFIED] quan trọng nhất kèm kế hoạch vá ưu tiên?')">Gợi ý: Top CRITICAL &amp; KEV</button>
+        <button class="btn btn-gray" style="font-size:11.5px;padding:4px 9px" onclick="setPurplePreset('Kiểm tra có dấu hiệu DFIR IOC, brute-force SSH, webshell hoặc cấu hình yếu chống AI Agent tấn công không?')">Gợi ý: Săn DFIR &amp; IOC</button>
+        <button class="btn btn-gray" style="font-size:11.5px;padding:4px 9px" onclick="setPurplePreset('Đề xuất các lệnh cô lập và hardening Nginx/Firewall an toàn (Human-in-the-Loop) để giảm rủi ro ngay?')">Gợi ý: Containment Playbook</button>
+      </div>
+      <div id="purpleOut" class="md hidden" style="background:#020617;border:1px solid #334155;border-radius:8px;padding:12px;margin-top:8px"></div>
     </div>
     <div id="repIntelBox" class="card hidden" style="border-color:#0284c7"></div>
     <div class="card"><div id="repContent" class="md">Chọn đợt báo cáo và file ở trên để xem chi tiết...</div></div>
@@ -1101,9 +1128,73 @@ async function loadReportSummary(folder){
       html += `<details style="margin-top:8px"><summary style="cursor:pointer;color:#93c5fd;font-weight:700">Chi tiết Chấm điểm CIS Scorecard (${cis.pass_count} PASS · ${cis.warn_count} WARN · ${cis.fail_count} FAIL)</summary><table style="margin-top:6px"><tr><th>Mã CIS</th><th>Tiêu chí</th><th>Kết quả</th><th>Chi tiết</th></tr>`
         + cis.checks.map(c=>`<tr><td><code>${c.id}</code></td><td>${c.name}</td><td><span class="sev-${c.status==='FAIL'?'CRITICAL':(c.status==='WARN'?'MEDIUM':'LOW')}">${c.status}</span></td><td>${c.detail}</td></tr>`).join('') + `</table></details>`;
     }
+    const aid = d.anti_ai_defense || {};
+    if(aid.checks && aid.checks.length){
+      html += `<details style="margin-top:8px"><summary style="cursor:pointer;color:#c4b5fd;font-weight:700">🛡️ Phòng thủ chống Tấn công AI Tự động (artex-global Defense Pack — Điểm: ${aid.score}/100 · Hạng ${aid.grade})</summary><table style="margin-top:6px"><tr><th>Mã</th><th>Tiêu chí Phòng vệ AI</th><th>Trạng thái</th><th>Khuyến nghị Hardening</th></tr>`
+        + aid.checks.map(c=>`<tr><td><code>${c.id}</code></td><td>${c.title}</td><td><span class="sev-${c.status==='FAIL'?'CRITICAL':(c.status==='WARN'?'MEDIUM':'LOW')}">${c.status}</span></td><td><code>${c.fix}</code></td></tr>`).join('')
+        + `</table><pre style="margin-top:6px;font-size:11.5px;background:#020617;padding:8px;border-radius:6px;overflow:auto">${aid.sigma_rule||''}</pre></details>`;
+    }
     box.innerHTML = html;
     box.classList.remove('hidden');
   } catch(e){ box.classList.add('hidden'); }
+}
+function setPurplePreset(q){
+  document.getElementById('purpleQ').value = q;
+  runPurpleHunt();
+}
+async function runPurpleHunt(){
+  const q = (document.getElementById('purpleQ').value || '').trim();
+  if(!q){ alert('Vui lòng nhập câu hỏi săn mối đe dọa!'); return; }
+  const model = document.getElementById('purpleModel').value || 'qwen3-vl:8b';
+  const scope = document.getElementById('purpleScope').value || 'current';
+  const folder = scope === 'current' ? (document.getElementById('repFolder').value || '') : '';
+  const out = document.getElementById('purpleOut');
+  out.classList.remove('hidden');
+  out.innerHTML = '<p style="color:#c4b5fd">🟣 Purple AI đang truy vấn kho bằng chứng bằng model <code>'+model+'</code> (tối ưu 8GB VRAM)...</p>';
+  try {
+    const r = await fetch('/api/ai/hunt', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question: q, folder: folder, model: model})
+    });
+    const d = await r.json();
+    if(!r.ok){ out.innerHTML = '<p style="color:#f87171">Lỗi: '+(d.detail||r.status)+'</p>'; return; }
+    out.innerHTML = '<div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Model: <code>'+d.model+'</code> · Thời gian: <b>'+d.elapsed_sec+'s</b> · Nguồn: <code>'+(d.scanned_folders||[]).join(', ')+'</code></div>' + d.answer_html;
+  } catch(e){
+    out.innerHTML = '<p style="color:#f87171">Lỗi kết nối Purple AI: '+e+'</p>';
+  }
+}
+async function buildStorylineGraph(){
+  const folder = document.getElementById('repFolder').value;
+  if(!folder){ alert('Chưa chọn đợt báo cáo!'); return; }
+  const out = document.getElementById('repContent');
+  out.innerHTML = '<p style="color:#38bdf8">🕸️ Đang dựng SentinelOne Storyline + ARTEX Dual-Graph cho <code>'+folder+'</code>...</p>';
+  const r = await fetch('/api/reports/'+encodeURIComponent(folder)+'/storyline', {method:'POST'});
+  const d = await r.json();
+  if(!r.ok){ alert('Lỗi: '+(d.detail||r.status)); return; }
+  await loadReportFiles();
+  const sel = document.getElementById('repFile');
+  for(const opt of sel.options){ if(opt.value === '09_storyline_dual_graph.md'){ sel.value = opt.value; break; } }
+  viewReportFile();
+}
+async function runAgenticVerify(){
+  const folder = document.getElementById('repFolder').value;
+  if(!folder){ alert('Chưa chọn đợt báo cáo!'); return; }
+  const model = document.getElementById('purpleModel').value || 'qwen3-vl:8b';
+  if(!confirm('Chạy ARTEX Defensive Planner-Worker (chỉ-đọc, chống báo động giả) cho '+folder+' bằng model '+model+'?')) return;
+  const out = document.getElementById('repContent');
+  out.innerHTML = '<p style="color:#fde047">🛡️ AI Verifier (Guardrails Read-Only, concurrency=1) đang xác minh từng phát hiện CRITICAL/HIGH bằng <code>'+model+'</code>...</p>';
+  const r = await fetch('/api/reports/'+encodeURIComponent(folder)+'/ai-verify', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({model: model, max_findings: 6})
+  });
+  const d = await r.json();
+  if(!r.ok){ alert('Lỗi: '+(d.detail||r.status)); return; }
+  await loadReportFiles();
+  const sel = document.getElementById('repFile');
+  for(const opt of sel.options){ if(opt.value === '09b_ai_verified_receipts.md'){ sel.value = opt.value; break; } }
+  viewReportFile();
 }
 async function setTriage(fp, sel){
   await fetch('/api/triage', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({fingerprint:fp, status:sel.value})});
@@ -1329,7 +1420,7 @@ def api_rotate_token(request: Request):
 def download_win_collector(request: Request, token: str = "", dl: int = 0):
     verify_collector_token(token)
     server_base = str(request.base_url).rstrip("/")
-    script = f"""# AI Security Audit v5.1 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
+    script = f"""# AI Security Audit v6.0 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
 $ErrorActionPreference = 'SilentlyContinue'
 $hostName = $env:COMPUTERNAME
 $work = Join-Path $env:TEMP ("ace_audit_" + $hostName + "_" + (Get-Random))
@@ -1413,9 +1504,9 @@ if (Test-Path 'C:\\Windows\\System32\\inetsrv\\config\\applicationHost.config') 
 }}
 $zip = "$work.zip"
 Compress-Archive -Path "$work\\*" -DestinationPath $zip -Force
-Write-Host "[AI Security Audit v5.1] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
+Write-Host "[AI Security Audit v6.0] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
 $resp = Invoke-RestMethod -Uri "{server_base}/api/collector/upload?token={token}&host=$hostName&os=windows" -Method Post -InFile $zip -ContentType "application/zip" -TimeoutSec 120
-Write-Host ("[AI Security Audit v5.1] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
+Write-Host ("[AI Security Audit v6.0] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
 Remove-Item $work, $zip -Recurse -Force -ErrorAction SilentlyContinue
 """
     hdrs = {"Content-Disposition": "attachment; filename=win_collector.ps1"} if dl else {}
@@ -1487,7 +1578,7 @@ done
 
 TGZ="${{WORK}}.tar.gz"
 tar -czf "$TGZ" -C "$WORK" .
-echo "[AI Security Audit v5.1] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
+echo "[AI Security Audit v6.0] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
 curl -fsS -X POST --data-binary @"$TGZ" -H "Content-Type: application/gzip" "{server_base}/api/collector/upload?token={token}&host=${{HOST}}&os=linux"
 echo ""
 rm -rf "$WORK" "$TGZ"
@@ -1764,12 +1855,19 @@ def api_report_summary(folder: str, request: Request):
     if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
         raise HTTPException(404, "Report folder not found")
     data = report_exporter._gather_report_data(d)
+    live_md = ""
+    for _fn in ("00_live_system_audit.md", "00_windows_live_audit.md"):
+        if (d / _fn).exists():
+            live_md += (d / _fn).read_text(encoding="utf-8", errors="ignore") + "\n"
+    dast_md = (d / "07b_proof_based_dast.md").read_text(encoding="utf-8", errors="ignore") if (d / "07b_proof_based_dast.md").exists() else ""
+    anti_ai = enterprise_intel.compute_anti_ai_defense(live_md, dast_md)
     return {
         "cis": data["cis"],
         "attack_paths": data["attack_paths"],
         "delta": data["delta"],
         "kev_count": data["kpi"]["kev_count"],
         "kpi": data["kpi"],
+        "anti_ai_defense": anti_ai,
     }
 
 @app.get("/api/reports/{folder}/{filename}")
@@ -1863,7 +1961,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v5.1]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v6.0]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -1909,7 +2007,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v5.1]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v6.0]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -2056,7 +2154,7 @@ def api_export_report(folder: str, fmt: str, request: Request):
     if fmt == "sbom":
         sbom = d / "08_sbom_cyclonedx.json"
         if not sbom.exists():
-            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v5.1 trở lên)")
+            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v6.0 trở lên)")
         return FileResponse(str(sbom), filename=f"SBOM_CycloneDX_{safe_name}.json", media_type="application/json")
     raise HTTPException(400, "Format must be pdf, excel, or sbom")
 
@@ -2132,6 +2230,45 @@ def api_retry_job(jid: str, request: Request):
         raise HTTPException(404, "Job steps not available for retry")
     new_jid = start_job(_clean_job_title(j["title"]) + " (Retry)", j["steps"], start_from=0)
     return {"ok": True, "job_id": new_jid}
+
+@app.post("/api/ai/hunt")
+async def api_purple_ai_hunt(request: Request):
+    require_auth(request)
+    body = await request.json()
+    question = (body.get("question") or "").strip()
+    if not question:
+        raise HTTPException(400, "Missing question")
+    folder = (body.get("folder") or "").strip()
+    model = (body.get("model") or "qwen3-vl:8b").strip()
+    try:
+        res = purple_ai_hunter.run_purple_ai_hunt(question, REPORTS_ROOT, folder_name=folder, model=model)
+        res["answer_html"] = markdown.markdown(res.get("answer_md", ""), extensions=["fenced_code", "tables"])
+        return res
+    except Exception as ex:
+        raise HTTPException(500, f"Purple AI Hunt error: {ex}")
+
+@app.post("/api/reports/{folder}/storyline")
+def api_build_storyline(folder: str, request: Request):
+    require_auth(request)
+    d = (REPORTS_ROOT / folder).resolve()
+    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    return storyline_graph.build_storyline_dual_graph(d)
+
+@app.post("/api/reports/{folder}/ai-verify")
+async def api_agentic_verify(folder: str, request: Request):
+    require_auth(request)
+    d = (REPORTS_ROOT / folder).resolve()
+    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    body = {}
+    try:
+        body = await request.json()
+    except Exception:
+        pass
+    model = (body.get("model") or "qwen3-vl:8b").strip()
+    max_f = max(1, min(12, int(body.get("max_findings") or 6)))
+    return agentic_verifier.verify_report_folder(d, model=model, max_findings=max_f)
 
 @app.post("/api/triage")
 async def api_set_triage(request: Request):

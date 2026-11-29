@@ -1,0 +1,179 @@
+"""
+purple_ai_hunter.py — AI Security Audit Platform v6.0
+SentinelOne Purple AI — On-Premise Natural Language Threat Hunter & Investigation Notebook
+
+Allows security teams to ask natural-language hunting questions in Vietnamese or English
+across one or multiple saved audit report folders. Builds a compact, evidence-grounded
+context pack (CIS Scorecard, Storylines, Proof-Based DAST, CISA KEV, DFIR IOCs, SAST/Trivy)
+and queries local Ollama (VRAM-aware routing: fast=qwen3-vl:8b / deep=qwen3:30b-a3b).
+"""
+import argparse
+import json
+import re
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+OLLAMA_DEFAULT = "http://127.0.0.1:11434"
+
+
+def _build_folder_digest(folder: Path) -> str:
+    parts = [f"=== BÁO CÁO: {folder.name} ==="]
+
+    # 1. Storyline Dual-Graph summary if present
+    sl_json = folder / "09_storyline_graph.json"
+    if sl_json.exists():
+        try:
+            sl = json.loads(sl_json.read_text("utf-8", "ignore"))
+            lines = [f"- Storylines ({len(sl.get('storylines', []))}):"]
+            for s in sl.get("storylines", [])[:5]:
+                lines.append(f"  * [{s['storyline_id']}][{s['severity']}] {s['title']} | Bằng chứng: {s['evidence_receipt'][:140]}")
+            parts.append("\n".join(lines))
+        except Exception:
+            pass
+
+    # 2. Proof-based DAST
+    dast_md = folder / "07b_proof_based_dast.md"
+    if dast_md.exists():
+        hits = re.findall(r"\[PROOF-VERIFIED\]\s*(.+)", dast_md.read_text("utf-8", "ignore"))
+        if hits:
+            parts.append("- Proof-Based DAST [PROOF-VERIFIED]:\n  * " + "\n  * ".join(hits[:6]))
+
+    # 3. DFIR & Live System IOCs
+    for fn in ("00_live_system_audit.md", "00_windows_live_audit.md"):
+        p = folder / fn
+        if p.exists():
+            txt = p.read_text("utf-8", "ignore")
+            iocs = sorted(set(re.findall(r"IOC_[A-Z0-9_]+|SSL_EXPIR[A-Z_]+|PermitRootLogin\s+yes", txt)))
+            if iocs:
+                parts.append(f"- Live OS / DFIR Indicators ({fn}): {', '.join(iocs[:10])}")
+
+    # 4. Gitleaks secrets count
+    gl_file = folder / "01_gitleaks_secrets.json"
+    if gl_file.exists():
+        try:
+            gl = json.loads(gl_file.read_text("utf-8", "ignore"))
+            if isinstance(gl, list) and gl:
+                sample = [f"{g.get('RuleID','')}@{Path(g.get('File','')).name}:{g.get('StartLine','')}" for g in gl[:5]]
+                parts.append(f"- Gitleaks Secrets: {len(gl)} (VD: {', '.join(sample)})")
+        except Exception:
+            pass
+
+    # 5. Trivy Critical/High CVEs
+    tr_file = folder / "02_trivy_sca.json"
+    if tr_file.exists():
+        try:
+            tr = json.loads(tr_file.read_text("utf-8", "ignore"))
+            crit, high = [], []
+            for res in tr.get("Results", []) or []:
+                for v in res.get("Vulnerabilities", []) or []:
+                    sev = (v.get("Severity") or "").upper()
+                    tag = f"{v.get('VulnerabilityID','')}({v.get('PkgName','')})"
+                    if sev == "CRITICAL":
+                        crit.append(tag)
+                    elif sev == "HIGH":
+                        high.append(tag)
+            if crit or high:
+                parts.append(f"- Trivy SCA/OS CVEs: {len(crit)} CRITICAL ({', '.join(crit[:5])}), {len(high)} HIGH ({', '.join(high[:4])})")
+        except Exception:
+            pass
+
+    # 6. Semgrep top errors
+    sg_file = folder / "03_semgrep_sast.json"
+    if sg_file.exists():
+        try:
+            sg = json.loads(sg_file.read_text("utf-8", "ignore")).get("results", []) or []
+            errs = [r for r in sg if (r.get("extra", {}).get("severity", "").upper() in ("ERROR", "CRITICAL"))]
+            if sg:
+                sample = [f"{r.get('check_id','').split('.')[-1]}@{Path(r.get('path','')).name}:{r.get('start',{}).get('line',0)}" for r in (errs or sg)[:5]]
+                parts.append(f"- Semgrep SAST/Taint: {len(sg)} tổng ({len(errs)} ERROR/CRITICAL) — VD: {', '.join(sample)}")
+        except Exception:
+            pass
+
+    # 7. AI Verified Receipts (v6.0)
+    av_file = folder / "09b_ai_verified_receipts.json"
+    if av_file.exists():
+        try:
+            av = json.loads(av_file.read_text("utf-8", "ignore"))
+            parts.append(f"- AI Verifier Stats: {json.dumps(av.get('stats', {}), ensure_ascii=False)}")
+        except Exception:
+            pass
+
+    return "\n".join(parts)
+
+
+def run_purple_ai_hunt(
+    question: str,
+    reports_root: Path,
+    folder_name: str = "",
+    model: str = "qwen3-vl:8b",
+    ollama_url: str = OLLAMA_DEFAULT,
+    max_folders: int = 5,
+) -> dict:
+    reports_root = Path(reports_root)
+    targets = []
+    if folder_name:
+        p = reports_root / folder_name
+        if p.is_dir():
+            targets = [p]
+    else:
+        if reports_root.exists():
+            targets = sorted([d for d in reports_root.iterdir() if d.is_dir()], key=lambda x: x.name, reverse=True)[:max_folders]
+
+    digests = [_build_folder_digest(d) for d in targets]
+    evidence_pack = "\n\n".join(digests)[:9500] if digests else "(Chưa có thư mục báo cáo nào trong kho dữ liệu.)"
+
+    prompt = (
+        "Bạn là **Purple AI Threat Hunter** của hệ thống AI Security Audit On-Premise (lấy cảm hứng từ SentinelOne Singularity Purple AI).\n"
+        "QUY TẮC BẮT BUỘC:\n"
+        "1. Chỉ trả lời dựa trên BẰNG CHỨNG THỰC TẾ có trong khối `<audit_evidence_lake>` bên dưới. Tuyệt đối KHÔNG bịa đặt CVE, IP hay tệp không có trong dữ liệu.\n"
+        "2. Trả lời bằng tiếng Việt rõ ràng, súc tích theo chuẩn **Investigation Notebook**:\n"
+        "   - **Kết luận nhanh (Verdict)**\n"
+        "   - **Bằng chứng trích dẫn (Cited Evidence)** (nêu rõ tên thư mục báo cáo, CVE/Rule/IOC)\n"
+        "   - **Hành động ưu tiên / Containment Playbook** (chỉ đề xuất lệnh phòng thủ an toàn để Admin duyệt).\n\n"
+        f"<audit_evidence_lake>\n{evidence_pack}\n</audit_evidence_lake>\n\n"
+        f"CÂU HỎI SĂN MỐI ĐE DỌA CỦA QUẢN TRỊ VIÊN:\n{question}\n"
+    )
+
+    t0 = datetime.now()
+    payload = json.dumps({
+        "model": model,
+        "prompt": prompt,
+        "stream": False,
+        "options": {"temperature": 0.15, "num_ctx": 8192},
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"{ollama_url.rstrip('/')}/api/generate",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=90) as resp:
+        raw = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    answer = re.sub(r"<think>[\s\S]*?</think>", "", (raw.get("response") or ""), flags=re.I).strip()
+    elapsed = round((datetime.now() - t0).total_seconds(), 2)
+
+    return {
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "question": question,
+        "model": model,
+        "elapsed_sec": elapsed,
+        "scanned_folders": [d.name for d in targets],
+        "answer_md": answer,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Purple AI Natural Language Threat Hunter (v6.0)")
+    ap.add_argument("--question", required=True)
+    ap.add_argument("--reports-root", required=True)
+    ap.add_argument("--folder", default="")
+    ap.add_argument("--model", default="qwen3-vl:8b")
+    ap.add_argument("--ollama-url", default=OLLAMA_DEFAULT)
+    args = ap.parse_args()
+    res = run_purple_ai_hunt(args.question, Path(args.reports_root), args.folder, args.model, args.ollama_url)
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

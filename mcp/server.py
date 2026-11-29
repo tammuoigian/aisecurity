@@ -156,6 +156,16 @@ def aisec_triage_finding(fingerprint: str, status: str) -> dict:
     """Update DefectDojo finding lifecycle status. status must be one of: OPEN, IN_PROGRESS, FIXED, FALSE_POSITIVE, RISK_ACCEPTED."""
     return _api("POST", "/api/triage", {"fingerprint": fingerprint, "status": status.upper()})
 
+@mcp.tool()
+def aisec_purple_hunt(question: str, folder: str = "", model: str = "qwen3-vl:8b") -> dict:
+    """Run SentinelOne Purple AI-style natural language threat hunting across saved audit reports using local Ollama (evidence-backed Investigation Notebook)."""
+    return _api("POST", "/api/ai/hunt", {"question": question, "folder": folder, "model": model}, timeout=95)
+
+@mcp.tool()
+def aisec_storyline_graph(folder: str) -> dict:
+    """Build SentinelOne Storyline + ARTEX Dual-Graph (Asset Graph + Causal Storylines with Containment Playbooks) for a report folder."""
+    return _api("POST", f"/api/reports/{urllib.parse.quote(folder)}/storyline", timeout=30)
+
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
