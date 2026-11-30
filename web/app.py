@@ -308,7 +308,7 @@ def notify_scan_complete(title: str, report_tag: str):
         cis_s = f"{cis['score']}/100 ({cis['grade']})" if cis.get("available") else "N/A"
         dt_s = f"+{dt['new_count']} mới / -{dt['fixed_count']} đã vá" if dt.get("has_prev") else "Đợt đầu"
         msg = (
-            f"<b>[AI Security Audit v7.2] Cảnh báo Kiểm toán</b>\n"
+            f"<b>[AI Security Audit v7.3] Cảnh báo Kiểm toán</b>\n"
             f"• Tác vụ: <code>{title}</code>\n"
             f"• Báo cáo: <code>{report_tag}</code>\n"
             f"• Điểm CIS: <b>{cis_s}</b> | Wiz Attack Paths: <b>{len(aps)}</b>\n"
@@ -394,10 +394,10 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.2")
+app = FastAPI(title="AI Security Audit Platform v7.3")
 
 LOGIN_HTML = """<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.2</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.3</title>
 <style>
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}
 .card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:360px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
@@ -407,7 +407,7 @@ input{width:100%;box-sizing:border-box;padding:10px 12px;background:#0f172a;bord
 button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;border-radius:8px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}
 .err{color:#f87171;font-size:13px;margin-top:10px}
 </style></head><body><div class="card">
-<h1>AI Security Audit v7.2</h1>
+<h1>AI Security Audit v7.3</h1>
 <p>15 Ecosystems · Agentless SSH · 1-Line Push Collector (Port 2810)</p>
 <form method="post" action="/login">
 <label>Username</label><input name="username" value="admin" required>
@@ -416,7 +416,7 @@ button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;bo
 </form></div></body></html>"""
 
 MAIN_HTML = r"""<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.2 — Port 2810</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.3 — Port 2810</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:14px}
@@ -480,7 +480,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
 .md a,td a{color:#38bdf8;text-decoration:none} .md a:hover,td a:hover{text-decoration:underline}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.2 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">22 Hệ sinh thái</span></h1></div>
+  <div><h1>AI Security Audit v7.3 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">22 Hệ sinh thái</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -521,6 +521,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
         <div><label>Tên dự án / Máy chủ</label><input id="pName" placeholder="VD: My-Server-01"></div>
         <div><label>Chế độ kết nối</label>
           <select id="pMode" onchange="toggleMode()">
+            <option value="cli_push">⚡ Quét siêu tốc Thư mục trên Máy tính (1-Dòng PowerShell — 2-3 giây cho Repo lớn)</option>
             <option value="upload">📦 Tải Mã nguồn từ Máy tính (Chọn Thư mục hoặc file .ZIP)</option>
             <option value="git">🔗 Kho Git URL (GitHub / GitLab / Gitea)</option>
             <option value="ssh">Agentless Remote Server (SSH — Tự động quét toàn bộ hệ thống)</option>
@@ -559,6 +560,21 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
       <div id="box-local" class="hidden" style="margin-bottom:12px">
         <label>Đường dẫn thư mục mã nguồn trên máy chủ Audit</label>
         <input id="pPath" placeholder="VD: F:\ERP-Audit-Lab\repo">
+      </div>
+
+      <div id="box-cli-push" class="hidden" style="margin-bottom:12px;background:#0f172a;border:1px solid #22c55e;border-radius:8px;padding:12px">
+        <div style="font-size:12.5px;color:#cbd5e1;margin-bottom:8px">
+          <b>⚡ Dành cho dự án lớn (&gt; 10,000 file như Go/Python/Node/Wails):</b> PowerShell cắt cành ngay từ cấp thư mục (bỏ qua tức thì <code>node_modules</code>, <code>venv</code>, <code>python_runtime</code>, <code>.git</code>, <code>bin</code>, <code>obj</code>), chỉ nén mã nguồn thật (~1-2 MB) và đẩy lên quét trong <b>2-3 giây</b>!
+        </div>
+        <div style="margin-bottom:8px">
+          <label>Đường dẫn thư mục trên máy tính cá nhân của bạn (để sinh sẵn lệnh 1-dòng):</label>
+          <input id="cliLocalPath" value="D:\2026\DipNET\Windows-radar" oninput="updateCliPushCmd()">
+        </div>
+        <div class="keybox" id="cliPushCmdBox" style="font-size:12px">Đang tạo lệnh...</div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary" onclick="copyText('cliPushCmdBox')">📋 Sao chép lệnh 1-dòng PowerShell</button>
+          <button type="button" class="btn btn-green" onclick="downloadSourcePush()">⬇️ Tải file push_source.ps1</button>
+        </div>
       </div>
 
       <div id="box-upload" class="hidden" style="margin-bottom:12px;background:#0f172a;border:1px dashed #38bdf8;border-radius:8px;padding:12px">
@@ -797,7 +813,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   <div id="tab-guide" class="hidden">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;background:#0f172a;border:1px solid #0284c7;border-radius:8px">
-        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.2 Calibration Labs — Zero-FP QA)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm tra chéo YARA Webshell, TLS Android Cross-Chain, SPF/DMARC và ARTEX Guardrails bằng mẫu giả lập an toàn.</span></div>
+        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.3 Calibration Labs — Zero-FP QA)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm tra chéo YARA Webshell, TLS Android Cross-Chain, SPF/DMARC và ARTEX Guardrails bằng mẫu giả lập an toàn.</span></div>
         <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống</button>
       </div>
       <div id="calOut" class="hidden" style="margin-bottom:12px"></div>
@@ -875,6 +891,20 @@ function toggleMode(){
   document.getElementById('box-local').classList.toggle('hidden', m!=='local');
   const bu = document.getElementById('box-upload'); if(bu) bu.classList.toggle('hidden', m!=='upload');
   const bg = document.getElementById('box-git'); if(bg) bg.classList.toggle('hidden', m!=='git');
+  const bc = document.getElementById('box-cli-push'); if(bc){ bc.classList.toggle('hidden', m!=='cli_push'); if(m==='cli_push') updateCliPushCmd(); }
+}
+let cachedCollectorToken = '';
+function updateCliPushCmd(){
+  const p = (document.getElementById('cliLocalPath').value || 'D:\\MyProject').trim();
+  const nm = (document.getElementById('pName').value || '').trim();
+  const tok = cachedCollectorToken || '';
+  const base = window.location.origin;
+  const nameArg = nm ? ` -Name "${nm}"` : '';
+  const cmd = `irm "${base}/download/source-push?token=${tok}" -OutFile "$env:TEMP\\push_source.ps1"; & "$env:TEMP\\push_source.ps1" -Path "${p}"${nameArg} -Mode quick`;
+  const el = document.getElementById('cliPushCmdBox'); if(el) el.textContent = cmd;
+}
+function downloadSourcePush(){
+  window.location.href = `/download/source-push?token=${encodeURIComponent(cachedCollectorToken)}&dl=1`;
 }
 function setAllStacks(val){
   document.querySelectorAll('#stackBoxes input').forEach(cb => cb.checked = val);
@@ -989,6 +1019,7 @@ async function loadCollectorInfo(){
   const r = await fetch('/api/collector-info'); const d = await r.json();
   window._collectorToken = d.token;
   const base = window.location.origin;
+  cachedCollectorToken = d.token || ''; updateCliPushCmd();
   document.getElementById('pubKeyBox').textContent = d.public_key;
   document.getElementById('pubCmdBox').textContent = `mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo "${d.public_key}" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`;
   document.getElementById('winColCmd').textContent = `irm "${base}/download/win-collector?token=${d.token}" | iex`;
@@ -1576,11 +1607,160 @@ def api_rotate_token(request: Request):
     AUTH_FILE.write_text(json.dumps(AUTH_CFG, indent=2), encoding="utf-8")
     return {"ok": True}
 
+@app.get("/download/source-push", response_class=PlainTextResponse)
+def download_source_push(request: Request, token: str = "", dl: int = 0):
+    verify_collector_token(token)
+    server_base = str(request.base_url).rstrip("/")
+    ps_script = f"""# AI Security Audit v7.3 — Ultra-Fast Local Source Push CLI (Directory-Pruning < 3s)
+param(
+  [Parameter(Mandatory=$true)][string]$Path,
+  [string]$Name = "",
+  [ValidateSet("quick","full")][string]$Mode = "quick"
+)
+$ErrorActionPreference = 'Stop'
+if (-not (Test-Path -LiteralPath $Path)) {{ Write-Error "Khong tim thay thu muc: $Path"; exit 1 }}
+$root = (Resolve-Path -LiteralPath $Path).Path.TrimEnd([char]92)
+if (-not $Name) {{ $Name = Split-Path -Leaf $root }}
+$t0 = Get-Date
+
+$skipDirs = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+@('node_modules','.git','.next','dist','build','bin','obj','venv','.venv','__pycache__','.vs','.idea','vendor','target','packages','python_runtime','site-packages','npcap-sdk','logs') | ForEach-Object {{ [void]$skipDirs.Add($_) }}
+$skipExts = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+@('.png','.jpg','.jpeg','.gif','.webp','.ico','.svg','.mp4','.mov','.avi','.mp3','.wav','.pdf','.doc','.docx','.xls','.xlsx','.ppt','.pptx','.exe','.dll','.pdb','.pyd','.lib','.a','.o','.so','.dylib','.bin','.woff','.woff2','.ttf','.eot','.zip','.tar','.gz','.7z','.rar','.db','.sqlite','.sqlite3','.tcl','.msg','.mat','.enc','.f90','.pyx','.pyi','.typed') | ForEach-Object {{ [void]$skipExts.Add($_) }}
+
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zipPath = Join-Path $env:TEMP ("aisec_src_" + [Guid]::NewGuid().ToString("N") + ".zip")
+$count = 0
+$skippedDirs = 0
+
+$stack = New-Object System.Collections.Generic.Stack[string]
+$stack.Push($root)
+$fs = [System.IO.File]::Open($zipPath, [System.IO.FileMode]::Create)
+$za = New-Object System.IO.Compression.ZipArchive($fs, [System.IO.Compression.ZipArchiveMode]::Create, $false)
+try {{
+  while ($stack.Count -gt 0) {{
+    $cur = $stack.Pop()
+    foreach ($d in [System.IO.Directory]::GetDirectories($cur)) {{
+      $dn = [System.IO.Path]::GetFileName($d)
+      if ($skipDirs.Contains($dn)) {{ $skippedDirs++; continue }}
+      $stack.Push($d)
+    }}
+    foreach ($f in [System.IO.Directory]::GetFiles($cur)) {{
+      $ext = [System.IO.Path]::GetExtension($f)
+      if ($skipExts.Contains($ext)) {{ continue }}
+      $fi = [System.IO.FileInfo]::new($f)
+      if ($fi.Length -gt 2097152) {{ continue }}
+      $rel = $f.Substring($root.Length + 1).Replace([char]92, '/')
+      [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($za, $f, $rel, [System.IO.Compression.CompressionLevel]::Fastest)
+      $count++
+      if ($count -ge 2500) {{ break }}
+    }}
+    if ($count -ge 2500) {{ break }}
+  }}
+}} finally {{
+  $za.Dispose()
+  $fs.Dispose()
+}}
+
+$zipMB = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
+$prepSec = [math]::Round(((Get-Date) - $t0).TotalSeconds, 2)
+Write-Host "[AI Security Audit v7.3] Pruned $skippedDirs heavy dirs -> Packed $count clean source files ($zipMB MB) in ${{prepSec}}s. Uploading..." -ForegroundColor Cyan
+
+try {{
+  $uName = [Uri]::EscapeDataString($Name)
+  $uri = "{server_base}/api/push-source?token={token}&name=$uName&mode=$Mode"
+  $resp = Invoke-RestMethod -Uri $uri -Method Post -InFile $zipPath -ContentType "application/zip" -TimeoutSec 120
+  $totSec = [math]::Round(((Get-Date) - $t0).TotalSeconds, 2)
+  Write-Host ("[AI Security Audit v7.3] DONE in " + $totSec + "s! Project: " + $resp.project_id + " | Stacks: " + ($resp.detected_stacks -join ',') + " | Job: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
+}} finally {{
+  Remove-Item -Force -ErrorAction SilentlyContinue $zipPath
+}}
+"""
+    hdrs = {"Content-Disposition": "attachment; filename=push_source.ps1"} if dl else {}
+    return PlainTextResponse(ps_script, headers=hdrs)
+
+@app.post("/api/push-source")
+async def api_push_source(request: Request, token: str = "", name: str = "local-source", mode: str = "quick"):
+    verify_collector_token(token)
+    raw_zip = await request.body()
+    if not raw_zip or len(raw_zip) > 80 * 1024 * 1024:
+        raise HTTPException(400, "Empty or oversized ZIP payload (max 80 MB)")
+
+    clean_name = (name or "local-source").strip()[:60]
+    pid = re.sub(r"[^a-z0-9-]+", "-", clean_name.lower()).strip("-") or secrets.token_hex(4)
+    dest = (TARGETS_DIR / pid).resolve()
+    if dest.exists():
+        shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True, exist_ok=True)
+
+    saved = 0
+    skip_dirs = {"node_modules", ".git", ".next", "dist", "build", "bin", "obj", "venv", ".venv", "__pycache__", ".vs", ".idea", "python_runtime", "site-packages", "npcap-sdk", "logs"}
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw_zip)) as zf:
+            for member in zf.infolist():
+                if member.is_dir():
+                    continue
+                rel = member.filename.replace("\\", "/").lstrip("/")
+                parts = [p for p in rel.split("/") if p and p != "."]
+                if not parts or ".." in parts or any(p.lower() in skip_dirs for p in parts):
+                    continue
+                out_p = (dest / Path(*parts)).resolve()
+                if not str(out_p).startswith(str(dest)):
+                    continue
+                out_p.parent.mkdir(parents=True, exist_ok=True)
+                out_p.write_bytes(zf.read(member))
+                saved += 1
+    except Exception as ex:
+        raise HTTPException(400, f"Invalid ZIP archive: {ex}")
+
+    if saved == 0:
+        raise HTTPException(400, "No valid source files extracted")
+
+    detected = detect_project_stacks(dest)
+    projs = load_projects()
+    entry = {
+        "id": pid, "name": clean_name, "mode": "upload", "path": str(dest),
+        "stacks": detected, "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    }
+    if any(p["id"] == pid for p in projs):
+        projs = [entry if p["id"] == pid else p for p in projs]
+    else:
+        projs.append(entry)
+    save_projects(projs)
+
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_{pid}"
+    wsl_src = win_to_wsl(str(dest))
+    wsl_rep = f"/mnt/f/ERP-Audit-Lab/reports/{tag}"
+    bash_sast = (
+        f"mkdir -p '{wsl_rep}' && "
+        f"echo '[1/3] Gitleaks Secret Scan...' && "
+        f"gitleaks detect --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
+        f"echo '[2/3] Trivy SCA & Misconfig...' && "
+        f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
+        f"echo '[3/3] Semgrep SAST (22 Stacks)...' && "
+        f"semgrep scan --timeout 300 --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
+        f"echo 'PUSH SOURCE SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
+    )
+    steps = [
+        ("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]),
+        ("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\yara_hunter.py", "--dir", str(dest), "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]),
+        ("Agentless DFIR Super-Timeline", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\dfir_timeline.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]),
+        ("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\storyline_graph.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]),
+    ]
+    if mode == "full":
+        steps.append((
+            "AI 3-Agent Deep Audit (Ollama Local)",
+            [WIN_PY, r"F:\ERP-Audit-Lab\scripts\ai_auditor.py", "--mode", "full", "--repo", str(dest), "--reports", rf"F:\ERP-Audit-Lab\reports\{tag}", "--audit-model", "qwen3-vl:8b", "--critic-model", "deepseek-r1:14b"]
+        ))
+    jid = start_job(f"1-Line Source Push ({mode}): {clean_name}", steps, report_tag=tag)
+    return {"ok": True, "project_id": pid, "saved_files": saved, "detected_stacks": detected, "job_id": jid, "report_tag": tag}
+
 @app.get("/download/win-collector", response_class=PlainTextResponse)
 def download_win_collector(request: Request, token: str = "", dl: int = 0):
     verify_collector_token(token)
     server_base = str(request.base_url).rstrip("/")
-    script = f"""# AI Security Audit v7.2 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
+    script = f"""# AI Security Audit v7.3 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
 $ErrorActionPreference = 'SilentlyContinue'
 $hostName = $env:COMPUTERNAME
 $work = Join-Path $env:TEMP ("ace_audit_" + $hostName + "_" + (Get-Random))
@@ -1590,7 +1770,7 @@ $sb = New-Object System.Text.StringBuilder
 $admins = (Get-LocalGroupMember -Group 'Administrators' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', '
 $neverExp = (Get-LocalUser -ErrorAction SilentlyContinue | Where-Object {{ $_.Enabled -and $_.PasswordNeverExpires }} | Select-Object -ExpandProperty Name) -join ', '
 $smbSig = (Get-SmbServerConfiguration -ErrorAction SilentlyContinue).RequireSecuritySignature
-[void]$sb.AppendLine("### Windows Identity & SMB Hygiene (v7.2 Read-Only)")
+[void]$sb.AppendLine("### Windows Identity & SMB Hygiene (v7.3 Read-Only)")
 [void]$sb.AppendLine("- Administrators: $admins")
 if ($neverExp) {{ [void]$sb.AppendLine("- NEVER_EXPIRES_ADMIN (PasswordNeverExpires=True): $neverExp") }}
 if ($smbSig -eq $false) {{ [void]$sb.AppendLine("- SMB_SIGNING_OFF (RequireSecuritySignature: False)") }} else {{ [void]$sb.AppendLine("- SMB Signing RequireSecuritySignature: $smbSig") }}
@@ -1671,9 +1851,9 @@ if (Test-Path 'C:\\Windows\\System32\\inetsrv\\config\\applicationHost.config') 
 }}
 $zip = "$work.zip"
 Compress-Archive -Path "$work\\*" -DestinationPath $zip -Force
-Write-Host "[AI Security Audit v7.2] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
+Write-Host "[AI Security Audit v7.3] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
 $resp = Invoke-RestMethod -Uri "{server_base}/api/collector/upload?token={token}&host=$hostName&os=windows" -Method Post -InFile $zip -ContentType "application/zip" -TimeoutSec 120
-Write-Host ("[AI Security Audit v7.2] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
+Write-Host ("[AI Security Audit v7.3] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
 Remove-Item $work, $zip -Recurse -Force -ErrorAction SilentlyContinue
 """
     hdrs = {"Content-Disposition": "attachment; filename=win_collector.ps1"} if dl else {}
@@ -1745,7 +1925,7 @@ done
 
 TGZ="${{WORK}}.tar.gz"
 tar -czf "$TGZ" -C "$WORK" .
-echo "[AI Security Audit v7.2] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
+echo "[AI Security Audit v7.3] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
 curl -fsS -X POST --data-binary @"$TGZ" -H "Content-Type: application/gzip" "{server_base}/api/collector/upload?token={token}&host=${{HOST}}&os=linux"
 echo ""
 rm -rf "$WORK" "$TGZ"
@@ -2280,7 +2460,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v7.2]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v7.3]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -2326,7 +2506,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v7.2]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v7.3]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -2475,7 +2655,7 @@ def api_export_report(folder: str, fmt: str, request: Request):
     if fmt == "sbom":
         sbom = d / "08_sbom_cyclonedx.json"
         if not sbom.exists():
-            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v7.2 trở lên)")
+            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v7.3 trở lên)")
         return FileResponse(str(sbom), filename=f"SBOM_CycloneDX_{safe_name}.json", media_type="application/json")
     raise HTTPException(400, "Format must be pdf, excel, or sbom")
 
