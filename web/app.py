@@ -991,12 +991,23 @@ function editProject(pid){
   document.getElementById('projectModal').classList.remove('hidden');
 }
 
+async function loadReportCountOnly(){
+  try {
+    const r = await fetch('/api/reports');
+    if(r.ok){ const list = await r.json(); const el = document.getElementById('stReports'); if(el) el.textContent = list.length; }
+  } catch(e){}
+}
 async function init(){
   document.getElementById('stackBoxes').innerHTML = ALL_STACKS.map(s=>`<label><input type="checkbox" value="${s}" checked> ${s}</label>`).join('');
   toggleMode(); toggleAuth();
-  loadStatus(); loadTelemetry(); loadProjects(); loadReportFolders(); loadCollectorInfo(); loadScope();
-  setInterval(()=>{ loadJobs(); if(activeJobId) loadJobLog(activeJobId); }, 4000);
-  setInterval(loadTelemetry, 3000);
+  loadProjects(); loadReportCountOnly(); loadStatus(); loadTelemetry();
+  setTimeout(()=>{ loadCollectorInfo(); loadScope(); }, 600);
+  setInterval(()=>{
+    if(document.hidden) return;
+    const jobsVis = !document.getElementById('tab-jobs').classList.contains('hidden');
+    if(jobsVis || activeJobId){ loadJobs(); if(activeJobId && jobsVis) loadJobLog(activeJobId); }
+  }, 5000);
+  setInterval(()=>{ if(!document.hidden) loadTelemetry(); }, 6000);
 }
 async function loadStatus(){
   const r = await fetch('/api/status'); const d = await r.json();
