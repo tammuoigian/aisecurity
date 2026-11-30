@@ -355,7 +355,7 @@ def _build_scan_steps_for_project(proj: dict, mode: str, audit_model: str = "qwe
         f"echo '[2/3] Trivy SCA & OS CVE + SBOM...' && "
         f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
         f"echo '[3/3] Semgrep SAST + Taint + OWASP LLM/MCP...' && "
-        f"semgrep scan --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
+        f"semgrep scan --jobs 4 --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
         f"echo 'SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     steps.append(("SAST + Secret + SCA + OS CVE", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
@@ -1597,9 +1597,12 @@ def index(request: Request):
         return RedirectResponse(url="/login", status_code=303)
     return MAIN_HTML
 
+_STATUS_CACHE = {"ts": 0.0, "val": None}
 @app.get("/api/status")
 def api_status(request: Request):
     require_auth(request)
+    if _STATUS_CACHE["val"] is not None and (time.time() - _STATUS_CACHE["ts"]) < 8.0:
+        return _STATUS_CACHE["val"]
     try:
         d = json.loads(urllib.request.urlopen(f"{OLLAMA_URL}/api/tags", timeout=4).read())
         ms = d.get("models", [])
@@ -1790,7 +1793,7 @@ async def api_push_source(request: Request, token: str = "", name: str = "local-
         f"echo '[2/3] Trivy SCA & Misconfig...' && "
         f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
         f"echo '[3/3] Semgrep SAST (22 Stacks)...' && "
-        f"semgrep scan --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
+        f"semgrep scan --jobs 4 --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
         f"echo 'PUSH SOURCE SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     steps = [
@@ -2033,7 +2036,7 @@ async def api_collector_upload(request: Request, token: str = "", host: str = "u
         f"([ -f '{wsl_src}/live_system_audit.md' ] && cp '{wsl_src}/live_system_audit.md' '{wsl_rep}/00_live_system_audit.md' || true) && "
         f"gitleaks detect --config /mnt/f/ERP-Audit-Lab/rules/gitleaks_allowlist.toml --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
         f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
-        f"semgrep scan --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
+        f"semgrep scan --jobs 4 --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
         f"echo 'PUSH AUDIT COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     jid = start_job(f"1-Line Push Audit: {host}", [
@@ -2327,7 +2330,7 @@ async def api_scan(request: Request):
         f"echo '[2/3] Trivy SCA & Misconfig...' && "
         f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
         f"echo '[3/3] Semgrep SAST (22 Stacks)...' && "
-        f"semgrep scan --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
+        f"semgrep scan --jobs 4 --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
         f"echo 'SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     steps.append(("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]))

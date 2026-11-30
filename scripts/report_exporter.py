@@ -251,11 +251,12 @@ def _gather_report_data(report_dir: Path):
                 cid_v = v.get("VulnerabilityID", "")
                 is_kev = enterprise_intel.is_cisa_kev(cid_v, kev_set)
                 reach_tag = " [TEST-ONLY]" if is_test_only else (" [BUILD-TIME]" if pkg.lower() in ("postcss", "source-map-js", "nanoid", "sharp") else "")
+                fix_tag = "" if fixed else " [NO-FIX-YET]"
                 tr_items.append({
                     "severity": "CRITICAL" if is_kev else normalize_severity(v.get("Severity", "MEDIUM")),
                     "id": cid_v,
                     "is_kev": is_kev,
-                    "target": f"{tgt} ({pkg}){reach_tag}",
+                    "target": f"{tgt} ({pkg}){reach_tag}{fix_tag}",
                     "installed": v.get("InstalledVersion", ""),
                     "fixed": fixed or "Theo dõi bản vá mới",
                     "desc": v.get("Title") or v.get("Description", "")[:180],

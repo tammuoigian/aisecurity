@@ -167,8 +167,8 @@ rules:
           - pattern: $CUR.execute($Q + $X, ...)
       # Require dynamic interpolation inside risky SQL clauses (avoids FP on static SELECT column projections / DDL)
       - pattern-regex: "(?is)(WHERE|VALUES|SET|ATTACH\\s+DATABASE|UNION|HAVING|ORDER\\s+BY|LIMIT)[^\\n]{0,180}(\\{|%s|\\+|\\.format)"
-      # Zero-FP exclusions for parameterized IN ({placeholders}) & internal DDL/PRAGMA migrations
-      - pattern-not-regex: "(?i)(ALTER\\s+TABLE\\s+\\w+\\s+ADD\\s+COLUMN|PRAGMA\\s+\\w*\\.?table_info|IN\\s*\\(\\s*\\{[^}]*(placeholder|ph)[^}]*\\}\\s*\\))"
+      # Zero-FP full-span exclusions for parameterized IN ({placeholders}) & internal DDL/PRAGMA migrations
+      - pattern-not-regex: "(?is).*(ALTER\\s+TABLE\\s+\\w+\\s+ADD\\s+COLUMN|PRAGMA\\s+\\w*\\.?table_info|IN\\s*\\(\\s*\\{[^}]*(placeholder|ph|qmark|mark|param)[^}]*\\}\\s*\\)).*"
 
   - id: python-requests-verify-false
     languages: [python]
