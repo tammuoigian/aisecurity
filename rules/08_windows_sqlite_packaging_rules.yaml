@@ -1,0 +1,195 @@
+rules:
+  # =========================================================================
+  # SQLITE DATABASE SECURITY RULES (5 rules)
+  # =========================================================================
+  - id: sqlite-python-sqli-format
+    languages: [python]
+    severity: ERROR
+    message: "SQLite SQL Injection (Python): Ghép chuỗi (f-string / % / .format / +) trong sqlite3/aiosqlite .execute()/.executescript(). Hãy dùng bind parameter (?, (val,))."
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021"
+      stack: "sqlite"
+    pattern-either:
+      - pattern: $DB.executescript(f"...")
+      - pattern: $DB.executescript($Q + $X)
+      - pattern: $DB.executescript($Q % $X)
+      - pattern: $DB.executescript($Q.format(...))
+
+  - id: sqlite-go-sqli-concat
+    languages: [go]
+    severity: ERROR
+    message: "SQLite SQL Injection (Go): Ghép chuỗi trực tiếp vào truy vấn SQLite. Hãy dùng tham số ? hoặc $1."
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021"
+      stack: "sqlite"
+    pattern-either:
+      - pattern: $DB.Exec("SELECT " + $X)
+      - pattern: $DB.Exec("DELETE " + $X)
+      - pattern: $DB.Exec("UPDATE " + $X)
+      - pattern: $DB.Exec("INSERT " + $X)
+
+  - id: sqlite-temp-dir-db
+    languages: [generic]
+    severity: WARNING
+    message: "SQLite Storage Risk: Tạo hoặc mở tệp cơ sở dữ liệu SQLite (.db/.sqlite) trong thư mục tạm (%TEMP% / /tmp) dễ bị người dùng khác đọc hoặc tráo tệp."
+    metadata:
+      cwe: "CWE-377"
+      owasp: "A01:2021"
+      stack: "sqlite"
+    paths:
+      include: ["*.py", "*.go", "*.js", "*.ts", "*.cs", "*.ps1"]
+    pattern-regex: "(%TEMP%|os\\.TempDir\\(\\)|tempfile\\.gettempdir\\(\\)|/tmp/)[^\\n]{0,80}\\.(db|sqlite3?)"
+
+  - id: sqlite-unsafe-pragma-off
+    languages: [generic]
+    severity: WARNING
+    message: "SQLite Unsafe PRAGMA: Bật PRAGMA synchronous=OFF hoặc trusted_schema=ON làm tăng nguy cơ hỏng dữ liệu hoặc khai thác trigger độc hại."
+    metadata:
+      cwe: "CWE-693"
+      owasp: "A05:2021"
+      stack: "sqlite"
+    paths:
+      include: ["*.py", "*.go", "*.js", "*.ts", "*.cs", "*.sql"]
+    pattern-regex: "(?i)PRAGMA\\s+(synchronous\\s*=\\s*(OFF|0)|trusted_schema\\s*=\\s*(ON|1))"
+
+  - id: sqlite-hardcoded-cipher-key
+    languages: [generic]
+    severity: ERROR
+    message: "SQLite Hardcoded Encryption Key: Lộ cứng khóa mã hóa SQLCipher (PRAGMA key = '...') ngay trong mã nguồn."
+    metadata:
+      cwe: "CWE-798"
+      owasp: "A02:2021"
+      stack: "sqlite"
+    paths:
+      include: ["*.py", "*.go", "*.js", "*.ts", "*.cs", "*.sql"]
+    pattern-regex: "(?i)PRAGMA\\s+key\\s*=\\s*['\"][^'\"]{4,}['\"]"
+
+  # =========================================================================
+  # WINDOWS DESKTOP / SERVICE / WAILS / INSTALLER RULES (6 rules)
+  # =========================================================================
+  - id: win-unquoted-service-path
+    languages: [generic]
+    severity: ERROR
+    message: "Windows Unquoted Service Path: Lệnh sc create / New-Service có binPath chứa khoảng trắng nhưng không bọc ngoặc kép — nguy cơ leo thang đặc quyền SYSTEM."
+    metadata:
+      cwe: "CWE-428"
+      owasp: "A01:2021"
+      stack: "windows-app"
+    paths:
+      include: ["*.bat", "*.cmd", "*.ps1", "*.py", "*.go", "*.iss", "*.nsi"]
+    pattern-regex: "(?i)sc(\\.exe)?\\s+create\\s+[^\\n]*binPath=\\s*[^\"'\\n]*\\s+[^\\n]*\\.exe"
+
+  - id: win-installer-insecure-http-download
+    languages: [generic]
+    severity: WARNING
+    message: "Windows Installer Supply-Chain Risk: Tải gói cài đặt/nhị phân (.exe/.msi/.zip) qua giao thức HTTP không mã hóa (nguy cơ MITM chèn mã độc)."
+    metadata:
+      cwe: "CWE-494"
+      owasp: "A08:2021"
+      stack: "windows-app"
+    paths:
+      include: ["*.bat", "*.cmd", "*.ps1", "*.py", "*.go", "*.iss", "*.nsi"]
+    pattern-regex: "(?i)(Invoke-WebRequest|curl|wget|DownloadFile|http\\.Get)[^\\n]{0,60}http://(?!127\\.0\\.0\\.1|localhost)[^\\s\"']+\\.(exe|msi|zip|ps1|bat)"
+
+  - id: win-local-api-bind-all-interfaces
+    languages: [generic]
+    severity: WARNING
+    message: "Windows Desktop/Agent Exposure: Dịch vụ nền Desktop/Wails/Agent đang lắng nghe 0.0.0.0 (toàn mạng LAN) thay vì chỉ 127.0.0.1."
+    metadata:
+      cwe: "CWE-668"
+      owasp: "A05:2021"
+      stack: "windows-app"
+    paths:
+      include: ["*.go", "*.py", "*.js", "*.ts", "*.json"]
+    pattern-regex: "(?i)(ListenAndServe|uvicorn\\.run|app\\.run|host\\s*[=:])\\s*\\(?\\s*['\"]0\\.0\\.0\\.0[:'\"]"
+
+  - id: win-weak-acl-everyone-full
+    languages: [generic]
+    severity: ERROR
+    message: "Windows Weak File ACL: Cấp quyền ghi toàn phần (Everyone:F / Users:F) bằng icacls trên thư mục cài đặt hoặc DB — cho phép user thường thay thế EXE/DLL leo thang đặc quyền."
+    metadata:
+      cwe: "CWE-732"
+      owasp: "A01:2021"
+      stack: "windows-app"
+    paths:
+      include: ["*.bat", "*.cmd", "*.ps1", "*.py", "*.go", "*.iss", "*.nsi"]
+    pattern-regex: "(?i)icacls\\s+[^\\n]+/grant\\s+[^\\n]*(Everyone|Users|\\*S-1-1-0):\\(?([^\\s)]*)?(F|M)"
+
+  - id: win-cors-wildcard-local-agent
+    languages: [generic]
+    severity: WARNING
+    message: "Windows Local Agent CORS Wildcard: Cho phép Access-Control-Allow-Origin: * trên Local Agent có thể bị trang web lạ lợi dụng gọi API máy trạm."
+    metadata:
+      cwe: "CWE-942"
+      owasp: "A05:2021"
+      stack: "windows-app"
+    paths:
+      include: ["*.go", "*.py", "*.js", "*.ts"]
+    pattern-regex: "(?i)(Access-Control-Allow-Origin[\"']?\\s*[:,]\\s*[\"']\\*[\"']|allow_origins\\s*=\\s*\\[\\s*[\"']\\*[\"'])"
+
+  - id: win-electron-wails-node-integration
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Desktop WebView Risk: Bật nodeIntegration: true hoặc contextIsolation: false trong Electron/Desktop app cho phép XSS leo thang thành RCE."
+    metadata:
+      cwe: "CWE-94"
+      owasp: "A05:2021"
+      stack: "windows-app"
+    pattern-either:
+      - pattern: |
+          {..., nodeIntegration: true, ...}
+      - pattern: |
+          {..., contextIsolation: false, ...}
+
+  # =========================================================================
+  # POWERSHELL & WINDOWS BATCH SCRIPT RULES (4 rules)
+  # =========================================================================
+  - id: ps-invoke-expression-injection
+    languages: [generic]
+    severity: ERROR
+    message: "PowerShell Code Injection: Sử dụng Invoke-Expression (IEX) với biến hoặc chuỗi tải từ mạng có thể dẫn đến RCE."
+    metadata:
+      cwe: "CWE-94"
+      owasp: "A03:2021"
+      stack: "powershell"
+    paths:
+      include: ["*.ps1", "*.psm1", "*.bat", "*.cmd"]
+    pattern-regex: "(?i)(\\bInvoke-Expression\\b|\\|\\s*iex\\b|\\biex\\s+\\$)"
+
+  - id: ps-plaintext-credential
+    languages: [generic]
+    severity: ERROR
+    message: "PowerShell Plaintext Credential: Sử dụng ConvertTo-SecureString -AsPlainText hoặc hardcode mật khẩu trong script .ps1/.bat."
+    metadata:
+      cwe: "CWE-798"
+      owasp: "A02:2021"
+      stack: "powershell"
+    paths:
+      include: ["*.ps1", "*.psm1", "*.bat", "*.cmd"]
+    pattern-regex: "(?i)ConvertTo-SecureString\\s+[^\\n]*-AsPlainText"
+
+  - id: ps-disable-defender-tamper
+    languages: [generic]
+    severity: ERROR
+    message: "Windows Security Tampering: Script cài đặt tắt Windows Defender Real-Time hoặc tắt Firewall diện rộng (nên ký số Authenticode thay vì tắt AV)."
+    metadata:
+      cwe: "CWE-693"
+      owasp: "A05:2021"
+      stack: "powershell"
+    paths:
+      include: ["*.ps1", "*.psm1", "*.bat", "*.cmd"]
+    pattern-regex: "(?i)(Set-MpPreference\\s+[^\\n]*-DisableRealtimeMonitoring\\s+\\$true|Set-NetFirewallProfile\\s+[^\\n]*-Enabled\\s+False)"
+
+  - id: ps-tls-bypass-callback
+    languages: [generic]
+    severity: WARNING
+    message: "PowerShell TLS Bypass: Vô hiệu hóa xác thực chứng chỉ SSL bằng ServerCertificateValidationCallback = {$true}."
+    metadata:
+      cwe: "CWE-295"
+      owasp: "A02:2021"
+      stack: "powershell"
+    paths:
+      include: ["*.ps1", "*.psm1"]
+    pattern-regex: "(?i)ServerCertificateValidationCallback\\s*=\\s*\\{\\s*\\$true\\s*\\}"
