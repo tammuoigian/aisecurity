@@ -1488,8 +1488,19 @@ async function delReportFolder(){
   const folder = document.getElementById('repFolder').value;
   if(!folder) return alert('Chưa chọn đợt báo cáo!');
   if(!confirm('Xóa vĩnh viễn toàn bộ thư mục báo cáo: ' + folder + ' ?')) return;
-  const r = await fetch('/api/reports/'+encodeURIComponent(folder), {method:'DELETE'});
-  if(r.ok){ document.getElementById('repContent').innerHTML = 'Đã xóa đợt báo cáo.'; loadReportFolders(); }
+  try {
+    const r = await fetch('/api/reports/'+encodeURIComponent(folder), {method:'DELETE'});
+    const d = await r.json().catch(()=>({}));
+    if(r.ok){
+      document.getElementById('repContent').innerHTML = '<p style="color:#4ade80">✅ Đã xóa vĩnh viễn đợt báo cáo: <code>'+folder+'</code></p>';
+      const ib = document.getElementById('repIntelBox'); if(ib) ib.classList.add('hidden');
+      loadReportFolders();
+    } else {
+      alert('Không xóa được báo cáo: ' + (d.detail || r.status));
+    }
+  } catch(e) {
+    alert('Lỗi kết nối khi xóa báo cáo: ' + e);
+  }
 }
 
 function exportReport(fmt){
@@ -2833,5 +2844,23 @@ def api_delete_report(folder: str, request: Request):
     d = (REPORTS_ROOT / folder).resolve()
     if not str(d).startswith(str(REPORTS_ROOT.resolve())) or d == REPORTS_ROOT.resolve() or not d.exists():
         raise HTTPException(404, "Report folder not found")
-    shutil.rmtree(d)
+    def _force_rm(func, path, exc_info):
+        try:
+            os.chmod(path, 0o777)
+            func(path)
+        except Exception:
+            pass
+    try:
+        shutil.rmtree(d, onerror=_force_rm)
+        if d.exists():
+            subprocess.run(["cmd", "/c", "rmdir", "/S", "/Q", str(d)], capture_output=True, timeout=15)
+        if d.exists():
+            wsl_d = win_to_wsl(str(d))
+            subprocess.run(["wsl", "-u", "root", "rm", "-rf", wsl_d], capture_output=True, timeout=15)
+        if d.exists():
+            raise HTTPException(500, f"Không thể xóa thư mục (đang bị khóa bởi tiến trình khác): {folder}")
+    except HTTPException:
+        raise
+    except Exception as ex:
+        raise HTTPException(500, f"Lỗi xóa báo cáo: {ex}")
     return {"ok": True}
