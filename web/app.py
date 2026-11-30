@@ -31,6 +31,8 @@ import osint_recon
 import yara_hunter
 import dfir_timeline
 import calibration_suite
+import asyncio
+import mail_security_audit
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 LAB_ROOT = Path(r"F:\ERP-Audit-Lab")
@@ -306,7 +308,7 @@ def notify_scan_complete(title: str, report_tag: str):
         cis_s = f"{cis['score']}/100 ({cis['grade']})" if cis.get("available") else "N/A"
         dt_s = f"+{dt['new_count']} mới / -{dt['fixed_count']} đã vá" if dt.get("has_prev") else "Đợt đầu"
         msg = (
-            f"<b>[AI Security Audit v6.5] Cảnh báo Kiểm toán</b>\n"
+            f"<b>[AI Security Audit v7.0] Cảnh báo Kiểm toán</b>\n"
             f"• Tác vụ: <code>{title}</code>\n"
             f"• Báo cáo: <code>{report_tag}</code>\n"
             f"• Điểm CIS: <b>{cis_s}</b> | Wiz Attack Paths: <b>{len(aps)}</b>\n"
@@ -392,10 +394,10 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v6.5")
+app = FastAPI(title="AI Security Audit Platform v7.0")
 
 LOGIN_HTML = """<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v6.5</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.0</title>
 <style>
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}
 .card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:360px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
@@ -405,7 +407,7 @@ input{width:100%;box-sizing:border-box;padding:10px 12px;background:#0f172a;bord
 button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;border-radius:8px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}
 .err{color:#f87171;font-size:13px;margin-top:10px}
 </style></head><body><div class="card">
-<h1>AI Security Audit v6.5</h1>
+<h1>AI Security Audit v7.0</h1>
 <p>15 Ecosystems · Agentless SSH · 1-Line Push Collector (Port 2810)</p>
 <form method="post" action="/login">
 <label>Username</label><input name="username" value="admin" required>
@@ -414,7 +416,7 @@ button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;bo
 </form></div></body></html>"""
 
 MAIN_HTML = r"""<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v6.5 — Port 2810</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.0 — Port 2810</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:14px}
@@ -478,7 +480,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
 .md a,td a{color:#38bdf8;text-decoration:none} .md a:hover,td a:hover{text-decoration:underline}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v6.5 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">15 Hệ sinh thái</span></h1></div>
+  <div><h1>AI Security Audit v7.0 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">15 Hệ sinh thái</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -719,6 +721,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
       <div style="margin:0 0 12px"><label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:#e2e8f0"><input type="checkbox" id="kSubfinder" style="width:auto"> Bật <b>ProjectDiscovery Subfinder</b> — Tự động dò toàn bộ Subdomain bị lãng quên (<code>dev.</code>, <code>uat.</code>, <code>old.</code>) &amp; kiểm tra live bằng <code>httpx</code></label></div>
       <button class="btn btn-ai" onclick="runKatanaScan()">Chạy Khám phá Bề mặt Web &amp; Nuclei</button>
       <button class="btn btn-primary" style="margin-left:8px" onclick="runOsintDomain()">🔭 Kiểm tra OSINT · SPF/DMARC · TLS Android (Cross-Chain)</button>
+      <button class="btn btn-green" style="margin-left:8px" onclick="runMailAudit()">📧 Kiểm toán Mail Server (SPF/DKIM/DMARC/STARTTLS/DNSBL)</button>
       <div id="osintOut" class="md hidden" style="background:#020617;border:1px solid #0284c7;border-radius:8px;padding:12px;margin-top:12px"></div>
     </div>
   </div>
@@ -732,7 +735,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
       </div>
       <div style="margin-top:10px">
         <button class="btn btn-danger" onclick="exportReport('pdf')">Xuất Báo cáo PDF (.pdf)</button>
-        <button class="btn btn-green" onclick="exportReport('excel')">Xuất Báo cáo Excel (.xlsx — 5 Sheet)</button>
+        <button class="btn btn-green" onclick="exportReport('excel')">Xuất Báo cáo Excel (.xlsx — 7 Sheet)</button>
         <button class="btn btn-primary" onclick="exportReport('sbom')">Tải SBOM (CycloneDX JSON)</button>
         <button class="btn btn-ai" onclick="buildStorylineGraph()">🕸️ Dựng Storyline Dual-Graph</button>
         <button class="btn btn-ai" onclick="runAgenticVerify()">🛡️ AI Verify (Zero-FP)</button>
@@ -768,7 +771,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   <div id="tab-guide" class="hidden">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;background:#0f172a;border:1px solid #0284c7;border-radius:8px">
-        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v6.5 Calibration Labs — Zero-FP QA)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm tra chéo YARA Webshell, TLS Android Cross-Chain, SPF/DMARC và ARTEX Guardrails bằng mẫu giả lập an toàn.</span></div>
+        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.0 Calibration Labs — Zero-FP QA)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm tra chéo YARA Webshell, TLS Android Cross-Chain, SPF/DMARC và ARTEX Guardrails bằng mẫu giả lập an toàn.</span></div>
         <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống</button>
       </div>
       <div id="calOut" class="hidden" style="margin-bottom:12px"></div>
@@ -779,7 +782,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
           <tr><td><b>Bước 1</b></td><td><b>Tạo Dự án / Máy chủ</b><br>(Tab 1 hoặc Tab 2)</td><td>Chọn 1 trong 3 cách:<br>• <b>Bấm <code>+ Tạo dự án mới</code> (Tab 1):</b> thêm máy chủ <b>Agentless SSH</b> (nhập IP, User, SSH Key/Password — <i>để trống ô đường dẫn</i> để tự dò toàn bộ OS, Firewall, Docker, DB và mã nguồn) hoặc trỏ <b>Thư mục Local</b>.<br>• <b>Thu thập 1-Dòng (Tab 2):</b> dùng cho Windows/Linux không mở SSH. Bấm tải file <code>.ps1</code> / <code>.sh</code> hoặc copy lệnh 1 dòng &rarr; hệ thống tự tạo dự án và tự chạy quét ngay.</td></tr>
           <tr><td><b>Bước 2</b></td><td><b>Chọn Chế độ Quét &amp; Model AI</b><br>(Tab 1)</td><td>• Bấm <b>Quét nhanh (~30–60 giây):</b> chạy thẳng Gitleaks (lộ mật khẩu) + Trivy (CVE thư viện) + Semgrep (35 rule 15 hệ sinh thái) — không dùng AI.<br>• Bấm <b>Kiểm toán AI sâu:</b> hộp thoại <b>Chọn Model AI</b> sẽ hiện ra để bạn chọn Model Quét chính và Model Phản biện (Critic) phù hợp thời gian mong muốn.</td></tr>
           <tr><td><b>Bước 3</b></td><td><b>Theo dõi Tiến trình &amp; Mở rộng</b><br>(Tab 3, 4, 5)</td><td>• <b>Tab 4 (Tiến trình &amp; Log):</b> theo dõi nhật ký chạy trực tiếp, dừng / chạy lại / xóa tác vụ.<br>• <b>Tab 3 (So sánh Bản vá):</b> dán <code>git diff</code> giữa 2 phiên bản để săn lỗi hồi quy &amp; biến thể.<br>• <b>Tab 5 (Bề mặt Web):</b> dùng Katana + httpx soi từ ngoài vào tìm Shadow API / JS endpoints.</td></tr>
-          <tr><td><b>Bước 4</b></td><td><b>Đọc &amp; Xuất Báo cáo</b><br>(Tab 6)</td><td>Xem trực tiếp bảng lỗi Gitleaks / Trivy / Semgrep &amp; báo cáo AI trên trình duyệt, sau đó bấm <b>Xuất Báo cáo PDF (.pdf)</b> hoặc <b>Xuất Báo cáo Excel (.xlsx — 5 Sheet)</b>.</td></tr>
+          <tr><td><b>Bước 4</b></td><td><b>Đọc &amp; Xuất Báo cáo</b><br>(Tab 6)</td><td>Xem trực tiếp bảng lỗi Gitleaks / Trivy / Semgrep &amp; báo cáo AI trên trình duyệt, sau đó bấm <b>Xuất Báo cáo PDF (.pdf)</b> hoặc <b>Xuất Báo cáo Excel (.xlsx — 7 Sheet)</b>.</td></tr>
         </tbody>
       </table>
     </div>
@@ -1150,6 +1153,21 @@ async function loadReportSummary(folder){
     box.classList.remove('hidden');
   } catch(e){ box.classList.add('hidden'); }
 }
+async function runMailAudit(){
+  const url = (document.getElementById('kUrl').value || '').trim();
+  if(!url){ alert('Vui lòng nhập tên miền hoặc URL (VD: example.com) vào ô mục tiêu ở trên!'); return; }
+  const out = document.getElementById('osintOut');
+  out.classList.remove('hidden');
+  out.innerHTML = '<p style="color:#4ade80">📧 Đang kiểm toán Mail Server (SPF, DKIM, DMARC, MTA-STS, CAA, SMTP STARTTLS, VRFY, DNSBL) cho <code>'+url+'</code>...</p>';
+  const r = await fetch('/api/mail-audit', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({domain: url})
+  });
+  const d = await r.json();
+  if(!r.ok){ out.innerHTML = '<p style="color:#f87171">Lỗi: '+(d.detail||r.status)+'</p>'; return; }
+  out.innerHTML = d.html;
+}
 async function runOsintDomain(){
   const url = (document.getElementById('kUrl').value || '').trim();
   if(!url){ alert('Vui lòng nhập URL/tên miền mục tiêu ở ô trên!'); return; }
@@ -1468,7 +1486,7 @@ def api_rotate_token(request: Request):
 def download_win_collector(request: Request, token: str = "", dl: int = 0):
     verify_collector_token(token)
     server_base = str(request.base_url).rstrip("/")
-    script = f"""# AI Security Audit v6.5 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
+    script = f"""# AI Security Audit v7.0 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
 $ErrorActionPreference = 'SilentlyContinue'
 $hostName = $env:COMPUTERNAME
 $work = Join-Path $env:TEMP ("ace_audit_" + $hostName + "_" + (Get-Random))
@@ -1478,7 +1496,7 @@ $sb = New-Object System.Text.StringBuilder
 $admins = (Get-LocalGroupMember -Group 'Administrators' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', '
 $neverExp = (Get-LocalUser -ErrorAction SilentlyContinue | Where-Object {{ $_.Enabled -and $_.PasswordNeverExpires }} | Select-Object -ExpandProperty Name) -join ', '
 $smbSig = (Get-SmbServerConfiguration -ErrorAction SilentlyContinue).RequireSecuritySignature
-[void]$sb.AppendLine("### Windows Identity & SMB Hygiene (v6.5 Read-Only)")
+[void]$sb.AppendLine("### Windows Identity & SMB Hygiene (v7.0 Read-Only)")
 [void]$sb.AppendLine("- Administrators: $admins")
 if ($neverExp) {{ [void]$sb.AppendLine("- NEVER_EXPIRES_ADMIN (PasswordNeverExpires=True): $neverExp") }}
 if ($smbSig -eq $false) {{ [void]$sb.AppendLine("- SMB_SIGNING_OFF (RequireSecuritySignature: False)") }} else {{ [void]$sb.AppendLine("- SMB Signing RequireSecuritySignature: $smbSig") }}
@@ -1559,9 +1577,9 @@ if (Test-Path 'C:\\Windows\\System32\\inetsrv\\config\\applicationHost.config') 
 }}
 $zip = "$work.zip"
 Compress-Archive -Path "$work\\*" -DestinationPath $zip -Force
-Write-Host "[AI Security Audit v6.5] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
+Write-Host "[AI Security Audit v7.0] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
 $resp = Invoke-RestMethod -Uri "{server_base}/api/collector/upload?token={token}&host=$hostName&os=windows" -Method Post -InFile $zip -ContentType "application/zip" -TimeoutSec 120
-Write-Host ("[AI Security Audit v6.5] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
+Write-Host ("[AI Security Audit v7.0] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
 Remove-Item $work, $zip -Recurse -Force -ErrorAction SilentlyContinue
 """
     hdrs = {"Content-Disposition": "attachment; filename=win_collector.ps1"} if dl else {}
@@ -1633,7 +1651,7 @@ done
 
 TGZ="${{WORK}}.tar.gz"
 tar -czf "$TGZ" -C "$WORK" .
-echo "[AI Security Audit v6.5] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
+echo "[AI Security Audit v7.0] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
 curl -fsS -X POST --data-binary @"$TGZ" -H "Content-Type: application/gzip" "{server_base}/api/collector/upload?token={token}&host=${{HOST}}&os=linux"
 echo ""
 rm -rf "$WORK" "$TGZ"
@@ -1839,6 +1857,9 @@ async def api_scan(request: Request):
         f"echo 'SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     steps.append(("SAST + Secret + SCA (15 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
+    steps.append(("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\yara_hunter.py", "--dir", proj["path"], "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]))
+    steps.append(("Agentless DFIR Super-Timeline", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\dfir_timeline.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]))
+    steps.append(("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\storyline_graph.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]))
     if mode == "full":
         steps.append((
             "AI 3-Agent Deep Audit (Ollama Local)",
@@ -2016,7 +2037,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v6.5]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v7.0]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -2062,7 +2083,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v6.5]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v7.0]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -2171,6 +2192,8 @@ async def api_katana_scan(request: Request):
     steps = [
         (f"Katana + httpx + Nuclei + Nmap + Subfinder ({url})", ["wsl", "-u", "root", "bash", "-c", bash_cmd]),
         (f"Proof-Based Safe DAST Verification ({url})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\dast_verifier.py", "--url", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07b_proof_based_dast.md"]),
+        (f"Passive OSINT · SPF/DMARC · TLS Android ({url})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\osint_recon.py", "--target", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07c_osint_domain_tls_hygiene.md"]),
+        (f"SentinelOne Storyline + ARTEX Dual-Graph ({url})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\storyline_graph.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]),
     ]
     if with_ai:
         k_model = re.sub(r"[^a-zA-Z0-9_.:-]+", "", body.get("audit_model", "qwen3-vl:8b")) or "qwen3-vl:8b"
@@ -2209,7 +2232,7 @@ def api_export_report(folder: str, fmt: str, request: Request):
     if fmt == "sbom":
         sbom = d / "08_sbom_cyclonedx.json"
         if not sbom.exists():
-            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v6.5 trở lên)")
+            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v7.0 trở lên)")
         return FileResponse(str(sbom), filename=f"SBOM_CycloneDX_{safe_name}.json", media_type="application/json")
     raise HTTPException(400, "Format must be pdf, excel, or sbom")
 
@@ -2286,6 +2309,21 @@ def api_retry_job(jid: str, request: Request):
     new_jid = start_job(_clean_job_title(j["title"]) + " (Retry)", j["steps"], start_from=0)
     return {"ok": True, "job_id": new_jid}
 
+@app.post("/api/mail-audit")
+async def api_mail_audit(request: Request):
+    require_auth(request)
+    body = await request.json()
+    domain = (body.get("domain") or body.get("target") or "").strip()
+    if not domain:
+        raise HTTPException(400, "Missing domain")
+    out_dir = REPORTS_ROOT / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_mail_{re.sub(r'[^a-zA-Z0-9._-]+', '_', domain)[:40]}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_md = out_dir / "07d_mail_security_audit.md"
+    res = await asyncio.to_thread(mail_security_audit.run_mail_security_audit, domain, out_md)
+    res["report_folder"] = out_dir.name
+    res["html"] = markdown.markdown(out_md.read_text("utf-8", "ignore"), extensions=["fenced_code", "tables"])
+    return res
+
 @app.post("/api/osint-domain")
 async def api_osint_domain(request: Request):
     require_auth(request)
@@ -2324,7 +2362,7 @@ async def api_purple_ai_hunt(request: Request):
     folder = (body.get("folder") or "").strip()
     model = (body.get("model") or "qwen3-vl:8b").strip()
     try:
-        res = purple_ai_hunter.run_purple_ai_hunt(question, REPORTS_ROOT, folder_name=folder, model=model)
+        res = await asyncio.to_thread(purple_ai_hunter.run_purple_ai_hunt, question, REPORTS_ROOT, folder, model)
         res["answer_html"] = markdown.markdown(res.get("answer_md", ""), extensions=["fenced_code", "tables"])
         return res
     except Exception as ex:

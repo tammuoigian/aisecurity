@@ -176,6 +176,11 @@ def aisec_run_calibration() -> dict:
     """Run the built-in Zero-FP Calibration Suite (YARA Webshell, TLS Android Cross-Chain, SPF/DMARC, ARTEX Guardrails) to verify scanner accuracy."""
     return _api("GET", "/api/calibration", timeout=30)
 
+@mcp.tool()
+def aisec_mail_audit(domain: str) -> dict:
+    """Run a read-only Mail Server & Email Domain security audit (SPF, DKIM, DMARC, MTA-STS, CAA, SMTP STARTTLS, VRFY, DNSBL blacklist check)."""
+    return _api("POST", "/api/mail-audit", {"domain": domain}, timeout=60)
+
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")

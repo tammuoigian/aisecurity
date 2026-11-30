@@ -121,36 +121,47 @@ def run_purple_ai_hunt(
             targets = sorted([d for d in reports_root.iterdir() if d.is_dir()], key=lambda x: x.name, reverse=True)[:max_folders]
 
     digests = [_build_folder_digest(d) for d in targets]
-    evidence_pack = "\n\n".join(digests)[:9500] if digests else "(Chưa có thư mục báo cáo nào trong kho dữ liệu.)"
+    evidence_pack = "\n\n".join(digests)[:6500] if digests else "(Chưa có thư mục báo cáo nào trong kho dữ liệu.)"
 
     prompt = (
-        "Bạn là **Purple AI Threat Hunter** của hệ thống AI Security Audit On-Premise (lấy cảm hứng từ SentinelOne Singularity Purple AI).\n"
+        "Bạn là **Purple AI Threat Hunter** của hệ thống AI Security Audit On-Premise (SentinelOne Purple AI style).\n"
         "QUY TẮC BẮT BUỘC:\n"
-        "1. Chỉ trả lời dựa trên BẰNG CHỨNG THỰC TẾ có trong khối `<audit_evidence_lake>` bên dưới. Tuyệt đối KHÔNG bịa đặt CVE, IP hay tệp không có trong dữ liệu.\n"
-        "2. Trả lời bằng tiếng Việt rõ ràng, súc tích theo chuẩn **Investigation Notebook**:\n"
+        "1. Chỉ trả lời dựa trên BẰNG CHỨNG THỰC TẾ trong `<audit_evidence_lake>` bên dưới. Không bịa đặt.\n"
+        "2. Trả lời bằng tiếng Việt súc tích, đi thẳng vào trọng tâm theo 3 mục:\n"
         "   - **Kết luận nhanh (Verdict)**\n"
-        "   - **Bằng chứng trích dẫn (Cited Evidence)** (nêu rõ tên thư mục báo cáo, CVE/Rule/IOC)\n"
-        "   - **Hành động ưu tiên / Containment Playbook** (chỉ đề xuất lệnh phòng thủ an toàn để Admin duyệt).\n\n"
+        "   - **Bằng chứng trích dẫn (Cited Evidence)** (nêu rõ CVE/Rule/IOC/File)\n"
+        "   - **Hành động vá & Containment Playbook ưu tiên** (lệnh phòng thủ an toàn để Admin duyệt).\n\n"
         f"<audit_evidence_lake>\n{evidence_pack}\n</audit_evidence_lake>\n\n"
-        f"CÂU HỎI SĂN MỐI ĐE DỌA CỦA QUẢN TRỊ VIÊN:\n{question}\n"
+        f"CÂU HỎI SĂN MỐI ĐE DỌA:\n{question}\n"
     )
 
     t0 = datetime.now()
-    payload = json.dumps({
+    no_think_suffix = "\n/no_think" if "qwen3" in model.lower() else ""
+    req_body = {
         "model": model,
-        "prompt": prompt,
+        "messages": [
+            {"role": "system", "content": "Bạn là Purple AI Threat Hunter (SentinelOne Purple AI style). Trả lời trực tiếp bằng tiếng Việt, ngắn gọn, chính xác, chỉ dựa trên bằng chứng có trong <audit_evidence_lake>."},
+            {"role": "user", "content": prompt + no_think_suffix},
+        ],
         "stream": False,
-        "options": {"temperature": 0.15, "num_ctx": 8192},
-    }).encode("utf-8")
+        "options": {"temperature": 0.15, "num_ctx": 6144, "num_predict": 1400},
+    }
+    if "qwen3" in model.lower():
+        req_body["think"] = False
+    payload = json.dumps(req_body).encode("utf-8")
     req = urllib.request.Request(
-        f"{ollama_url.rstrip('/')}/api/generate",
+        f"{ollama_url.rstrip('/')}/api/chat",
         data=payload,
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=90) as resp:
+    with urllib.request.urlopen(req, timeout=180) as resp:
         raw = json.loads(resp.read().decode("utf-8", errors="ignore"))
-    answer = re.sub(r"<think>[\s\S]*?</think>", "", (raw.get("response") or ""), flags=re.I).strip()
+    msg = raw.get("message") or {}
+    content = msg.get("content") or raw.get("response") or ""
+    answer = re.sub(r"<think>[\s\S]*?</think>", "", content, flags=re.I).strip()
+    if not answer and msg.get("thinking"):
+        answer = msg.get("thinking", "").strip()[:3000]
     elapsed = round((datetime.now() - t0).total_seconds(), 2)
 
     return {

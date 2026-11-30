@@ -1,6 +1,6 @@
-# AI Security Audit Platform (v6.5 — Agentic AI Defense, OSINT/TLS Hygiene, YARA & DFIR Suite)
+# AI Security Audit Platform (v7.0 — Multi-Layer Unified Audit Suite)
 
-**Nền tảng Kiểm Toán Bảo Mật Ứng Dụng, Hạ Tầng & Hệ Thống AI Độc Lập — 100% On-Premise (SentinelOne Purple AI Threat Hunter + Storyline™ Dual-Graph + ARTEX Defensive Verifier + Passive OSINT/SPF-DMARC/TLS Android Cross-Chain + YARA Webshell/Backdoor Scanner + Agentless DFIR Super-Timeline + Built-in Zero-FP Calibration Suite + 15 MCP Tools `mcp-aisecurityaudit`).**
+**Nền tảng Kiểm Toán Bảo Mật Đa Tầng — 100% On-Premise cho Máy chủ (Linux/Windows/Docker) · Web/API · Mail Server · Database · AI/MCP (Auto-Pipeline 100% nối mạch YARA + DFIR Super-Timeline + Storyline Dual-Graph + OSINT/TLS Android Cross-Chain + Mail Security Audit SPF/DKIM/DMARC/STARTTLS/DNSBL + Fast Purple AI Hunter + Xuất PDF Toàn diện & Excel 7 Sheets + 16 MCP Tools `mcp-aisecurityaudit`).**
 
 Được thiết kế theo chuẩn **CTEM (Continuous Threat Exposure Management)** & **Grey-Box Security Assessment ("Trong soi ra — Ngoài soi vào")**, giúp phát hiện các **lỗ hổng chưa biết tới (0-day, lỗi logic nghiệp vụ, IDOR, SQLi sâu trong mã nguồn/DLL, NoSQLi, Shadow API, sai cấu hình hạ tầng)** mà WAF hay máy quét lỗ hổng truyền thống thường bỏ sót — **0 byte mã nguồn rời khỏi mạng nội bộ**.
 

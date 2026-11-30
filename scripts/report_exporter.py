@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 from datetime import datetime
@@ -313,6 +314,78 @@ def _gather_report_data(report_dir: Path):
             "kev_count": kev_count,
             "suppressed_fp_fixed": suppressed_count,
         },
+        "v7_ext": _gather_v7_extensions(report_dir, live_md_fp.read_text("utf-8", "ignore") if live_md_fp.exists() else ""),
+    }
+
+def _gather_v7_extensions(report_dir: Path, live_md: str = "") -> dict:
+    """Gather v5.1-v7.0 multi-layer artifacts (Proof-DAST, YARA, OSINT/TLS, Mail, DFIR, Storyline, Anti-AI)."""
+    dast_hits = []
+    dast_p = report_dir / "07b_proof_based_dast.md"
+    dast_md = dast_p.read_text("utf-8", "ignore") if dast_p.exists() else ""
+    for m in re.finditer(r"\[PROOF-VERIFIED\]\s*(.+)", dast_md):
+        dast_hits.append({"source": "Proof-Based DAST", "severity": "HIGH", "item": m.group(1).strip()})
+
+    yara_hits = []
+    yp = report_dir / "03b_yara_malware_hunt.json"
+    if yp.exists():
+        try:
+            for f in json.loads(yp.read_text("utf-8", "ignore")).get("findings", []):
+                yara_hits.append(f)
+        except Exception:
+            pass
+
+    osint_rows = []
+    op = report_dir / "07c_osint_domain_tls_hygiene.json"
+    if op.exists():
+        try:
+            od = json.loads(op.read_text("utf-8", "ignore"))
+            tc = od.get("tls_cross_chain_check", {})
+            if tc:
+                osint_rows.append({"source": "OSINT TLS Android", "severity": "HIGH" if tc.get("status") == "FAIL" else "LOW", "item": tc.get("detail", ""), "fix": tc.get("fix", "")})
+            for mc in od.get("email_security", []):
+                osint_rows.append({"source": f"OSINT {mc.get('id','')}", "severity": "HIGH" if mc.get("status") == "FAIL" else ("MEDIUM" if mc.get("status") == "WARN" else "LOW"), "item": mc.get("detail", ""), "fix": mc.get("fix", "")})
+        except Exception:
+            pass
+
+    mail_rows = []
+    mp = report_dir / "07d_mail_security_audit.json"
+    if mp.exists():
+        try:
+            md = json.loads(mp.read_text("utf-8", "ignore"))
+            for mc in md.get("checks", []):
+                mail_rows.append({"source": f"Mail {mc.get('id','')}", "severity": "HIGH" if mc.get("status") == "FAIL" else ("MEDIUM" if mc.get("status") == "WARN" else "LOW"), "item": f"{mc.get('name','')}: {mc.get('detail','')}", "fix": mc.get("fix", "")})
+        except Exception:
+            pass
+
+    dfir_events = []
+    dp = report_dir / "00b_dfir_super_timeline.json"
+    if dp.exists():
+        try:
+            dfir_events = json.loads(dp.read_text("utf-8", "ignore")).get("events", [])
+        except Exception:
+            pass
+
+    storylines = []
+    sp = report_dir / "09_storyline_graph.json"
+    if sp.exists():
+        try:
+            storylines = json.loads(sp.read_text("utf-8", "ignore")).get("storylines", [])
+        except Exception:
+            pass
+
+    try:
+        import enterprise_intel as _ei
+        anti_ai = _ei.compute_anti_ai_defense(live_md, dast_md) if hasattr(_ei, "compute_anti_ai_defense") else {}
+    except Exception:
+        anti_ai = {}
+    return {
+        "dast_hits": dast_hits,
+        "yara_hits": yara_hits,
+        "osint_rows": osint_rows,
+        "mail_rows": mail_rows,
+        "dfir_events": dfir_events,
+        "storylines": storylines,
+        "anti_ai_defense": anti_ai,
     }
 
 def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
@@ -332,7 +405,7 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
     # Sheet 1: Tong_Quan
     ws1 = wb.active
     ws1.title = "Tong_Quan"
-    ws1["A1"] = "BÁO CÁO KIỂM TOÁN BẢO MẬT HỆ THỐNG — AI SECURITY AUDIT v3.0"
+    ws1["A1"] = "BÁO CÁO KIỂM TOÁN BẢO MẬT ĐA TẦNG — AI SECURITY AUDIT v7.0"
     ws1["A1"].font = title_font
     ws1["A2"] = f"Đợt kiểm toán: {d['folder']}"
     ws1["A3"] = f"Ngày xuất báo cáo: {d['generated_at']}"
@@ -411,6 +484,45 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
     ws5.column_dimensions["A"].width = 36
     ws5.column_dimensions["B"].width = 110
 
+    v7 = d.get("v7_ext") or {}
+    # Sheet 6: Web_OSINT_Mail_DAST (v7.0)
+    ws6 = wb.create_sheet("Web_OSINT_Mail_DAST")
+    ws6.append(["STT", "Nguồn", "Mức độ", "Chi tiết phát hiện", "Khuyến nghị khắc phục"])
+    for cell in ws6[1]:
+        cell.fill = hdr_fill; cell.font = hdr_font
+    w6_items = (
+        [{"source": x["source"], "severity": x["severity"], "item": x["item"], "fix": "Khắc phục bề mặt HTTP đã xác thực [PROOF-VERIFIED]."} for x in v7.get("dast_hits", [])]
+        + v7.get("osint_rows", [])
+        + v7.get("mail_rows", [])
+    )
+    for idx, it in enumerate(w6_items, 1):
+        ws6.append([idx, it.get("source", ""), it.get("severity", "LOW"), it.get("item", ""), it.get("fix", "")])
+        ws6.cell(idx + 1, 3).fill = sev_fills.get(it.get("severity", "LOW"), low_fill)
+    for col, w in [("A", 7), ("B", 22), ("C", 12), ("D", 54), ("E", 54)]:
+        ws6.column_dimensions[col].width = w
+
+    # Sheet 7: YARA_DFIR_Storyline (v7.0)
+    ws7 = wb.create_sheet("YARA_DFIR_Storyline")
+    ws7.append(["STT", "Nhóm", "Mức độ", "Tiêu đề / Chỉ dấu", "Playbook / Khuyến nghị"])
+    for cell in ws7[1]:
+        cell.fill = hdr_fill; cell.font = hdr_font
+    w7_items = []
+    for y in v7.get("yara_hits", []):
+        w7_items.append(("YARA Webshell", y.get("severity", "CRITICAL"), f"{y.get('rule_id','')} @ {y.get('file','')}:{y.get('line','')}", y.get("remediation", "")))
+    for ev in v7.get("dfir_events", []):
+        w7_items.append((f"DFIR {ev.get('category','')}", ev.get("severity", "HIGH"), ev.get("indicator", ""), ev.get("action", "")))
+    for sl in v7.get("storylines", []):
+        w7_items.append((f"Storyline {sl.get('storyline_id','')}", sl.get("severity", "HIGH"), f"{sl.get('title','')} | {sl.get('evidence_receipt','')}", sl.get("containment_playbook", "")))
+    aid = v7.get("anti_ai_defense") or {}
+    for c in aid.get("checks", []):
+        if c.get("status") in ("FAIL", "WARN"):
+            w7_items.append((f"Anti-AI {c.get('id','')}", "HIGH" if c["status"] == "FAIL" else "MEDIUM", f"{c.get('title','')}: {c.get('detail','')}", c.get("fix", "")))
+    for idx, (grp, sev, desc, fix) in enumerate(w7_items, 1):
+        ws7.append([idx, grp, sev, desc, fix])
+        ws7.cell(idx + 1, 3).fill = sev_fills.get(sev, low_fill)
+    for col, w in [("A", 7), ("B", 22), ("C", 12), ("D", 54), ("E", 54)]:
+        ws7.column_dimensions[col].width = w
+
     wb.save(str(out_xlsx))
     return out_xlsx
 
@@ -423,6 +535,28 @@ def _find_edge():
         if Path(p).exists():
             return p
     return shutil.which("msedge") or shutil.which("chrome")
+
+def _render_v7_pdf_section(v7: dict) -> str:
+    rows = []
+    for x in v7.get("dast_hits", [])[:25]:
+        rows.append(f"<tr><td><span class='badge b-HIGH'>HIGH</span></td><td>Proof-Based DAST</td><td>{x['item']}</td><td>Khắc phục bề mặt HTTP đã xác thực</td></tr>")
+    for y in v7.get("yara_hits", [])[:20]:
+        rows.append(f"<tr><td><span class='badge b-CRITICAL'>{y.get('severity','CRITICAL')}</span></td><td>YARA Webshell</td><td><code>{y.get('rule_id','')}</code> @ <code>{y.get('file','')}:{y.get('line','')}</code></td><td>{y.get('remediation','')}</td></tr>")
+    for o in v7.get("osint_rows", []) + v7.get("mail_rows", []):
+        if o.get("severity") in ("CRITICAL", "HIGH", "MEDIUM"):
+            rows.append(f"<tr><td><span class='badge b-{o['severity']}'>{o['severity']}</span></td><td>{o['source']}</td><td>{o['item']}</td><td>{o.get('fix','')}</td></tr>")
+    for ev in v7.get("dfir_events", [])[:20]:
+        rows.append(f"<tr><td><span class='badge b-{ev.get('severity','HIGH')}'>{ev.get('severity','HIGH')}</span></td><td>DFIR {ev.get('category','')}</td><td>{ev.get('indicator','')}</td><td>{ev.get('action','')}</td></tr>")
+    for sl in v7.get("storylines", [])[:10]:
+        rows.append(f"<tr><td><span class='badge b-{sl.get('severity','HIGH')}'>{sl.get('severity','HIGH')}</span></td><td>Storyline {sl.get('storyline_id','')}</td><td><b>{sl.get('title','')}</b> — {sl.get('evidence_receipt','')}</td><td>{sl.get('containment_playbook','')}</td></tr>")
+    if not rows:
+        return ""
+    return (
+        "<h2>4. Bề Mặt Web (DAST), OSINT/TLS Android, Mail Server, YARA &amp; DFIR Storyline (v7.0)</h2>"
+        "<table><thead><tr><th style='width:12%'>Mức độ</th><th style='width:18%'>Nguồn</th>"
+        "<th style='width:38%'>Phát hiện / Bằng chứng</th><th style='width:32%'>Khuyến nghị &amp; Playbook</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table>"
+    )
 
 def export_pdf(report_dir: Path, out_pdf: Path) -> Path:
     d = _gather_report_data(report_dir)
@@ -531,6 +665,7 @@ pre {{ background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radi
 <table><thead><tr><th style="width:12%">Mức độ</th><th style="width:14%">Loại Secret</th><th style="width:26%">File</th><th style="width:7%">Dòng</th><th style="width:41%">Giải pháp khắc phục &amp; Tham chiếu</th></tr></thead><tbody>{sec_rows}</tbody></table>
 <h2>3. Lỗ Hổng Thư Viện, Gói OS &amp; Sai Cấu Hình (Trivy SCA)</h2>
 <table><thead><tr><th style="width:13%">Mức độ</th><th style="width:15%">CVE / Mã lỗi</th><th style="width:22%">Gói / Tệp</th><th style="width:14%">Bản vá</th><th style="width:36%">Giải pháp khắc phục &amp; Tham chiếu</th></tr></thead><tbody>{trivy_rows}</tbody></table>
+{_render_v7_pdf_section(d.get('v7_ext') or {})}
 {ai_html}
 </body></html>"""
 
