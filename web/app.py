@@ -27,6 +27,10 @@ import enterprise_intel
 import storyline_graph
 import agentic_verifier
 import purple_ai_hunter
+import osint_recon
+import yara_hunter
+import dfir_timeline
+import calibration_suite
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 LAB_ROOT = Path(r"F:\ERP-Audit-Lab")
@@ -302,7 +306,7 @@ def notify_scan_complete(title: str, report_tag: str):
         cis_s = f"{cis['score']}/100 ({cis['grade']})" if cis.get("available") else "N/A"
         dt_s = f"+{dt['new_count']} mới / -{dt['fixed_count']} đã vá" if dt.get("has_prev") else "Đợt đầu"
         msg = (
-            f"<b>[AI Security Audit v6.0] Cảnh báo Kiểm toán</b>\n"
+            f"<b>[AI Security Audit v6.5] Cảnh báo Kiểm toán</b>\n"
             f"• Tác vụ: <code>{title}</code>\n"
             f"• Báo cáo: <code>{report_tag}</code>\n"
             f"• Điểm CIS: <b>{cis_s}</b> | Wiz Attack Paths: <b>{len(aps)}</b>\n"
@@ -388,10 +392,10 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v6.0")
+app = FastAPI(title="AI Security Audit Platform v6.5")
 
 LOGIN_HTML = """<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v6.0</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v6.5</title>
 <style>
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}
 .card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:360px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
@@ -401,7 +405,7 @@ input{width:100%;box-sizing:border-box;padding:10px 12px;background:#0f172a;bord
 button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;border-radius:8px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}
 .err{color:#f87171;font-size:13px;margin-top:10px}
 </style></head><body><div class="card">
-<h1>AI Security Audit v6.0</h1>
+<h1>AI Security Audit v6.5</h1>
 <p>15 Ecosystems · Agentless SSH · 1-Line Push Collector (Port 2810)</p>
 <form method="post" action="/login">
 <label>Username</label><input name="username" value="admin" required>
@@ -410,7 +414,7 @@ button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;bo
 </form></div></body></html>"""
 
 MAIN_HTML = r"""<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v6.0 — Port 2810</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v6.5 — Port 2810</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:14px}
@@ -474,7 +478,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
 .md a,td a{color:#38bdf8;text-decoration:none} .md a:hover,td a:hover{text-decoration:underline}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v6.0 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">15 Hệ sinh thái</span></h1></div>
+  <div><h1>AI Security Audit v6.5 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">15 Hệ sinh thái</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -714,6 +718,8 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
       <div style="margin:0 0 12px"><label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:#e2e8f0"><input type="checkbox" id="kNmap" checked style="width:auto"> Bật <b>Nmap Safe Service &amp; TLS Cipher Audit</b> — Soi phiên bản dịch vụ &amp; giao thức TLS 1.0/1.1/Cipher yếu (Qualys/Nessus-grade)</label></div>
       <div style="margin:0 0 12px"><label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:#e2e8f0"><input type="checkbox" id="kSubfinder" style="width:auto"> Bật <b>ProjectDiscovery Subfinder</b> — Tự động dò toàn bộ Subdomain bị lãng quên (<code>dev.</code>, <code>uat.</code>, <code>old.</code>) &amp; kiểm tra live bằng <code>httpx</code></label></div>
       <button class="btn btn-ai" onclick="runKatanaScan()">Chạy Khám phá Bề mặt Web &amp; Nuclei</button>
+      <button class="btn btn-primary" style="margin-left:8px" onclick="runOsintDomain()">🔭 Kiểm tra OSINT · SPF/DMARC · TLS Android (Cross-Chain)</button>
+      <div id="osintOut" class="md hidden" style="background:#020617;border:1px solid #0284c7;border-radius:8px;padding:12px;margin-top:12px"></div>
     </div>
   </div>
 
@@ -730,6 +736,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
         <button class="btn btn-primary" onclick="exportReport('sbom')">Tải SBOM (CycloneDX JSON)</button>
         <button class="btn btn-ai" onclick="buildStorylineGraph()">🕸️ Dựng Storyline Dual-Graph</button>
         <button class="btn btn-ai" onclick="runAgenticVerify()">🛡️ AI Verify (Zero-FP)</button>
+        <button class="btn btn-primary" onclick="buildDfirTimeline()">🔬 DFIR Super-Timeline</button>
         <button class="btn btn-gray" onclick="delReportFolder()">Xóa đợt báo cáo này</button>
       </div>
     </div>
@@ -760,6 +767,11 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   </div>
   <div id="tab-guide" class="hidden">
     <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;background:#0f172a;border:1px solid #0284c7;border-radius:8px">
+        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v6.5 Calibration Labs — Zero-FP QA)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm tra chéo YARA Webshell, TLS Android Cross-Chain, SPF/DMARC và ARTEX Guardrails bằng mẫu giả lập an toàn.</span></div>
+        <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống</button>
+      </div>
+      <div id="calOut" class="hidden" style="margin-bottom:12px"></div>
       <h2>1. Quy Trình 4 Bước Kiểm Toán Bảo Mật Chuẩn</h2>
       <table>
         <thead><tr><th style="width:12%">Bước</th><th style="width:26%">Thao tác trên Web</th><th>Mô tả &amp; Kết quả đạt được</th></tr></thead>
@@ -1138,6 +1150,42 @@ async function loadReportSummary(folder){
     box.classList.remove('hidden');
   } catch(e){ box.classList.add('hidden'); }
 }
+async function runOsintDomain(){
+  const url = (document.getElementById('kUrl').value || '').trim();
+  if(!url){ alert('Vui lòng nhập URL/tên miền mục tiêu ở ô trên!'); return; }
+  const out = document.getElementById('osintOut');
+  out.classList.remove('hidden');
+  out.innerHTML = '<p style="color:#38bdf8">🔭 Đang kiểm tra Passive OSINT (SPF/DMARC/MX, crt.sh, chuỗi TLS Android Cross-Chain) cho <code>'+url+'</code>...</p>';
+  const r = await fetch('/api/osint-domain', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({target: url})
+  });
+  const d = await r.json();
+  if(!r.ok){ out.innerHTML = '<p style="color:#f87171">Lỗi: '+(d.detail||r.status)+'</p>'; return; }
+  out.innerHTML = d.html;
+}
+async function buildDfirTimeline(){
+  const folder = document.getElementById('repFolder').value;
+  if(!folder){ alert('Chưa chọn đợt báo cáo!'); return; }
+  const out = document.getElementById('repContent');
+  out.innerHTML = '<p style="color:#38bdf8">🔬 Đang dựng Agentless DFIR Super-Timeline cho <code>'+folder+'</code>...</p>';
+  const r = await fetch('/api/reports/'+encodeURIComponent(folder)+'/dfir-timeline', {method:'POST'});
+  if(!r.ok){ const d = await r.json(); alert('Lỗi: '+(d.detail||r.status)); return; }
+  await loadReportFiles();
+  const sel = document.getElementById('repFile');
+  for(const opt of sel.options){ if(opt.value === '00b_dfir_super_timeline.md'){ sel.value = opt.value; break; } }
+  viewReportFile();
+}
+async function runCalibration(){
+  const out = document.getElementById('calOut');
+  out.classList.remove('hidden');
+  out.innerHTML = '<p style="color:#38bdf8">🧪 Đang chạy bộ kiểm chuẩn YARA / TLS Cross-Chain / SPF-DMARC / ARTEX Guardrails...</p>';
+  const r = await fetch('/api/calibration');
+  const d = await r.json();
+  const rows = (d.checks||[]).map(c=>`<tr><td><code>${c.id}</code></td><td>${c.name}</td><td><span class="sev-${c.status==='PASS'?'LOW':'CRITICAL'}">${c.status}</span></td><td>${c.detail}</td></tr>`).join('');
+  out.innerHTML = `<div style="background:#020617;border:1px solid ${d.all_pass?'#22c55e':'#ef4444'};border-radius:8px;padding:10px"><b>Kết quả Kiểm chuẩn (${d.timestamp}): ${d.passed}/${d.total} PASS</b><table style="margin-top:6px"><tr><th>Mã</th><th>Hạng mục</th><th>Trạng thái</th><th>Chi tiết</th></tr>${rows}</table></div>`;
+}
 function setPurplePreset(q){
   document.getElementById('purpleQ').value = q;
   runPurpleHunt();
@@ -1420,13 +1468,20 @@ def api_rotate_token(request: Request):
 def download_win_collector(request: Request, token: str = "", dl: int = 0):
     verify_collector_token(token)
     server_base = str(request.base_url).rstrip("/")
-    script = f"""# AI Security Audit v6.0 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
+    script = f"""# AI Security Audit v6.5 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
 $ErrorActionPreference = 'SilentlyContinue'
 $hostName = $env:COMPUTERNAME
 $work = Join-Path $env:TEMP ("ace_audit_" + $hostName + "_" + (Get-Random))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
 $sb = New-Object System.Text.StringBuilder
+$admins = (Get-LocalGroupMember -Group 'Administrators' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', '
+$neverExp = (Get-LocalUser -ErrorAction SilentlyContinue | Where-Object {{ $_.Enabled -and $_.PasswordNeverExpires }} | Select-Object -ExpandProperty Name) -join ', '
+$smbSig = (Get-SmbServerConfiguration -ErrorAction SilentlyContinue).RequireSecuritySignature
+[void]$sb.AppendLine("### Windows Identity & SMB Hygiene (v6.5 Read-Only)")
+[void]$sb.AppendLine("- Administrators: $admins")
+if ($neverExp) {{ [void]$sb.AppendLine("- NEVER_EXPIRES_ADMIN (PasswordNeverExpires=True): $neverExp") }}
+if ($smbSig -eq $false) {{ [void]$sb.AppendLine("- SMB_SIGNING_OFF (RequireSecuritySignature: False)") }} else {{ [void]$sb.AppendLine("- SMB Signing RequireSecuritySignature: $smbSig") }}
 $cv = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'
 [void]$sb.AppendLine("# Báo Cáo Hiện Trạng Windows & CIS/MITRE Audit ($hostName — $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))")
 [void]$sb.AppendLine("`n## 1. Hệ Điều Hành & Bản Vá (Hotfixes)")
@@ -1504,9 +1559,9 @@ if (Test-Path 'C:\\Windows\\System32\\inetsrv\\config\\applicationHost.config') 
 }}
 $zip = "$work.zip"
 Compress-Archive -Path "$work\\*" -DestinationPath $zip -Force
-Write-Host "[AI Security Audit v6.0] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
+Write-Host "[AI Security Audit v6.5] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
 $resp = Invoke-RestMethod -Uri "{server_base}/api/collector/upload?token={token}&host=$hostName&os=windows" -Method Post -InFile $zip -ContentType "application/zip" -TimeoutSec 120
-Write-Host ("[AI Security Audit v6.0] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
+Write-Host ("[AI Security Audit v6.5] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
 Remove-Item $work, $zip -Recurse -Force -ErrorAction SilentlyContinue
 """
     hdrs = {"Content-Disposition": "attachment; filename=win_collector.ps1"} if dl else {}
@@ -1578,7 +1633,7 @@ done
 
 TGZ="${{WORK}}.tar.gz"
 tar -czf "$TGZ" -C "$WORK" .
-echo "[AI Security Audit v6.0] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
+echo "[AI Security Audit v6.5] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
 curl -fsS -X POST --data-binary @"$TGZ" -H "Content-Type: application/gzip" "{server_base}/api/collector/upload?token={token}&host=${{HOST}}&os=linux"
 echo ""
 rm -rf "$WORK" "$TGZ"
@@ -1961,7 +2016,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v6.0]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v6.5]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -2007,7 +2062,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v6.0]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v6.5]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -2154,7 +2209,7 @@ def api_export_report(folder: str, fmt: str, request: Request):
     if fmt == "sbom":
         sbom = d / "08_sbom_cyclonedx.json"
         if not sbom.exists():
-            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v6.0 trở lên)")
+            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v6.5 trở lên)")
         return FileResponse(str(sbom), filename=f"SBOM_CycloneDX_{safe_name}.json", media_type="application/json")
     raise HTTPException(400, "Format must be pdf, excel, or sbom")
 
@@ -2230,6 +2285,34 @@ def api_retry_job(jid: str, request: Request):
         raise HTTPException(404, "Job steps not available for retry")
     new_jid = start_job(_clean_job_title(j["title"]) + " (Retry)", j["steps"], start_from=0)
     return {"ok": True, "job_id": new_jid}
+
+@app.post("/api/osint-domain")
+async def api_osint_domain(request: Request):
+    require_auth(request)
+    body = await request.json()
+    target = (body.get("target") or "").strip()
+    if not target:
+        raise HTTPException(400, "Missing target domain/URL")
+    out_dir = REPORTS_ROOT / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_osint_{re.sub(r'[^a-zA-Z0-9._-]+', '_', target)[:40]}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_md = out_dir / "07c_osint_domain_tls_hygiene.md"
+    res = osint_recon.run_osint_domain_audit(target, out_md=out_md)
+    res["report_folder"] = out_dir.name
+    res["html"] = markdown.markdown(out_md.read_text("utf-8", "ignore"), extensions=["fenced_code", "tables"])
+    return res
+
+@app.post("/api/reports/{folder}/dfir-timeline")
+def api_dfir_timeline(folder: str, request: Request):
+    require_auth(request)
+    d = (REPORTS_ROOT / folder).resolve()
+    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    return dfir_timeline.build_dfir_timeline(d)
+
+@app.get("/api/calibration")
+def api_calibration(request: Request):
+    require_auth(request)
+    return calibration_suite.run_calibration_suite()
 
 @app.post("/api/ai/hunt")
 async def api_purple_ai_hunt(request: Request):

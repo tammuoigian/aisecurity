@@ -1,6 +1,6 @@
-# AI Security Audit Platform (v6.0 — Agentic AI Defense, Storyline Dual-Graph & Purple AI Hunter)
+# AI Security Audit Platform (v6.5 — Agentic AI Defense, OSINT/TLS Hygiene, YARA & DFIR Suite)
 
-**Nền tảng Kiểm Toán Bảo Mật Ứng Dụng, Hạ Tầng & Hệ Thống AI Độc Lập — 100% On-Premise (SentinelOne Purple AI Threat Hunter + Storyline™ / ARTEX Dual-Graph + ARTEX Defensive Planner-Worker Zero-FP Verifier với Guardrails Chỉ-Đọc + Anti-AI-Attack Defense Pack Sigma/Nginx + Proof-Based Safe DAST Verifier + Velociraptor DFIR + DefectDojo Auto-Suppression + 13 MCP Tools `mcp-aisecurityaudit`).**
+**Nền tảng Kiểm Toán Bảo Mật Ứng Dụng, Hạ Tầng & Hệ Thống AI Độc Lập — 100% On-Premise (SentinelOne Purple AI Threat Hunter + Storyline™ Dual-Graph + ARTEX Defensive Verifier + Passive OSINT/SPF-DMARC/TLS Android Cross-Chain + YARA Webshell/Backdoor Scanner + Agentless DFIR Super-Timeline + Built-in Zero-FP Calibration Suite + 15 MCP Tools `mcp-aisecurityaudit`).**
 
 Được thiết kế theo chuẩn **CTEM (Continuous Threat Exposure Management)** & **Grey-Box Security Assessment ("Trong soi ra — Ngoài soi vào")**, giúp phát hiện các **lỗ hổng chưa biết tới (0-day, lỗi logic nghiệp vụ, IDOR, SQLi sâu trong mã nguồn/DLL, NoSQLi, Shadow API, sai cấu hình hạ tầng)** mà WAF hay máy quét lỗ hổng truyền thống thường bỏ sót — **0 byte mã nguồn rời khỏi mạng nội bộ**.
 

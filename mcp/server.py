@@ -166,6 +166,16 @@ def aisec_storyline_graph(folder: str) -> dict:
     """Build SentinelOne Storyline + ARTEX Dual-Graph (Asset Graph + Causal Storylines with Containment Playbooks) for a report folder."""
     return _api("POST", f"/api/reports/{urllib.parse.quote(folder)}/storyline", timeout=30)
 
+@mcp.tool()
+def aisec_osint_domain_audit(target: str) -> dict:
+    """Run Passive OSINT, Email Security (SPF/DMARC/MX), crt.sh Certificate Transparency, and TLS Android Cross-Chain Compatibility audit for an authorized domain/URL."""
+    return _api("POST", "/api/osint-domain", {"target": target}, timeout=45)
+
+@mcp.tool()
+def aisec_run_calibration() -> dict:
+    """Run the built-in Zero-FP Calibration Suite (YARA Webshell, TLS Android Cross-Chain, SPF/DMARC, ARTEX Guardrails) to verify scanner accuracy."""
+    return _api("GET", "/api/calibration", timeout=30)
+
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
