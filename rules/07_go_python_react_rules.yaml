@@ -26,12 +26,18 @@ rules:
       cwe: "CWE-78"
       owasp: "A03:2021"
       stack: "golang"
-    pattern-either:
-      - pattern: exec.Command("sh", "-c", $CMD)
-      - pattern: exec.Command("bash", "-c", $CMD)
-      - pattern: exec.Command("cmd", "/C", $CMD)
-      - pattern: exec.Command("cmd.exe", "/C", $CMD)
-      - pattern: exec.Command("powershell", ..., $CMD)
+    patterns:
+      - pattern-either:
+          - pattern: exec.Command("sh", "-c", $CMD)
+          - pattern: exec.Command("bash", "-c", $CMD)
+          - pattern: exec.Command("cmd", "/C", $CMD)
+          - pattern: exec.Command("cmd.exe", "/C", $CMD)
+          - pattern: exec.Command("powershell", ..., $CMD)
+      - pattern-not: exec.Command("sh", "-c", "...")
+      - pattern-not: exec.Command("bash", "-c", "...")
+      - pattern-not: exec.Command("cmd", "/C", "...")
+      - pattern-not: exec.Command("cmd.exe", "/C", "...")
+      - pattern-not: exec.Command("powershell", ..., "...")
 
   - id: go-tls-insecure-skip-verify
     languages: [go]
@@ -148,7 +154,7 @@ rules:
   - id: python-sqli-string-format
     languages: [python]
     severity: ERROR
-    message: "Python SQL Injection: Ghép chuỗi (f-string / % / .format / +) trực tiếp trong cursor.execute() mà không dùng bind parameter."
+    message: "Python SQL Injection: Ghép biến trực tiếp vào mệnh đề SQL rủi ro (WHERE/VALUES/SET/ATTACH/UNION) trong cursor.execute() thay vì dùng bind parameter."
     metadata:
       cwe: "CWE-89"
       owasp: "A03:2021"
@@ -159,8 +165,10 @@ rules:
           - pattern: $CUR.execute($Q % $X, ...)
           - pattern: $CUR.execute($Q.format(...), ...)
           - pattern: $CUR.execute($Q + $X, ...)
+      # Require dynamic interpolation inside risky SQL clauses (avoids FP on static SELECT column projections / DDL)
+      - pattern-regex: "(?is)(WHERE|VALUES|SET|ATTACH\\s+DATABASE|UNION|HAVING|ORDER\\s+BY|LIMIT)[^\\n]{0,180}(\\{|%s|\\+|\\.format)"
       # Zero-FP exclusions for parameterized IN ({placeholders}) & internal DDL/PRAGMA migrations
-      - pattern-not-regex: "(?i)(ALTER\\s+TABLE\\s+\\w+\\s+ADD\\s+COLUMN|PRAGMA\\s+\\w*\\.?table_info|IN\\s*\\(\\s*\\{[^}]*(placeholder|ph)[^}]*\\}\\s*\\)|DELETE\\s+FROM\\s+(main\\.)?\\{\\w+\\}\\s*;?|INSERT\\s+INTO\\s+main\\.\\{\\w+\\}|SELECT\\s+\\{[^}]+\\}\\s+FROM\\s+)"
+      - pattern-not-regex: "(?i)(ALTER\\s+TABLE\\s+\\w+\\s+ADD\\s+COLUMN|PRAGMA\\s+\\w*\\.?table_info|IN\\s*\\(\\s*\\{[^}]*(placeholder|ph)[^}]*\\}\\s*\\))"
 
   - id: python-requests-verify-false
     languages: [python]

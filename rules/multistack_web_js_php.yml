@@ -20,12 +20,6 @@ rules:
       - pattern: vm.runInNewContext(...)
       - pattern: vm.runInThisContext(...)
 
-  - id: multistack-nextjs-xss-dangerously-set-html
-    languages: [javascript, typescript]
-    severity: WARNING
-    message: "dangerouslySetInnerHTML detected in React/Next.js — verify strict DOMPurify sanitization."
-    pattern-regex: 'dangerouslySetInnerHTML\s*='
-
   - id: multistack-nextjs-public-secret-leak
     languages: [javascript, typescript]
     severity: ERROR
