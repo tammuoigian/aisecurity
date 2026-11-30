@@ -1,6 +1,6 @@
-# AI Security Audit Platform (v7.0 — Multi-Layer Unified Audit Suite)
+# AI Security Audit Platform (v7.1 — Multi-Layer Unified Audit Suite · 19 Ecosystems)
 
-**Nền tảng Kiểm Toán Bảo Mật Đa Tầng — 100% On-Premise cho Máy chủ (Linux/Windows/Docker) · Web/API · Mail Server · Database · AI/MCP (Auto-Pipeline 100% nối mạch YARA + DFIR Super-Timeline + Storyline Dual-Graph + OSINT/TLS Android Cross-Chain + Mail Security Audit SPF/DKIM/DMARC/STARTTLS/DNSBL + Fast Purple AI Hunter + Xuất PDF Toàn diện & Excel 7 Sheets + 16 MCP Tools `mcp-aisecurityaudit`).**
+**Nền tảng Kiểm Toán Bảo Mật Đa Tầng — 100% On-Premise cho Máy chủ (Linux/Windows/Docker) · Source Code Upload (Chọn Thư mục / .ZIP / Git URL) · 19 Hệ sinh thái (Go · Python · React · TypeScript · Node.js · Next.js · .NET · PHP · DB · K8s/Docker · MCP) · Web/API · Mail Server (Auto-Pipeline YARA + DFIR Super-Timeline + Storyline Dual-Graph + OSINT/TLS Android Cross-Chain + Mail Audit + Fast Purple AI Hunter + Xuất PDF & Excel 7 Sheets + 16 MCP Tools).**
 
 Được thiết kế theo chuẩn **CTEM (Continuous Threat Exposure Management)** & **Grey-Box Security Assessment ("Trong soi ra — Ngoài soi vào")**, giúp phát hiện các **lỗ hổng chưa biết tới (0-day, lỗi logic nghiệp vụ, IDOR, SQLi sâu trong mã nguồn/DLL, NoSQLi, Shadow API, sai cấu hình hạ tầng)** mà WAF hay máy quét lỗ hổng truyền thống thường bỏ sót — **0 byte mã nguồn rời khỏi mạng nội bộ**.
 

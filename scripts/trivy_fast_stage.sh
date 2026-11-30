@@ -8,7 +8,7 @@ rm -rf "$TSTAGE" && mkdir -p "$TSTAGE"
 (
   cd "$SRC" && find . -maxdepth 5 -type f \( \
     -name 'package.json' -o -name 'package-lock.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' \
-    -o -name 'requirements.txt' -o -name 'Pipfile.lock' -o -name 'poetry.lock' \
+    -o -name 'requirements.txt' -o -name 'Pipfile.lock' -o -name 'poetry.lock' -o -name 'pyproject.toml' -o -name 'uv.lock' \
     -o -name 'go.mod' -o -name 'go.sum' -o -name 'composer.lock' -o -name '*.csproj' -o -name 'packages.config' \
     -o -name 'Dockerfile*' -o -name '*docker-compose*.yml' -o -name '*docker-compose*.yaml' -o -name 'compose.y*ml' -o -name '*.tf' \
   \) -not -path '*/node_modules/*' -not -path '*/.next/*' -not -path '*/vendor/*' -not -path '*/.git/*' \
