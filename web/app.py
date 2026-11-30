@@ -308,7 +308,7 @@ def notify_scan_complete(title: str, report_tag: str):
         cis_s = f"{cis['score']}/100 ({cis['grade']})" if cis.get("available") else "N/A"
         dt_s = f"+{dt['new_count']} mới / -{dt['fixed_count']} đã vá" if dt.get("has_prev") else "Đợt đầu"
         msg = (
-            f"<b>[AI Security Audit v7.3] Cảnh báo Kiểm toán</b>\n"
+            f"<b>[AI Security Audit v7.4] Cảnh báo Kiểm toán</b>\n"
             f"• Tác vụ: <code>{title}</code>\n"
             f"• Báo cáo: <code>{report_tag}</code>\n"
             f"• Điểm CIS: <b>{cis_s}</b> | Wiz Attack Paths: <b>{len(aps)}</b>\n"
@@ -351,11 +351,11 @@ def _build_scan_steps_for_project(proj: dict, mode: str, audit_model: str = "qwe
         f"mkdir -p '{wsl_rep}' && "
         f"([ -f '{wsl_src}/live_system_audit.md' ] && cp '{wsl_src}/live_system_audit.md' '{wsl_rep}/00_live_system_audit.md' || true) && "
         f"echo '[1/3] Gitleaks Secret Scan...' && "
-        f"gitleaks detect --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
+        f"gitleaks detect --config /mnt/f/ERP-Audit-Lab/rules/gitleaks_allowlist.toml --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
         f"echo '[2/3] Trivy SCA & OS CVE + SBOM...' && "
         f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
         f"echo '[3/3] Semgrep SAST + Taint + OWASP LLM/MCP...' && "
-        f"semgrep scan --timeout 300 --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
+        f"semgrep scan --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
         f"echo 'SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     steps.append(("SAST + Secret + SCA + OS CVE", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
@@ -394,10 +394,10 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.3")
+app = FastAPI(title="AI Security Audit Platform v7.4")
 
 LOGIN_HTML = """<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.3</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
 <style>
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}
 .card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:360px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
@@ -407,7 +407,7 @@ input{width:100%;box-sizing:border-box;padding:10px 12px;background:#0f172a;bord
 button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;border-radius:8px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}
 .err{color:#f87171;font-size:13px;margin-top:10px}
 </style></head><body><div class="card">
-<h1>AI Security Audit v7.3</h1>
+<h1>AI Security Audit v7.4</h1>
 <p>15 Ecosystems · Agentless SSH · 1-Line Push Collector (Port 2810)</p>
 <form method="post" action="/login">
 <label>Username</label><input name="username" value="admin" required>
@@ -416,7 +416,7 @@ button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;bo
 </form></div></body></html>"""
 
 MAIN_HTML = r"""<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.3 — Port 2810</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4 — Port 2810</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:14px}
@@ -480,7 +480,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
 .md a,td a{color:#38bdf8;text-decoration:none} .md a:hover,td a:hover{text-decoration:underline}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.3 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">22 Hệ sinh thái</span></h1></div>
+  <div><h1>AI Security Audit v7.4 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">22 Hệ sinh thái</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -634,6 +634,21 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
       <div style="display:flex;justify-content:flex-end;gap:8px">
         <button class="btn btn-gray" onclick="closeScanModal()">Hủy</button>
         <button class="btn btn-ai" onclick="confirmAiScan()">Bắt đầu Kiểm toán AI</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Xác nhận nội bộ (không dùng window.confirm tránh bị trình duyệt chặn) -->
+  <div id="confirmModal" class="modal-bg hidden" onclick="if(event.target===this)closeConfirmModal(false)">
+    <div class="modal-box sm">
+      <div class="modal-hd">
+        <h2 id="confirmModalTitle" style="color:#f87171">Xác nhận thao tác</h2>
+        <button class="modal-close" onclick="closeConfirmModal(false)" title="Đóng">&times;</button>
+      </div>
+      <p id="confirmModalMsg" style="color:#e2e8f0;line-height:1.6;margin:6px 0 16px"></p>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button type="button" class="btn btn-gray" onclick="closeConfirmModal(false)">Hủy</button>
+        <button type="button" class="btn btn-danger" onclick="closeConfirmModal(true)">Xác nhận Xóa</button>
       </div>
     </div>
   </div>
@@ -813,7 +828,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   <div id="tab-guide" class="hidden">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;background:#0f172a;border:1px solid #0284c7;border-radius:8px">
-        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.3 Calibration Labs — Zero-FP QA)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm tra chéo YARA Webshell, TLS Android Cross-Chain, SPF/DMARC và ARTEX Guardrails bằng mẫu giả lập an toàn.</span></div>
+        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.4 Calibration Labs — Zero-FP QA)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm tra chéo YARA Webshell, TLS Android Cross-Chain, SPF/DMARC và ARTEX Guardrails bằng mẫu giả lập an toàn.</span></div>
         <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống</button>
       </div>
       <div id="calOut" class="hidden" style="margin-bottom:12px"></div>
@@ -909,7 +924,7 @@ function downloadSourcePush(){
 function setAllStacks(val){
   document.querySelectorAll('#stackBoxes input').forEach(cb => cb.checked = val);
 }
-const SKIP_DIR_RE = /(^|\/)((node_modules|\.git|\.next|dist|build|bin|obj|venv|\.venv|__pycache__|\.vs|\.idea|vendor|target|packages|python_runtime|site-packages|npcap-sdk|logs|Lib\/site-packages))\//i;
+const SKIP_DIR_RE = /(^|\/)((node_modules|\.git|\.next|dist|build|bin|obj|venv|\.venv|__pycache__|\.vs|\.idea|vendor|target|packages|python_runtime|site-packages|npcap-sdk|logs|out|_next|chunks|testdata|Lib\/site-packages))\//i;
 const SKIP_EXT_RE = /\.(png|jpe?g|gif|webp|ico|svg|mp4|mov|avi|mp3|wav|pdf|docx?|xlsx?|pptx?|exe|dll|pdb|pyd|lib|a|o|so|dylib|bin|woff2?|ttf|eot|zip|tar|gz|7z|rar|db|sqlite3?|tcl|msg|mat|enc|f90|pyx|pyi|typed)$/i;
 function previewUploadFiles(kind){
   const st = document.getElementById('uStatus');
@@ -967,7 +982,20 @@ function confirmAiScan(){
   closeScanModal();
   if(pid) triggerScan(pid, 'full');
 }
-document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeProjectModal(); closeScanModal(); } });
+let _confirmResolver = null;
+function uiConfirm(msg, title='Xác nhận xóa'){
+  return new Promise(resolve => {
+    _confirmResolver = resolve;
+    document.getElementById('confirmModalTitle').textContent = title;
+    document.getElementById('confirmModalMsg').textContent = msg;
+    document.getElementById('confirmModal').classList.remove('hidden');
+  });
+}
+function closeConfirmModal(ok){
+  document.getElementById('confirmModal').classList.add('hidden');
+  if(_confirmResolver){ const r = _confirmResolver; _confirmResolver = null; r(!!ok); }
+}
+document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeProjectModal(); closeScanModal(); closeConfirmModal(false); } });
 function editProject(pid){
   const p = cachedProjects.find(x=>x.id===pid); if(!p) return;
   document.getElementById('editId').value = p.id;
@@ -1139,8 +1167,9 @@ async function saveProject(){
   else { alert('Không thể lưu dự án:\n' + (d.detail || r.status)); }
 }
 async function delProject(pid){
-  if(!confirm('Xóa dự án này khỏi danh sách?')) return;
-  await fetch('/api/projects/'+pid, {method:'DELETE'}); loadProjects();
+  if(!(await uiConfirm('Xóa dự án này khỏi danh sách quản lý?'))) return;
+  const r = await fetch('/api/projects/'+encodeURIComponent(pid), {method:'DELETE'});
+  if(r.ok){ loadProjects(); } else { alert('Không xóa được dự án (HTTP '+r.status+')'); }
 }
 async function testSsh(pid){
   const r = await fetch('/api/projects/'+pid+'/test-ssh', {method:'POST'});
@@ -1419,11 +1448,11 @@ async function viewReportFile(){
 }
 
 async function delJob(jid){
-  if(!confirm('Xóa lịch sử và log của tác vụ này?')) return;
+  if(!(await uiConfirm('Xóa lịch sử và log của tác vụ này?'))) return;
   await fetch('/api/jobs/'+jid, {method:'DELETE'}); loadJobs();
 }
 async function clearFinishedJobs(){
-  if(!confirm('Xóa toàn bộ lịch sử các tác vụ đã xong / lỗi / gián đoạn?')) return;
+  if(!(await uiConfirm('Xóa toàn bộ lịch sử các tác vụ đã xong / lỗi / gián đoạn?'))) return;
   await fetch('/api/jobs', {method:'DELETE'}); loadJobs();
   document.getElementById('jobLog').textContent = 'Đã dọn sạch lịch sử tác vụ.';
 }
@@ -1498,7 +1527,7 @@ async function retryJob(jid){
 async function delReportFolder(){
   const folder = document.getElementById('repFolder').value;
   if(!folder) return alert('Chưa chọn đợt báo cáo!');
-  if(!confirm('Xóa vĩnh viễn toàn bộ thư mục báo cáo: ' + folder + ' ?')) return;
+  if(!(await uiConfirm('Xóa vĩnh viễn toàn bộ thư mục báo cáo: ' + folder + ' ?'))) return;
   try {
     const r = await fetch('/api/reports/'+encodeURIComponent(folder), {method:'DELETE'});
     const d = await r.json().catch(()=>({}));
@@ -1633,7 +1662,7 @@ def api_rotate_token(request: Request):
 def download_source_push(request: Request, token: str = "", dl: int = 0):
     verify_collector_token(token)
     server_base = str(request.base_url).rstrip("/")
-    ps_script = f"""# AI Security Audit v7.3 — Ultra-Fast Local Source Push CLI (Directory-Pruning < 3s)
+    ps_script = f"""# AI Security Audit v7.4 — Ultra-Fast Local Source Push CLI (Directory-Pruning < 3s)
 param(
   [Parameter(Mandatory=$true)][string]$Path,
   [string]$Name = "",
@@ -1646,9 +1675,9 @@ if (-not $Name) {{ $Name = Split-Path -Leaf $root }}
 $t0 = Get-Date
 
 $skipDirs = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-@('node_modules','.git','.next','dist','build','bin','obj','venv','.venv','__pycache__','.vs','.idea','vendor','target','packages','python_runtime','site-packages','npcap-sdk','logs') | ForEach-Object {{ [void]$skipDirs.Add($_) }}
+@('node_modules','.git','.next','dist','build','bin','obj','venv','.venv','__pycache__','.vs','.idea','vendor','target','packages','python_runtime','site-packages','npcap-sdk','logs','out','_next','chunks','testdata') | ForEach-Object {{ [void]$skipDirs.Add($_) }}
 $skipExts = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-@('.png','.jpg','.jpeg','.gif','.webp','.ico','.svg','.mp4','.mov','.avi','.mp3','.wav','.pdf','.doc','.docx','.xls','.xlsx','.ppt','.pptx','.exe','.dll','.pdb','.pyd','.lib','.a','.o','.so','.dylib','.bin','.woff','.woff2','.ttf','.eot','.zip','.tar','.gz','.7z','.rar','.db','.sqlite','.sqlite3','.tcl','.msg','.mat','.enc','.f90','.pyx','.pyi','.typed') | ForEach-Object {{ [void]$skipExts.Add($_) }}
+@('.png','.jpg','.jpeg','.gif','.webp','.ico','.svg','.mp4','.mov','.avi','.mp3','.wav','.pdf','.doc','.docx','.xls','.xlsx','.ppt','.pptx','.exe','.dll','.pdb','.pyd','.lib','.a','.o','.so','.dylib','.bin','.woff','.woff2','.ttf','.eot','.zip','.tar','.gz','.7z','.rar','.db','.sqlite','.sqlite3','.pcap','.pcapng','.tcl','.msg','.mat','.enc','.f90','.pyx','.pyi','.typed') | ForEach-Object {{ [void]$skipExts.Add($_) }}
 
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -1687,14 +1716,14 @@ try {{
 
 $zipMB = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
 $prepSec = [math]::Round(((Get-Date) - $t0).TotalSeconds, 2)
-Write-Host "[AI Security Audit v7.3] Pruned $skippedDirs heavy dirs -> Packed $count clean source files ($zipMB MB) in ${{prepSec}}s. Uploading..." -ForegroundColor Cyan
+Write-Host "[AI Security Audit v7.4] Pruned $skippedDirs heavy dirs -> Packed $count clean source files ($zipMB MB) in ${{prepSec}}s. Uploading..." -ForegroundColor Cyan
 
 try {{
   $uName = [Uri]::EscapeDataString($Name)
   $uri = "{server_base}/api/push-source?token={token}&name=$uName&mode=$Mode"
   $resp = Invoke-RestMethod -Uri $uri -Method Post -InFile $zipPath -ContentType "application/zip" -TimeoutSec 120
   $totSec = [math]::Round(((Get-Date) - $t0).TotalSeconds, 2)
-  Write-Host ("[AI Security Audit v7.3] DONE in " + $totSec + "s! Project: " + $resp.project_id + " | Stacks: " + ($resp.detected_stacks -join ',') + " | Job: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
+  Write-Host ("[AI Security Audit v7.4] DONE in " + $totSec + "s! Project: " + $resp.project_id + " | Stacks: " + ($resp.detected_stacks -join ',') + " | Job: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
 }} finally {{
   Remove-Item -Force -ErrorAction SilentlyContinue $zipPath
 }}
@@ -1757,11 +1786,11 @@ async def api_push_source(request: Request, token: str = "", name: str = "local-
     bash_sast = (
         f"mkdir -p '{wsl_rep}' && "
         f"echo '[1/3] Gitleaks Secret Scan...' && "
-        f"gitleaks detect --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
+        f"gitleaks detect --config /mnt/f/ERP-Audit-Lab/rules/gitleaks_allowlist.toml --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
         f"echo '[2/3] Trivy SCA & Misconfig...' && "
         f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
         f"echo '[3/3] Semgrep SAST (22 Stacks)...' && "
-        f"semgrep scan --timeout 300 --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
+        f"semgrep scan --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
         f"echo 'PUSH SOURCE SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     steps = [
@@ -1782,7 +1811,7 @@ async def api_push_source(request: Request, token: str = "", name: str = "local-
 def download_win_collector(request: Request, token: str = "", dl: int = 0):
     verify_collector_token(token)
     server_base = str(request.base_url).rstrip("/")
-    script = f"""# AI Security Audit v7.3 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
+    script = f"""# AI Security Audit v7.4 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
 $ErrorActionPreference = 'SilentlyContinue'
 $hostName = $env:COMPUTERNAME
 $work = Join-Path $env:TEMP ("ace_audit_" + $hostName + "_" + (Get-Random))
@@ -1792,7 +1821,7 @@ $sb = New-Object System.Text.StringBuilder
 $admins = (Get-LocalGroupMember -Group 'Administrators' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', '
 $neverExp = (Get-LocalUser -ErrorAction SilentlyContinue | Where-Object {{ $_.Enabled -and $_.PasswordNeverExpires }} | Select-Object -ExpandProperty Name) -join ', '
 $smbSig = (Get-SmbServerConfiguration -ErrorAction SilentlyContinue).RequireSecuritySignature
-[void]$sb.AppendLine("### Windows Identity & SMB Hygiene (v7.3 Read-Only)")
+[void]$sb.AppendLine("### Windows Identity & SMB Hygiene (v7.4 Read-Only)")
 [void]$sb.AppendLine("- Administrators: $admins")
 if ($neverExp) {{ [void]$sb.AppendLine("- NEVER_EXPIRES_ADMIN (PasswordNeverExpires=True): $neverExp") }}
 if ($smbSig -eq $false) {{ [void]$sb.AppendLine("- SMB_SIGNING_OFF (RequireSecuritySignature: False)") }} else {{ [void]$sb.AppendLine("- SMB Signing RequireSecuritySignature: $smbSig") }}
@@ -1873,9 +1902,9 @@ if (Test-Path 'C:\\Windows\\System32\\inetsrv\\config\\applicationHost.config') 
 }}
 $zip = "$work.zip"
 Compress-Archive -Path "$work\\*" -DestinationPath $zip -Force
-Write-Host "[AI Security Audit v7.3] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
+Write-Host "[AI Security Audit v7.4] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
 $resp = Invoke-RestMethod -Uri "{server_base}/api/collector/upload?token={token}&host=$hostName&os=windows" -Method Post -InFile $zip -ContentType "application/zip" -TimeoutSec 120
-Write-Host ("[AI Security Audit v7.3] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
+Write-Host ("[AI Security Audit v7.4] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
 Remove-Item $work, $zip -Recurse -Force -ErrorAction SilentlyContinue
 """
     hdrs = {"Content-Disposition": "attachment; filename=win_collector.ps1"} if dl else {}
@@ -1947,7 +1976,7 @@ done
 
 TGZ="${{WORK}}.tar.gz"
 tar -czf "$TGZ" -C "$WORK" .
-echo "[AI Security Audit v7.3] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
+echo "[AI Security Audit v7.4] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
 curl -fsS -X POST --data-binary @"$TGZ" -H "Content-Type: application/gzip" "{server_base}/api/collector/upload?token={token}&host=${{HOST}}&os=linux"
 echo ""
 rm -rf "$WORK" "$TGZ"
@@ -2002,9 +2031,9 @@ async def api_collector_upload(request: Request, token: str = "", host: str = "u
     bash_cmd = (
         f"mkdir -p '{wsl_rep}' && "
         f"([ -f '{wsl_src}/live_system_audit.md' ] && cp '{wsl_src}/live_system_audit.md' '{wsl_rep}/00_live_system_audit.md' || true) && "
-        f"gitleaks detect --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
+        f"gitleaks detect --config /mnt/f/ERP-Audit-Lab/rules/gitleaks_allowlist.toml --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
         f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
-        f"semgrep scan --timeout 300 --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
+        f"semgrep scan --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
         f"echo 'PUSH AUDIT COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     jid = start_job(f"1-Line Push Audit: {host}", [
@@ -2294,11 +2323,11 @@ async def api_scan(request: Request):
         f"mkdir -p '{wsl_rep}' && "
         f"([ -f '{wsl_src}/live_system_audit.md' ] && cp '{wsl_src}/live_system_audit.md' '{wsl_rep}/00_live_system_audit.md' || true) && "
         f"echo '[1/3] Gitleaks Secret Scan...' && "
-        f"gitleaks detect --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
+        f"gitleaks detect --config /mnt/f/ERP-Audit-Lab/rules/gitleaks_allowlist.toml --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
         f"echo '[2/3] Trivy SCA & Misconfig...' && "
         f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
         f"echo '[3/3] Semgrep SAST (22 Stacks)...' && "
-        f"semgrep scan --timeout 300 --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
+        f"semgrep scan --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
         f"echo 'SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     steps.append(("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
@@ -2482,7 +2511,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v7.3]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v7.4]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -2528,7 +2557,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v7.3]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v7.4]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -2677,7 +2706,7 @@ def api_export_report(folder: str, fmt: str, request: Request):
     if fmt == "sbom":
         sbom = d / "08_sbom_cyclonedx.json"
         if not sbom.exists():
-            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v7.3 trở lên)")
+            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v7.4 trở lên)")
         return FileResponse(str(sbom), filename=f"SBOM_CycloneDX_{safe_name}.json", media_type="application/json")
     raise HTTPException(400, "Format must be pdf, excel, or sbom")
 

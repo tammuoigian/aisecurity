@@ -52,11 +52,13 @@ rules:
       cwe: "CWE-327"
       owasp: "A02:2021"
       stack: "golang"
-    pattern-either:
-      - pattern: md5.New()
-      - pattern: md5.Sum(...)
-      - pattern: sha1.New()
-      - pattern: sha1.Sum(...)
+    patterns:
+      - pattern-either:
+          - pattern: md5.New()
+          - pattern: md5.Sum($X)
+          - pattern: sha1.New()
+          - pattern: sha1.Sum($X)
+      - pattern-not-regex: "(?i)ja3"
 
   - id: go-text-template-xss
     languages: [go]
@@ -146,16 +148,19 @@ rules:
   - id: python-sqli-string-format
     languages: [python]
     severity: ERROR
-    message: "Python SQL Injection: Ghép chuỗi (f-string / % / .format / +) trực tiếp trong cursor.execute() thay vì dùng bind parameter."
+    message: "Python SQL Injection: Ghép chuỗi (f-string / % / .format / +) trực tiếp trong cursor.execute() mà không dùng bind parameter."
     metadata:
       cwe: "CWE-89"
       owasp: "A03:2021"
       stack: "python"
-    pattern-either:
-      - pattern: $CUR.execute(f"...", ...)
-      - pattern: $CUR.execute($Q % $X, ...)
-      - pattern: $CUR.execute($Q.format(...), ...)
-      - pattern: $CUR.execute($Q + $X, ...)
+    patterns:
+      - pattern-either:
+          - pattern: $CUR.execute(f"...", ...)
+          - pattern: $CUR.execute($Q % $X, ...)
+          - pattern: $CUR.execute($Q.format(...), ...)
+          - pattern: $CUR.execute($Q + $X, ...)
+      # Zero-FP exclusions for parameterized IN ({placeholders}) & internal DDL/PRAGMA migrations
+      - pattern-not-regex: "(?i)(ALTER\\s+TABLE\\s+\\w+\\s+ADD\\s+COLUMN|PRAGMA\\s+\\w*\\.?table_info|IN\\s*\\(\\s*\\{[^}]*(placeholder|ph)[^}]*\\}\\s*\\)|DELETE\\s+FROM\\s+(main\\.)?\\{\\w+\\}\\s*;?|INSERT\\s+INTO\\s+main\\.\\{\\w+\\}|SELECT\\s+\\{[^}]+\\}\\s+FROM\\s+)"
 
   - id: python-requests-verify-false
     languages: [python]
@@ -200,7 +205,7 @@ rules:
   - id: react-dangerously-set-inner-html
     languages: [javascript, typescript]
     severity: ERROR
-    message: "React XSS: Sử dụng dangerouslySetInnerHTML mà chưa lọc qua DOMPurify.sanitize()."
+    message: "React XSS: Sử dụng dangerouslySetInnerHTML với dữ liệu động chưa lọc qua DOMPurify.sanitize()."
     metadata:
       cwe: "CWE-79"
       owasp: "A03:2021"
@@ -210,6 +215,8 @@ rules:
           <$EL ... dangerouslySetInnerHTML={{__html: $HTML}} ... />
       - pattern-not: |
           <$EL ... dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(...)}} ... />
+      - pattern-not: |
+          <$EL ... dangerouslySetInnerHTML={{__html: "..."}} ... />
 
   - id: react-js-eval-new-function
     languages: [javascript, typescript]
@@ -259,12 +266,11 @@ rules:
   - id: react-javascript-uri-href
     languages: [javascript, typescript]
     severity: ERROR
-    message: "React XSS: Gán chuỗi 'javascript:' vào href/src cho phép thực thi JavaScript tùy ý."
+    message: "React XSS: Gán chuỗi 'javascript:' vào href/src/location cho phép thực thi JavaScript tùy ý."
     metadata:
       cwe: "CWE-79"
       owasp: "A03:2021"
       stack: "react"
     pattern-either:
-      - pattern-regex: "href\\s*=\\s*[\"']\\s*javascript:"
-      - pattern: |
-          window.location.href = $X
+      - pattern-regex: "(?i)href\\s*=\\s*[\"']\\s*javascript:"
+      - pattern-regex: "(?i)window\\.location\\.href\\s*=\\s*[\"'`]\\s*javascript:"

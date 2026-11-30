@@ -1,6 +1,6 @@
-# AI Security Audit Platform (v7.3 — Multi-Layer Unified Audit Suite · 22 Ecosystems · 1-Line Source Push)
+# AI Security Audit Platform (v7.4 — Zero-FP Precision Engine · 22 Ecosystems · 1-Line Source Push)
 
-**Nền tảng Kiểm Toán Bảo Mật Đa Tầng — 100% On-Premise cho Máy chủ (Linux/Windows/Docker) · 1-Line Local Source Push CLI (< 3s cho Repo >50k file) · Source Code Upload / Git URL · 22 Hệ sinh thái (Go · Python · React · TypeScript · SQLite · Windows-App/Wails/Installer · PowerShell/Batch · Node.js · Next.js · .NET · PHP · DB · K8s/Docker · MCP) · Web/API · Mail Server (Auto-Pipeline YARA + DFIR Super-Timeline + Storyline Dual-Graph + OSINT/TLS Android Cross-Chain + Mail Audit + Fast Purple AI Hunter + Xuất PDF & Excel 7 Sheets + 16 MCP Tools).**
+**Nền tảng Kiểm Toán Bảo Mật Đa Tầng — 100% On-Premise cho Máy chủ (Linux/Windows/Docker) · 1-Line Local Source Push CLI (< 3s cho Repo >50k file) · 22 Hệ sinh thái · Zero-False-Positive Precision Engine (Semgrep Context Sanitizers + Gitleaks Allowlist + Context-Aware YARA + Cross-Rule Deduplication + Trivy Reachability Tagging + In-Page Confirm Modals) · Web/API · Mail Server · Fast Purple AI Hunter · Xuất PDF & Excel 7 Sheets · 16 MCP Tools.**
 
 Được thiết kế theo chuẩn **CTEM (Continuous Threat Exposure Management)** & **Grey-Box Security Assessment ("Trong soi ra — Ngoài soi vào")**, giúp phát hiện các **lỗ hổng chưa biết tới (0-day, lỗi logic nghiệp vụ, IDOR, SQLi sâu trong mã nguồn/DLL, NoSQLi, Shadow API, sai cấu hình hạ tầng)** mà WAF hay máy quét lỗ hổng truyền thống thường bỏ sót — **0 byte mã nguồn rời khỏi mạng nội bộ**.
 

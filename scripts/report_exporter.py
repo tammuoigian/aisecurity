@@ -228,6 +228,15 @@ def _gather_report_data(report_dir: Path):
         })
     sev_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
     sg_norm.sort(key=lambda x: sev_order.get(x["severity"], 9))
+    # v7.4 Cross-Rule Deduplication: collapse overlapping rules firing on the exact same (file, line, cwe)
+    _dedup_sg, _seen_loc = [], set()
+    for _item in sg_norm:
+        _loc_key = (_item["path"].lower(), int(_item["line"] or 0), _item["cwe"])
+        if _loc_key in _seen_loc:
+            continue
+        _seen_loc.add(_loc_key)
+        _dedup_sg.append(_item)
+    sg_norm = _dedup_sg
 
     kev_set = enterprise_intel.load_cisa_kev_set()
     tr_raw = _load_json(report_dir / "02_trivy_sca.json", {})
@@ -235,16 +244,18 @@ def _gather_report_data(report_dir: Path):
     if isinstance(tr_raw, dict):
         for res in tr_raw.get("Results", []) or []:
             tgt = res.get("Target", "")
+            is_test_only = bool(re.search(r"(^|/)(spike|test|tests|testdata|fixtures|examples|__tests__)(/|$)", tgt, re.I))
             for v in res.get("Vulnerabilities", []) or []:
                 fixed = v.get("FixedVersion", "")
                 pkg = v.get("PkgName", "")
                 cid_v = v.get("VulnerabilityID", "")
                 is_kev = enterprise_intel.is_cisa_kev(cid_v, kev_set)
+                reach_tag = " [TEST-ONLY]" if is_test_only else (" [BUILD-TIME]" if pkg.lower() in ("postcss", "source-map-js", "nanoid", "sharp") else "")
                 tr_items.append({
                     "severity": "CRITICAL" if is_kev else normalize_severity(v.get("Severity", "MEDIUM")),
                     "id": cid_v,
                     "is_kev": is_kev,
-                    "target": f"{tgt} ({pkg})",
+                    "target": f"{tgt} ({pkg}){reach_tag}",
                     "installed": v.get("InstalledVersion", ""),
                     "fixed": fixed or "Theo dõi bản vá mới",
                     "desc": v.get("Title") or v.get("Description", "")[:180],

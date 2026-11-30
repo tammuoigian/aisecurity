@@ -1,0 +1,15 @@
+title = "AI Security Audit v7.4 — Gitleaks Zero-FP Allowlist"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude binary captures, test fixtures, build output, and public Microsoft KMS GVLK keys"
+paths = [
+  '''(?i)(^|/)(testdata|fixtures|__tests__|mocks|samples|out|_next)/''',
+  '''(?i)\.(pcap|pcapng|cap|min\.js|map)$''',
+]
+regexes = [
+  '''(?i)(W269N-WFGWX-YVC9B-4J6C9-T83GX|FXYTK-NJJ8C-GB6DW-3DYQT-6F7TH|NPPR9-FWDCX-D2C8J-H872K-2YT43|DPH2V-TTNVB-4X9Q3-TJR4H-KHJW4|NW6C2-QMPVW-D7KKK-3GKT6-VCFB2|2WH4N-8QGBV-H22JP-CT43Q-MDWWJ|MH37W-N47XK-V7XM9-C7227-GCQG9|TX9XD-98N7V-6WMQ6-BX7FG-H8Q99|VK7JG-NPHTM-C97JM-9MPGT-3V66T)''',
+  '''(?i)(changeme|example_key|dummy_secret|your_api_key_here|placeholder_token)''',
+]

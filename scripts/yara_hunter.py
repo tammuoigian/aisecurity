@@ -61,8 +61,8 @@ YARA_RULES = [
         "id": "YARA_CRYPTOMINER_IOC",
         "severity": "HIGH",
         "exts": SCAN_EXTS,
-        "desc": "Dấu hiệu cấu hình/script đào tiền ảo (stratum+tcp, xmrig, moneroocean)",
-        "pattern": re.compile(r"(stratum\+tcp://|stratum\+ssl://|\bxmrig\b|moneroocean|coinhive\.min\.js)", re.I),
+        "desc": "Dấu hiệu cấu hình/script đào tiền ảo thực thi thật (stratum+tcp, --donate-level, xmrig pool)",
+        "pattern": re.compile(r"(stratum\+tcp://|stratum\+ssl://|moneroocean|coinhive\.min\.js|\bxmrig\b[^\n]{0,80}(--url|-o\s|--donate-level|--coin))", re.I),
         "remediation": "Dừng tiến trình đào coin, gỡ cron/service tự khởi chạy và kiểm tra lỗ hổng xâm nhập ban đầu.",
     },
 ]
@@ -96,6 +96,10 @@ def scan_directory_yara(target_dir: Path, out_md: Path = None) -> dict:
                 m = rule["pattern"].search(txt)
                 if m:
                     line_no = txt[: m.start()].count("\n") + 1
+                    line_txt = txt.splitlines()[line_no - 1] if line_no <= len(txt.splitlines()) else ""
+                    # Zero-FP defensive context filter: ignore lines that are defensive IOC lists or find/grep/audit checks
+                    if rule["id"] == "YARA_CRYPTOMINER_IOC" and re.search(r"(-iname\b|\bgrep\b|\bfor\s+\w+\s+in\s*\[|IOC_|signature|blacklist|detect|audit|pattern)", line_txt, re.I):
+                        continue
                     sha = hashlib.sha256(raw).hexdigest()[:16]
                     findings.append({
                         "rule_id": rule["id"],
