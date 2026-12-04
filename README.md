@@ -1,6 +1,6 @@
-# AI Security Audit Platform (v7.4 — Zero-FP Precision Engine · 22 Ecosystems · 1-Line Source Push)
+# AI Security Audit Platform (v7.5.0 — RoE Policy Gate · Audit Task Tree · Passive HAR/Log Auditor · OPPLAN Multi-Agent · Hot-Reload Plugin Store)
 
-**Nền tảng Kiểm Toán Bảo Mật Đa Tầng — 100% On-Premise cho Máy chủ (Linux/Windows/Docker) · 1-Line Local Source Push CLI (< 3s cho Repo >50k file) · 22 Hệ sinh thái · Zero-False-Positive Precision Engine (Semgrep Context Sanitizers + Gitleaks Allowlist + Context-Aware YARA + Cross-Rule Deduplication + Trivy Reachability Tagging + In-Page Confirm Modals) · Web/API · Mail Server · Fast Purple AI Hunter · Xuất PDF & Excel 7 Sheets · 16 MCP Tools.**
+**Nền tảng Kiểm Toán Bảo Mật Đa Tầng — 100% Phòng thủ (Defensive-Only) · Zero Source-Code Leakage · Zero False-Positive (`STRICT_0_LEAKS_VERIFIED_OK`) · 22 Hệ sinh thái · RoE Policy Gate (Deny-Wins SQLite) · Audit Task Tree (OWASP ASVS 4.0) & Evidence Parser · Passive Flow/HAR/Nginx/OpenAPI Auditor (0% Tác động Production) · OPPLAN Multi-Agent Orchestrator + `audit_skills/*.md` · Hot-Reload Plugin Store (YAML/Sandboxed Python) · Cross-Layer Storyline Dual-Graph · Fast Purple AI Hunter · Xuất PDF & Excel 7 Sheets · 20 MCP Tools.**
 
 Được thiết kế theo chuẩn **CTEM (Continuous Threat Exposure Management)** & **Grey-Box Security Assessment ("Trong soi ra — Ngoài soi vào")**, giúp phát hiện các **lỗ hổng chưa biết tới (0-day, lỗi logic nghiệp vụ, IDOR, SQLi sâu trong mã nguồn/DLL, NoSQLi, Shadow API, sai cấu hình hạ tầng)** mà WAF hay máy quét lỗ hổng truyền thống thường bỏ sót — **0 byte mã nguồn rời khỏi mạng nội bộ**.
 

@@ -98,6 +98,15 @@ def build_storyline_dual_graph(folder: Path) -> dict:
         except Exception:
             pass
 
+    # Passive HAR / Nginx Log / OpenAPI findings (v7.5.0)
+    passive_hits = []
+    if (folder / "07f_passive_har_audit.json").exists():
+        try:
+            d = json.loads((folder / "07f_passive_har_audit.json").read_text("utf-8", "ignore"))
+            passive_hits = d.get("findings", []) or []
+        except Exception:
+            pass
+
     # 2. Construct Asset Graph (Graph 1: What Exists)
     asset_nodes = [{"id": "HOST_ROOT", "type": "host", "label": f"Target: {target_name}"}]
     asset_edges = []
@@ -141,6 +150,15 @@ def build_storyline_dual_graph(folder: Path) -> dict:
         nid = _safe_id("SEC", gl.get("RuleID", "secret"), i)
         asset_nodes.append({"id": nid, "type": "secret", "severity": "CRITICAL", "label": f"Secret: {gl.get('RuleID','')} @ {Path(gl.get('File','')).name}:{gl.get('StartLine','')}"})
         asset_edges.append({"from": "HOST_ROOT", "to": nid, "rel": "LEAKS_SECRET"})
+
+    # Passive Flow / HAR / Shadow API nodes (v7.5.0)
+    for i, ph in enumerate(passive_hits[:6], 1):
+        nid = _safe_id("PASSIVE", ph.get("rule_id", "flow"), i)
+        asset_nodes.append({
+            "id": nid, "type": "passive_api", "severity": ph.get("severity", "MEDIUM"),
+            "label": f"[{ph.get('rule_id','')}] {_esc_mermaid(ph.get('endpoint',''), 34)}"
+        })
+        asset_edges.append({"from": "HOST_ROOT", "to": nid, "rel": "PASSIVE_FLOW"})
 
     # 3. Construct Storyline / Exploration Graph (Graph 2: Causal Chains, SentinelOne Storyline style)
     storylines = []
@@ -225,6 +243,30 @@ def build_storyline_dual_graph(folder: Path) -> dict:
             "Dễ trở thành mục tiêu quét tự động của AI Agent / botnet brute-force hoặc khai thác dịch vụ quản trị.",
             "Bind dịch vụ về 127.0.0.1 hoặc chỉ cho phép IP nội bộ / VPN WireGuard qua UFW/Windows Firewall.",
             [f"PORT_{p}" for p in risky_ports[:4]],
+        )
+
+    # Storyline F (v7.5.0): Cross-Layer Passive HAR / Shadow API + SAST / Infra Correlation
+    if passive_hits:
+        hi_p = [h for h in passive_hits if h.get("severity") in ("CRITICAL", "HIGH")]
+        cross_sast = bool(semgrep_hits or gitleaks)
+        sev_sl = "CRITICAL" if any(h.get("severity") == "CRITICAL" for h in passive_hits) else ("HIGH" if hi_p else "MEDIUM")
+        title_sl = (
+            "Chuỗi rủi ro liên tầng (Mã nguồn SAST → API Thực tế HAR → Hạ tầng)"
+            if cross_sast
+            else "Rò rỉ dữ liệu / Shadow API / Phiên yếu phát hiện qua Passive HAR/Log Auditor"
+        )
+        top_p = hi_p[0] if hi_p else passive_hits[0]
+        anchors = [n["id"] for n in asset_nodes if n["type"] == "passive_api"][:3]
+        if cross_sast:
+            anchors += [n["id"] for n in asset_nodes if n["type"] in ("sast", "secret")][:2]
+        add_storyline(
+            sev_sl,
+            title_sl,
+            f"HTTP Traffic / API thực tế ({top_p.get('endpoint', target_name)})",
+            f"{len(passive_hits)} phát hiện thụ động ({len(hi_p)} CRIT/HIGH) trong 07f_passive_har_audit.json — tiêu biểu: [{top_p.get('rule_id')}] {top_p.get('title')}",
+            "Lộ PII/Token/Stack Trace hoặc Shadow API trên lưu lượng thật có thể bị lợi dụng để chiếm phiên hoặc khai thác lỗ hổng logic mà WAF bỏ qua.",
+            "Áp dụng Virtual Patch tại Nginx/WAF (bổ sung HttpOnly/Secure/SameSite, khóa CORS, ẩn Stack Trace), cập nhật OpenAPI spec và vá đồng bộ ở mã nguồn.",
+            anchors or ["HOST_ROOT"],
         )
 
     # 4. Build Mermaid Dual-Graph Markdown

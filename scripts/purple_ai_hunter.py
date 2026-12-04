@@ -99,6 +99,29 @@ def _build_folder_digest(folder: Path) -> str:
         except Exception:
             pass
 
+    # 8. Passive Flow / HAR / Nginx / OpenAPI Audit (v7.5.0)
+    ph_file = folder / "07f_passive_har_audit.json"
+    if ph_file.exists():
+        try:
+            ph = json.loads(ph_file.read_text("utf-8", "ignore"))
+            pf = ph.get("findings", []) or []
+            if pf:
+                sample = [f"[{x.get('severity')}][{x.get('rule_id')}] {x.get('title')}@{x.get('endpoint')}" for x in pf[:5]]
+                parts.append(f"- Passive HAR/API Auditor ({ph.get('detected_format','')}): {len(pf)} phát hiện — VD: {'; '.join(sample)}")
+        except Exception:
+            pass
+
+    # 9. Compact Evidence Pack summary (v7.5.0)
+    ep_file = folder / "10_evidence_pack.json"
+    if ep_file.exists():
+        try:
+            ep = json.loads(ep_file.read_text("utf-8", "ignore"))
+            comp = ep.get("compression", {})
+            asvs = (ep.get("summary", {}) or {}).get("asvs_chapters_impacted", [])
+            parts.append(f"- Evidence Pack (v7.5): nén {comp.get('reduction_pct',0)}% | OWASP ASVS ảnh hưởng: {', '.join(asvs) or 'None'}")
+        except Exception:
+            pass
+
     return "\n".join(parts)
 
 

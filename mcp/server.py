@@ -1,5 +1,5 @@
 """
-mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v4.3)
+mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v7.5.0)
 Connects Claude Code, Antigravity, Codex, OpenCode, Cursor, Windsurf, Cline, Freebuf/Cherry Studio
 directly to your 100% On-Premise AI Security Audit server (Port 2810).
 
@@ -180,6 +180,97 @@ def aisec_run_calibration() -> dict:
 def aisec_mail_audit(domain: str) -> dict:
     """Run a read-only Mail Server & Email Domain security audit (SPF, DKIM, DMARC, MTA-STS, CAA, SMTP STARTTLS, VRFY, DNSBL blacklist check)."""
     return _api("POST", "/api/mail-audit", {"domain": domain}, timeout=60)
+
+
+@mcp.tool()
+def aisec_passive_har_audit(
+    target: str,
+    raw_text: str = "",
+    input_format: str = "auto",
+    openapi_text: str = "",
+    report_folder: str = "",
+) -> dict:
+    """Run 0%-Production-impact Passive Flow / HAR / Nginx JSON Access Log / OpenAPI security audit (v7.5.0). Detects JWT/API Key/PII leaks, Shadow APIs, weak cookies, CORS wildcards, and stack traces."""
+    return _api(
+        "POST",
+        "/api/passive-audit",
+        {
+            "target": target,
+            "raw_text": raw_text,
+            "input_format": input_format,
+            "openapi_text": openapi_text,
+            "report_folder": report_folder,
+        },
+        timeout=60,
+    )
+
+
+@mcp.tool()
+def aisec_opplan_run(
+    target: str,
+    objective: str = "Defensive Multi-Agent Security Audit",
+    report_folder: str = "",
+    skill_ids: Optional[list] = None,
+    agents: Optional[list] = None,
+    passive_input: str = "",
+    openapi_spec: str = "",
+    att_id: str = "",
+) -> dict:
+    """Execute an OPPLAN Multi-Agent Defensive Orchestrator contract (v7.5.0): enforces RoE Policy Gate, loads audit_skills/*.md, runs Evidence Parser + Cross-Layer Storyline Dual-Graph + Audit Task Tree sync."""
+    return _api(
+        "POST",
+        "/api/opplan/run",
+        {
+            "target": target,
+            "objective": objective,
+            "report_folder": report_folder,
+            "skill_ids": skill_ids,
+            "agents": agents,
+            "passive_input": passive_input,
+            "openapi_spec": openapi_spec,
+            "att_id": att_id,
+        },
+        timeout=90,
+    )
+
+
+@mcp.tool()
+def aisec_roe_policy(
+    action: str = "get",
+    target: str = "",
+    mode: str = "web_surface",
+    name: str = "default-enterprise-roe",
+    allowed_targets: Optional[list] = None,
+    denied_targets: Optional[list] = None,
+    enforce_strict: bool = False,
+) -> dict:
+    """Manage or verify Rules of Engagement (RoE) Policy Gate (v7.5.0). action='get' returns active policy, action='check' evaluates target+mode, action='set' updates policy."""
+    act = (action or "get").strip().lower()
+    if act == "check":
+        return _api("POST", "/api/roe/check", {"target": target, "mode": mode})
+    if act == "set":
+        return _api(
+            "POST",
+            "/api/roe",
+            {
+                "name": name,
+                "allowed_targets": allowed_targets or [],
+                "denied_targets": denied_targets or [],
+                "enforce_strict": enforce_strict,
+                "is_active": True,
+            },
+        )
+    return _api("GET", "/api/roe")
+
+
+@mcp.tool()
+def aisec_att_status(att_id: str = "", sync_folder: str = "") -> dict:
+    """List Audit Task Trees (OWASP ASVS coverage), inspect a specific att_id, or sync an ATT from a report folder's Evidence Pack (v7.5.0)."""
+    if att_id and sync_folder:
+        return _api("POST", f"/api/att/{urllib.parse.quote(att_id)}/sync", {"folder": sync_folder})
+    if att_id:
+        return _api("GET", f"/api/att/{urllib.parse.quote(att_id)}")
+    return _api("GET", "/api/att")
 
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")

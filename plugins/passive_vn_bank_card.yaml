@@ -1,0 +1,8 @@
+id: PLUGIN-VN-TAX-LEAK
+title: Rò rỉ Mã số thuế / Tài khoản nội bộ trong HTTP Response
+severity: MEDIUM
+asvs_chapter: V7
+control_id: V7.2
+target_field: resp_body
+pattern: '"(?:bank_account|so_tai_khoan|internal_secret_token)"\s*:\s*"[0-9A-Za-z_-]{8,}"'
+remediation: Che giấu (mask) số tài khoản ngân hàng / token nội bộ trước khi trả về client.

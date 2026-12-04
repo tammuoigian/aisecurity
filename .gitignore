@@ -25,3 +25,9 @@ web/notifications.json
 web/schedules.json
 web/scope.json
 web/finding_triage.json
+
+# v7.5.0 local runtime SQLite DB & plugin state (never commit!)
+web/*.db
+web/*.db-wal
+web/*.db-shm
+plugins/_registry.json

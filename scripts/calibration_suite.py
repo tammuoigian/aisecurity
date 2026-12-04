@@ -1,10 +1,18 @@
 """
-calibration_suite.py — AI Security Audit Platform v6.5
-Safe Built-in Self-Test Calibration Suite (Zero-FP & True-Positive QA Labs)
+calibration_suite.py — AI Security Audit Platform v7.5.0
+Safe Built-in Self-Test Calibration Suite (Zero-FP, True-Positive & STRICT_0_LEAKS QA Labs)
 
 Runs in an isolated temporary directory with synthetic fixtures (zero real exploitation)
-to verify that YARA, TLS Cross-Chain, Email SPF/DMARC, and ARTEX Guardrails maintain
-100% True Positive detection and 0% False Positives after every upgrade.
+to verify:
+  1. CAL-YARA-01: YARA Webshell True-Positive & Zero-FP
+  2. CAL-TLS-02: TLS Cross-Chain Android Check (2-cert FAIL vs 3-cert PASS)
+  3. CAL-MAIL-03: Email Security SPF/DMARC Evaluator
+  4. CAL-GUARD-04: ARTEX Autonomy-with-Brakes Guardrails
+  5. CAL-ROE-05: RoE Policy Gate (Deny-Wins, CIDR, Wildcard, Cloud Metadata block)
+  6. CAL-EVID-06: Evidence Parser (Normalization, Secret Redaction -> STRICT_0_LEAKS, ATT Sync)
+  7. CAL-PASSIVE-07: Passive Flow / HAR / Nginx / OpenAPI Auditor (TP & Zero-FP)
+  8. CAL-PLUGIN-08: Hot-Reload Plugin Store AST Sandbox (blocks unsafe code, runs safe plugin)
+  9. CAL-OPPLAN-09: OPPLAN Multi-Agent Orchestrator + audit_skills + Cross-Layer Storyline
 """
 import json
 import tempfile
@@ -12,7 +20,12 @@ from datetime import datetime
 from pathlib import Path
 
 import agentic_verifier as av
+import evidence_parser as ep
+import opplan_orchestrator as opp
 import osint_recon as osint
+import passive_har_auditor as pha
+import plugin_store as ps
+import roe_att_store as ra
 import yara_hunter as yh
 
 
@@ -68,12 +81,125 @@ def run_calibration_suite() -> dict:
         blocked == 4 and allow_ok,
         f"Blocked={blocked}/4 disallowed calls | ReadOnlyAllowed={allow_ok}")
 
+    # 5. RoE Policy Gate (v7.5.0 Pha 1)
+    with tempfile.TemporaryDirectory(prefix="aisec_roe_") as td:
+        db = Path(td) / "roe.db"
+        ra.init_db(db)
+        ra.upsert_roe_policy(db, "cal-roe", ["10.7.0.0/24", "*.acefoods.vn"], ["blocked.acefoods.vn"], enforce_strict=True)
+        a1 = ra.check_roe_policy(db, "https://erp.acefoods.vn/api", "web_surface")["allowed"]
+        a2 = ra.check_roe_policy(db, "http://10.7.0.19:2810", "web_surface")["allowed"]
+        d1 = not ra.check_roe_policy(db, "https://blocked.acefoods.vn", "web_surface")["allowed"]
+        d2 = not ra.check_roe_policy(db, "http://169.254.169.254/latest/meta-data", "web_surface")["allowed"]
+        d3 = not ra.check_roe_policy(db, "https://external-unauth.example.org", "web_surface")["allowed"]
+        rec("CAL-ROE-05", "RoE Policy Gate (Deny-Wins, CIDR, Wildcard, Metadata Block)",
+            a1 and a2 and d1 and d2 and d3,
+            f"Allow(erp,10.7.0.19)={a1 and a2} | Deny(blocked,metadata,external)={d1 and d2 and d3}")
+
+    # 6. Evidence Parser + Secret Redaction (STRICT_0_LEAKS) + ATT Sync (v7.5.0 Pha 1)
+    with tempfile.TemporaryDirectory(prefix="aisec_ev_") as td:
+        p = Path(td)
+        db = p / "att.db"
+        rep = p / "rep_cal"
+        rep.mkdir()
+        raw_secret = "AKIAIOSFODNN7EXAMPLE999"
+        (rep / "01_gitleaks_secrets.json").write_text(json.dumps([{"RuleID": "aws-key", "File": "cfg.py", "StartLine": 9, "Secret": raw_secret}]))
+        (rep / "03_semgrep_sast.json").write_text(json.dumps({"results": [{"check_id": "rules.sqli-dotnet", "path": "Order.cs", "start": {"line": 55}, "extra": {"severity": "ERROR", "message": "SQLi risk"}}]}))
+        pack = ep.parse_report_folder(rep, write_artifact=True)
+        zero_leaks = raw_secret not in json.dumps(pack)
+        att = ra.create_att(db, "Cal ATT", "cal", "erp.acefoods.vn")
+        att2 = ra.sync_att_from_evidence(db, att["id"], pack, rep.name)
+        rec("CAL-EVID-06", "Evidence Parser, STRICT_0_LEAKS Redaction & ATT Sync",
+            zero_leaks and pack["summary"]["total_findings"] == 2 and att2["fail_count"] >= 2,
+            f"STRICT_0_LEAKS={zero_leaks} | Findings={pack['summary']['total_findings']} | ATT_Coverage={att2['coverage_pct']}%")
+
+    # 7. Passive Flow / HAR / Nginx / OpenAPI Auditor (v7.5.0 Pha 2)
+    sample_har = json.dumps({
+        "log": {"entries": [
+            {
+                "request": {"method": "GET", "url": "https://erp.acefoods.vn/api/v1/shadow-export?token=supersecret12345", "headers": []},
+                "response": {
+                    "status": 200,
+                    "headers": [
+                        {"name": "Set-Cookie", "value": "ASP.NET_SessionId=abc123; Path=/"},
+                        {"name": "Access-Control-Allow-Origin", "value": "*"},
+                        {"name": "Access-Control-Allow-Credentials", "value": "true"},
+                        {"name": "Server", "value": "Microsoft-IIS/10.0"},
+                    ],
+                    "content": {"mimeType": "text/html", "text": "Server Error in '/' Application. System.Data.SqlClient.SqlException"},
+                },
+            }
+        ]}
+    })
+    clean_har = json.dumps({
+        "log": {"entries": [
+            {
+                "request": {"method": "GET", "url": "https://erp.acefoods.vn/api/v1/health", "headers": []},
+                "response": {
+                    "status": 200,
+                    "headers": [
+                        {"name": "Strict-Transport-Security", "value": "max-age=31536000"},
+                        {"name": "Content-Security-Policy", "value": "default-src 'self'"},
+                        {"name": "X-Content-Type-Options", "value": "nosniff"},
+                        {"name": "X-Frame-Options", "value": "DENY"},
+                    ],
+                    "content": {"mimeType": "application/json", "text": "{\"ok\":true}"},
+                },
+            }
+        ]}
+    })
+    sample_openapi = json.dumps({"openapi": "3.0.0", "paths": {"/api/v1/health": {"get": {"responses": {"200": {}}}}}})
+    p_bad = pha.run_passive_audit(sample_har, "har", openapi_text=sample_openapi, target_name="erp.acefoods.vn")
+    p_clean = pha.run_passive_audit(clean_har, "har", openapi_text=sample_openapi, target_name="erp.acefoods.vn")
+    hit_ids = {f["rule_id"] for f in p_bad["findings"]}
+    expected_ids = {"PASSIVE-04", "PASSIVE-05", "PASSIVE-06", "PASSIVE-08", "PASSIVE-09", "PASSIVE-13"}
+    rec("CAL-PASSIVE-07", "Passive Flow / HAR / OpenAPI Auditor (TP & Zero-FP)",
+        expected_ids.issubset(hit_ids) and p_clean["stats"]["total_findings"] == 0,
+        f"BadHits={sorted(hit_ids)} | CleanFP={p_clean['stats']['total_findings']}")
+
+    # 8. Hot-Reload Plugin Store AST Sandbox (v7.5.0 Pha 4)
+    with tempfile.TemporaryDirectory(prefix="aisec_plug_") as td:
+        pdir = Path(td)
+        bad_ok, _ = ps.validate_python_plugin("import subprocess\ndef check_flow(flow): subprocess.run(['id']); return []")
+        safe_code = "def check_flow(flow):\n    return [{'rule_id':'P1','severity':'LOW','title':'Test','evidence':'ok'}] if 'x-test' in (flow.get('resp_headers') or {}) else []\n"
+        ps.save_plugin(pdir, "safe_test.py", safe_code, enable=True)
+        loaded = ps.load_active_passive_plugins(pdir)
+        plugin_hits = loaded[0]({"resp_headers": {"x-test": ["1"]}}) if loaded else []
+        rec("CAL-PLUGIN-08", "Hot-Reload Plugin Store AST Sandbox",
+            (not bad_ok) and len(loaded) == 1 and len(plugin_hits) == 1,
+            f"UnsafeBlocked={not bad_ok} | SafeLoaded={len(loaded)} | SafeExecHits={len(plugin_hits)}")
+
+    # 9. OPPLAN Multi-Agent Orchestrator + Cross-Layer Storyline (v7.5.0 Pha 3)
+    with tempfile.TemporaryDirectory(prefix="aisec_opp_") as td:
+        p = Path(td)
+        db = p / "opp.db"
+        reps = p / "reports"
+        skills_dir = Path(__file__).resolve().parent.parent / "audit_skills"
+        ra.init_db(db)
+        ra.upsert_roe_policy(db, "opp-roe", ["erp.acefoods.vn"], enforce_strict=True)
+        ores = opp.run_opplan(
+            db_path=db,
+            reports_root=reps,
+            skills_dir=skills_dir,
+            objective="Kiểm toán ERP thụ động",
+            target="erp.acefoods.vn",
+            skill_ids=["erp-iis-dotnet", "owasp-api-top10"],
+            agents=["passive", "evidence_parser", "storyline", "att_sync"],
+            passive_input=sample_har,
+            openapi_spec=sample_openapi,
+        )
+        rec("CAL-OPPLAN-09", "OPPLAN Orchestrator, audit_skills & Cross-Layer Storyline",
+            ores["storylines_count"] >= 1 and ores["att"] is not None and len(ores["skills_loaded"]) >= 1,
+            f"Skills={len(ores['skills_loaded'])} | Storylines={ores['storylines_count']} | ATT_Cov={ores['att']['coverage_pct'] if ores['att'] else 0}%")
+
     passed = sum(1 for c in checks if c["status"] == "PASS")
+    all_pass = passed == len(checks)
     return {
+        "version": "7.5.0",
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "passed": passed,
         "total": len(checks),
-        "all_pass": passed == len(checks),
+        "all_pass": all_pass,
+        "zero_leaks_badge": "STRICT_0_LEAKS_VERIFIED_OK" if all_pass else "VERIFICATION_FAILED",
         "checks": checks,
     }
 

@@ -21,7 +21,10 @@ import paramiko
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 import sys as _sys
-_sys.path.insert(0, r"F:\ERP-Audit-Lab\scripts")
+LAB_ROOT = Path(os.environ.get("AISEC_LAB_ROOT", r"F:\ERP-Audit-Lab"))
+if not LAB_ROOT.exists():
+    LAB_ROOT = Path(__file__).resolve().parent.parent
+_sys.path.insert(0, str(LAB_ROOT / "scripts"))
 import report_exporter
 import enterprise_intel
 import storyline_graph
@@ -33,13 +36,20 @@ import dfir_timeline
 import calibration_suite
 import asyncio
 import mail_security_audit
+import roe_att_store
+import evidence_parser
+import passive_har_auditor
+import opplan_orchestrator
+import plugin_store
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
-LAB_ROOT = Path(r"F:\ERP-Audit-Lab")
 WEB_DIR = LAB_ROOT / "web"
 KEYS_DIR = WEB_DIR / "keys"
 TARGETS_DIR = LAB_ROOT / "targets"
 REPORTS_ROOT = LAB_ROOT / "reports"
+AUDIT_SKILLS_DIR = LAB_ROOT / "audit_skills"
+PLUGINS_DIR = LAB_ROOT / "plugins"
+DB_PATH = WEB_DIR / "aisec_v75.db"
 PROJECTS_FILE = WEB_DIR / "projects.json"
 SECRETS_FILE = WEB_DIR / "project_secrets.json"
 AUTH_FILE = WEB_DIR / "auth.json"
@@ -47,8 +57,9 @@ SCOPE_FILE = WEB_DIR / "scope.json"
 NOTIF_FILE = WEB_DIR / "notifications.json"
 SCHEDULES_FILE = WEB_DIR / "schedules.json"
 JOBS_DIR = WEB_DIR / "jobs"
-for _d in (KEYS_DIR, TARGETS_DIR, JOBS_DIR, REPORTS_ROOT):
+for _d in (KEYS_DIR, TARGETS_DIR, JOBS_DIR, REPORTS_ROOT, AUDIT_SKILLS_DIR, PLUGINS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
+roe_att_store.init_db(DB_PATH)
 
 KEY_PRIV = KEYS_DIR / "ace_audit_ed25519"
 KEY_PUB = KEYS_DIR / "ace_audit_ed25519.pub"
@@ -110,6 +121,20 @@ def require_auth(request: Request):
     if not u:
         raise HTTPException(status_code=401, detail="Unauthorized")
     return u
+
+def enforce_roe_guard(target: str, mode: str, actor: str, action: str):
+    """Mandatory RoE Policy Gate check for both Web UI and MCP clients (v7.5.0)."""
+    try:
+        return roe_att_store.enforce_roe_policy(
+            db_path=DB_PATH,
+            target=target,
+            mode=mode,
+            actor=actor,
+            action=action,
+            legacy_scope_file=SCOPE_FILE,
+        )
+    except roe_att_store.RoEViolation as ex:
+        raise HTTPException(status_code=403, detail=ex.reason)
 
 def verify_collector_token(token: str):
     if not token or not hmac.compare_digest(token, AUTH_CFG["collector_token"]):
@@ -480,7 +505,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
 .md a,td a{color:#38bdf8;text-decoration:none} .md a:hover,td a:hover{text-decoration:underline}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.4 <span class="badge badge-ssh">Agentless SSH</span><span class="badge badge-push">1-Line Collector</span><span class="badge">22 Hệ sinh thái</span></h1></div>
+  <div><h1>AI Security Audit v7.5.0 <span class="badge badge-ssh">RoE Gate &amp; ATT</span><span class="badge badge-push">Passive HAR &amp; OPPLAN</span><span class="badge">Hot-Reload Plugins</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -490,6 +515,9 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   <button onclick="showTab('jobs',this)">4. Tiến trình &amp; Log</button>
   <button onclick="showTab('katana',this)">5. Bề mặt Web</button>
   <button onclick="showTab('reports',this)">6. Báo cáo &amp; Xuất file</button>
+  <button onclick="showTab('att',this)">8. ATT &amp; RoE Gate</button>
+  <button onclick="showTab('passive',this)">9. Passive HAR &amp; OPPLAN</button>
+  <button onclick="showTab('plugins',this)">10. Plugin Store</button>
   <button onclick="showTab('guide',this)">7. Hướng dẫn</button>
 </div>
 <div class="wrap">
@@ -871,6 +899,119 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
       </ul>
     </div>
   </div>
+
+  <!-- TAB 8: AUDIT TASK TREE (ATT) & ROE POLICY GATE (v7.5.0 Pha 1) -->
+  <div id="tab-att" class="hidden">
+    <div class="card">
+      <h2>🛡️ Cổng Kiểm Soát Phạm Vi (RoE Policy Gate — Deny-Wins)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Bắt buộc kiểm tra mọi lệnh quét từ Web UI &amp; MCP Server. Hỗ trợ Domain, Wildcard (<code>*.acefoods.vn</code>), IP và CIDR (<code>10.7.0.0/24</code>).</p>
+      <div class="row">
+        <div><label>Tên Chính sách RoE</label><input id="roeName" value="default-enterprise-roe"></div>
+        <div><label>Mục tiêu Được phép (Allowed — cách nhau dấu phẩy)</label><input id="roeAllow" placeholder="erp.acefoods.vn, *.acefoods.vn, 10.7.0.0/24"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label>Mục tiêu Cấm tuyệt đối (Denied — Deny-Wins)</label><input id="roeDeny" placeholder="169.254.169.254, gov.vn"></div>
+        <div style="display:flex;align-items:flex-end;gap:12px">
+          <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="roeStrict" style="width:auto"> Bật Strict Mode (Chặn mặc định ngoài Allowed)</label>
+          <button class="btn" onclick="saveRoePolicy()">Lưu Chính sách RoE</button>
+          <button class="btn btn2" onclick="loadRoePanel()">Tải lại</button>
+        </div>
+      </div>
+      <div id="roeStatusMsg" style="margin-top:8px;font-size:12px;color:#4ade80"></div>
+      <details style="margin-top:10px"><summary style="cursor:pointer;color:#38bdf8;font-size:13px">Nhật ký Quyết định RoE Gate gần nhất (ALLOW / DENY)</summary>
+        <div id="roeLogBox" style="margin-top:8px;max-height:220px;overflow:auto"></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <h2 style="margin:0">🌳 Audit Task Tree (ATT — OWASP ASVS 4.0 Coverage)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="attNewName" placeholder="Tên đợt kiểm toán (VD: ERP Q4)" style="width:220px">
+          <input id="attNewTarget" placeholder="Target (VD: erp.acefoods.vn)" style="width:180px">
+          <button class="btn" onclick="createAttTree()">+ Tạo ATT mới</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+        <select id="attSel" style="max-width:340px" onchange="renderSelectedAtt()"></select>
+        <select id="attSyncFolder" style="max-width:300px"></select>
+        <button class="btn" onclick="syncSelectedAtt()">⚡ Đồng bộ từ Evidence Pack</button>
+        <button class="btn btn-danger" onclick="deleteSelectedAtt()">Xóa ATT</button>
+      </div>
+      <div id="attSummaryBar" style="margin-bottom:10px;font-size:13px"></div>
+      <div id="attTreeContainer"></div>
+    </div>
+  </div>
+
+  <!-- TAB 9: PASSIVE FLOW / HAR / LOG AUDITOR & OPPLAN ORCHESTRATOR (v7.5.0 Pha 2 & 3) -->
+  <div id="tab-passive" class="hidden">
+    <div class="card">
+      <h2>🌊 Passive Flow / HAR / Nginx JSON / OpenAPI Auditor (0% Tác động Production)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Nạp file <code>.har</code> (Chrome/Firefox DevTools), Nginx JSON Access Log (<code>erp_access.json</code>) hoặc OpenAPI/Swagger để phát hiện thụ động 16+ nhóm lỗi: JWT/API Key/CCCD, Shadow API, Cookie yếu, CORS, Stack Trace IIS/.NET/Spring/Django.</p>
+      <div class="row">
+        <div><label>Tên mục tiêu (kiểm tra qua RoE Gate)</label><input id="pasTarget" placeholder="erp.acefoods.vn"></div>
+        <div><label>Định dạng đầu vào</label>
+          <select id="pasFormat">
+            <option value="auto">Tự động nhận diện (Auto)</option>
+            <option value="har">HAR (Chrome/Firefox DevTools)</option>
+            <option value="nginx_json">Nginx JSON Access Log</option>
+            <option value="openapi">OpenAPI / Swagger (JSON/YAML)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label>Tải file .har / .json / .log hoặc dán nội dung bên dưới</label>
+        <input type="file" id="pasFile" accept=".har,.json,.log,.yaml,.yml,.txt" onchange="loadFileIntoTextarea(this,'pasInput')" style="margin-bottom:6px">
+        <textarea id="pasInput" rows="6" placeholder='Dán nội dung .har, Nginx JSON Access Log, hoặc OpenAPI YAML/JSON...'></textarea>
+      </div>
+      <div style="margin-top:8px">
+        <label>OpenAPI / Swagger Spec (tùy chọn — dùng để đối chiếu phát hiện Shadow API)</label>
+        <textarea id="pasOpenApi" rows="3" placeholder='{"openapi":"3.0.0","paths":{"/api/v1/health":{"get":{}}}}'></textarea>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" onclick="runPassiveAuditUI()">🔍 Chạy Passive Auditor (0% Impact)</button>
+      </div>
+      <div id="pasResult" class="md" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🧠 OPPLAN Multi-Agent Orchestrator &amp; Thư viện <code>audit_skills/*.md</code></h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Điều phối đa-agent phòng thủ (Passive + Evidence Parser + Cross-Layer Storyline Dual-Graph + ATT Sync) gắn tri thức chuyên ngành.</p>
+      <div class="row">
+        <div><label>Mục tiêu OPPLAN (Objective)</label><input id="oppObj" value="Kiểm toán phòng thủ toàn diện ERP & API"></div>
+        <div><label>Target (Domain/IP)</label><input id="oppTarget" placeholder="erp.acefoods.vn"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label>Gắn vào thư mục báo cáo có sẵn (tùy chọn — để nối chéo với SAST)</label><select id="oppFolder"></select></div>
+        <div><label>Chọn bộ kỹ năng (<code>audit_skills/*.md</code>)</label><div id="oppSkillsBox" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px"></div></div>
+      </div>
+      <div style="margin-top:10px">
+        <button class="btn" onclick="runOpplanUI()">🚀 Khởi chạy OPPLAN Multi-Agent</button>
+      </div>
+      <div id="oppResult" class="md" style="margin-top:14px"></div>
+    </div>
+  </div>
+
+  <!-- TAB 10: HOT-RELOAD PLUGIN STORE (v7.5.0 Pha 4) -->
+  <div id="tab-plugins" class="hidden">
+    <div class="card">
+      <h2>🧩 Hot-Reload Plugin Store (YAML / Sandboxed Python — Không cần Restart 2810)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Mọi plugin Python đều đi qua <b>AST Sandbox Validator</b> (chặn cứng <code>os/subprocess/sys/socket/eval/exec/open</code>) trước khi nạp nóng vào Passive Auditor.</p>
+      <div class="row">
+        <div><label>Tên file Plugin (<code>.yaml</code>, <code>.yml</code> hoặc <code>.py</code>)</label><input id="plName" placeholder="passive_custom_rule.yaml"></div>
+        <div style="display:flex;align-items:flex-end;gap:8px">
+          <button class="btn" onclick="savePluginUI()">💾 Kiểm tra Sandbox &amp; Tải nóng</button>
+          <button class="btn btn2" onclick="loadPluginsUI()">Tải lại danh sách</button>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label>Nội dung Rule YAML hoặc Python (<code>def check_flow(flow: dict) -> list:</code>)</label>
+        <textarea id="plContent" rows="8" placeholder="id: CUSTOM-01&#10;title: Phát hiện header nội bộ&#10;severity: MEDIUM&#10;asvs_chapter: V14&#10;control_id: V14.3&#10;target_field: resp_headers&#10;pattern: x-internal-secret"></textarea>
+      </div>
+      <div id="plMsg" style="margin-top:8px;font-size:13px"></div>
+      <div id="plTable" style="margin-top:14px"></div>
+    </div>
+  </div>
 </div>
 <script>
 const ALL_STACKS = ["owasp","api","golang","python","react","typescript","sqlite","windows-app","powershell","nodejs","nextjs","dotnet","mssql","postgresql","mysql","mongodb","nginx","haproxy","ubuntu","docker","mcp","wordpress"];
@@ -899,6 +1040,9 @@ function showTab(name, btn){
   if(name==='jobs'){ loadJobs(); loadNotifAndScheds(); }
   if(name==='reports') loadReportFolders();
   if(name==='sshkey') loadCollectorInfo();
+  if(name==='att'){ loadRoePanel(); loadAttList(); }
+  if(name==='passive'){ loadOpplanMeta(); }
+  if(name==='plugins'){ loadPluginsUI(); }
 }
 function toggleMode(){
   const m = document.getElementById('pMode').value;
@@ -1568,7 +1712,192 @@ async function runKatanaScan(){
   if(!url.startsWith('http')) return alert('Vui lòng nhập URL hợp lệ bắt đầu bằng http:// hoặc https://');
   const r = await fetch('/api/katana-scan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url,name,depth,with_ai,with_nuclei,with_nmap,with_subfinder, audit_model:(document.getElementById('auditModelSel')||{}).value||'qwen3-vl:8b'})});
   const d = await r.json();
+  if(!r.ok) return alert('RoE Gate / Lỗi: ' + (d.detail || r.status));
   if(d.job_id){ activeJobId = d.job_id; showTab('jobs', document.querySelectorAll('.nav button')[3]); loadJobs(); loadJobLog(d.job_id); }
+}
+
+// ===== v7.5.0 JS: RoE Gate, Audit Task Tree (ATT), Passive HAR, OPPLAN & Plugin Store =====
+function loadFileIntoTextarea(inp, targetId){
+  const f = inp.files && inp.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = () => { document.getElementById(targetId).value = reader.result || ''; };
+  reader.readAsText(f);
+}
+
+async function loadRoePanel(){
+  try {
+    const r = await fetch('/api/roe');
+    if(r.ok){
+      const d = await r.json();
+      const act = d.active || {};
+      document.getElementById('roeName').value = act.name || 'default-enterprise-roe';
+      document.getElementById('roeAllow').value = (act.allowed_targets || []).join(', ');
+      document.getElementById('roeDeny').value = (act.denied_targets || []).join(', ');
+      document.getElementById('roeStrict').checked = !!act.enforce_strict;
+    }
+    const lr = await fetch('/api/roe/logs?limit=25');
+    if(lr.ok){
+      const logs = await lr.json();
+      const rows = (logs.logs || []).map(x => `<tr><td>${x.ts}</td><td>${x.actor}</td><td><code>${x.mode}</code></td><td><code>${x.target}</code></td><td><span class="${x.decision==='ALLOW'?'sev-LOW':'sev-CRITICAL'}">${x.decision}</span></td><td>${x.reason}</td></tr>`).join('');
+      document.getElementById('roeLogBox').innerHTML = `<table><thead><tr><th>Thời gian</th><th>Actor</th><th>Mode</th><th>Target</th><th>Quyết định</th><th>Lý do</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Chưa có log</td></tr>'}</tbody></table>`;
+    }
+  } catch(e){}
+}
+
+async function saveRoePolicy(){
+  const name = document.getElementById('roeName').value.trim() || 'default-enterprise-roe';
+  const allowed_targets = document.getElementById('roeAllow').value.split(',').map(x=>x.trim()).filter(Boolean);
+  const denied_targets = document.getElementById('roeDeny').value.split(',').map(x=>x.trim()).filter(Boolean);
+  const enforce_strict = document.getElementById('roeStrict').checked;
+  const r = await fetch('/api/roe', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name, allowed_targets, denied_targets, enforce_strict, is_active:true})});
+  const d = await r.json();
+  document.getElementById('roeStatusMsg').textContent = r.ok ? `✅ Đã lưu RoE Policy '${d.name}' (Strict=${d.enforce_strict}, Allowed=${(d.allowed_targets||[]).length})` : ('❌ ' + (d.detail || r.status));
+  loadRoePanel();
+}
+
+let cachedAtts = [];
+async function loadAttList(){
+  try {
+    const [rAtt, rRep] = await Promise.all([fetch('/api/att'), fetch('/api/reports')]);
+    if(rRep.ok){
+      const reps = await rRep.json();
+      const opts = ['<option value="">-- Chọn thư mục báo cáo để đồng bộ --</option>'].concat(reps.map(f=>`<option value="${f}">${f}</option>`));
+      document.getElementById('attSyncFolder').innerHTML = opts.join('');
+    }
+    if(rAtt.ok){
+      const d = await rAtt.json();
+      cachedAtts = d.items || [];
+      const sel = document.getElementById('attSel');
+      sel.innerHTML = cachedAtts.length
+        ? cachedAtts.map(a=>`<option value="${a.id}">${a.name} (${a.coverage_pct}% — PASS:${a.pass_count} FAIL:${a.fail_count})</option>`).join('')
+        : '<option value="">(Chưa có Audit Task Tree — bấm + Tạo ATT mới)</option>';
+      renderSelectedAtt();
+    }
+  } catch(e){}
+}
+
+async function createAttTree(){
+  const name = document.getElementById('attNewName').value.trim() || 'OWASP ASVS Audit';
+  const target = document.getElementById('attNewTarget').value.trim();
+  const r = await fetch('/api/att', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name, target})});
+  if(r.ok){ document.getElementById('attNewName').value = ''; await loadAttList(); }
+}
+
+function renderSelectedAtt(){
+  const id = document.getElementById('attSel').value;
+  const att = cachedAtts.find(x=>x.id===id);
+  if(!att){
+    document.getElementById('attSummaryBar').innerHTML = '';
+    document.getElementById('attTreeContainer').innerHTML = '<p style="color:#94a3b8">Chưa chọn Audit Task Tree.</p>';
+    return;
+  }
+  document.getElementById('attSummaryBar').innerHTML = `<b>Target:</b> <code>${att.target||'N/A'}</code> | <b>Độ phủ OWASP ASVS:</b> <span class="badge">${att.coverage_pct}%</span> | <span class="sev-LOW">PASS: ${att.pass_count}</span> <span class="sev-CRITICAL">FAIL: ${att.fail_count}</span> <span class="sev-MEDIUM">PENDING: ${att.pending_count}</span>`;
+  let html = '';
+  for(const ch of (att.tree||[])){
+    const rows = (ch.controls||[]).map(c=>{
+      const cls = c.status==='PASS'?'sev-LOW':(c.status==='FAIL'?'sev-CRITICAL':(c.status==='IN_PROGRESS'?'sev-MEDIUM':'badge'));
+      const ev = (c.evidence||[]).slice(0,3).map(e=>`<div style="font-size:11px;color:#fca5a5">${e}</div>`).join('');
+      return `<tr><td><code>${c.id}</code></td><td>${c.title}${ev}</td><td><span class="${cls}">${c.status}</span></td><td><select style="width:120px;padding:3px" onchange="setAttCtrl('${att.id}','${c.id}',this.value)">${['PENDING','IN_PROGRESS','PASS','FAIL','NA'].map(s=>`<option value="${s}" ${c.status===s?'selected':''}>${s}</option>`).join('')}</select></td></tr>`;
+    }).join('');
+    html += `<div style="margin-bottom:12px"><h3 style="margin:6px 0;font-size:14px;color:#38bdf8">${ch.title}</h3><table><thead><tr><th style="width:70px">Mã</th><th>Hạng mục kiểm toán &amp; Bằng chứng</th><th style="width:95px">Trạng thái</th><th style="width:130px">Cập nhật</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  document.getElementById('attTreeContainer').innerHTML = html;
+}
+
+async function setAttCtrl(attId, controlId, status){
+  await fetch(`/api/att/${encodeURIComponent(attId)}/control`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({control_id:controlId, status})});
+  await loadAttList();
+  document.getElementById('attSel').value = attId;
+  renderSelectedAtt();
+}
+
+async function syncSelectedAtt(){
+  const attId = document.getElementById('attSel').value;
+  const folder = document.getElementById('attSyncFolder').value;
+  if(!attId || !folder) return alert('Chọn cả ATT và thư mục báo cáo!');
+  const r = await fetch(`/api/att/${encodeURIComponent(attId)}/sync`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({folder})});
+  const d = await r.json();
+  if(!r.ok) return alert('Lỗi đồng bộ: ' + (d.detail || r.status));
+  await loadAttList();
+  document.getElementById('attSel').value = attId;
+  renderSelectedAtt();
+}
+
+async function deleteSelectedAtt(){
+  const attId = document.getElementById('attSel').value;
+  if(!attId) return;
+  await fetch(`/api/att/${encodeURIComponent(attId)}`, {method:'DELETE'});
+  await loadAttList();
+}
+
+async function runPassiveAuditUI(){
+  const target = document.getElementById('pasTarget').value.trim() || 'passive-target';
+  const input_format = document.getElementById('pasFormat').value;
+  const raw_text = document.getElementById('pasInput').value;
+  const openapi_text = document.getElementById('pasOpenApi').value;
+  if(!raw_text.trim() && !openapi_text.trim()) return alert('Vui lòng nạp file hoặc dán nội dung HAR / Nginx JSON / OpenAPI!');
+  document.getElementById('pasResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang phân tích thụ động (0% tác động Production)...</p>';
+  const r = await fetch('/api/passive-audit', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({target, input_format, raw_text, openapi_text})});
+  const d = await r.json();
+  document.getElementById('pasResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail || r.status}</p>`;
+}
+
+async function loadOpplanMeta(){
+  try {
+    const [rSk, rRep] = await Promise.all([fetch('/api/audit-skills'), fetch('/api/reports')]);
+    if(rRep.ok){
+      const reps = await rRep.json();
+      document.getElementById('oppFolder').innerHTML = ['<option value="">(Tạo thư mục báo cáo OPPLAN mới)</option>'].concat(reps.map(f=>`<option value="${f}">${f}</option>`)).join('');
+    }
+    if(rSk.ok){
+      const sk = (await rSk.json()).skills || [];
+      document.getElementById('oppSkillsBox').innerHTML = sk.map(s=>`<label style="display:flex;align-items:center;gap:4px;font-size:12px;background:#1e293b;padding:4px 8px;border-radius:6px"><input type="checkbox" class="oppSkillCb" value="${s.id}" checked style="width:auto"> ${s.id}</label>`).join('');
+    }
+  } catch(e){}
+}
+
+async function runOpplanUI(){
+  const objective = document.getElementById('oppObj').value.trim() || 'Defensive Multi-Agent Audit';
+  const target = document.getElementById('oppTarget').value.trim() || document.getElementById('pasTarget').value.trim();
+  const report_folder = document.getElementById('oppFolder').value;
+  const skill_ids = Array.from(document.querySelectorAll('.oppSkillCb:checked')).map(x=>x.value);
+  const passive_input = document.getElementById('pasInput').value;
+  const openapi_spec = document.getElementById('pasOpenApi').value;
+  if(!target) return alert('Nhập Target (Domain hoặc IP) để kiểm tra qua RoE Gate!');
+  document.getElementById('oppResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang điều phối OPPLAN Multi-Agent...</p>';
+  const r = await fetch('/api/opplan/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({objective, target, report_folder, skill_ids, passive_input, openapi_spec})});
+  const d = await r.json();
+  document.getElementById('oppResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail || r.status}</p>`;
+}
+
+async function loadPluginsUI(){
+  try {
+    const r = await fetch('/api/plugins');
+    if(!r.ok) return;
+    const items = (await r.json()).plugins || [];
+    const rows = items.map(p=>`<tr><td><code>${p.filename}</code></td><td>${p.kind}</td><td><span class="${p.enabled?'sev-LOW':'sev-MEDIUM'}">${p.enabled?'ACTIVE':'DISABLED'}</span></td><td>${p.validation_msg}</td><td>${p.updated_at}</td><td><button class="btn btn2" style="padding:3px 8px;font-size:11px" onclick="togglePluginUI('${p.filename}',${!p.enabled})">${p.enabled?'Tắt':'Bật'}</button> <button class="btn btn-danger" style="padding:3px 8px;font-size:11px" onclick="deletePluginUI('${p.filename}')">Xóa</button></td></tr>`).join('');
+    document.getElementById('plTable').innerHTML = `<table><thead><tr><th>Plugin</th><th>Loại</th><th>Trạng thái</th><th>Sandbox</th><th>Cập nhật</th><th>Hành động</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Chưa có plugin</td></tr>'}</tbody></table>`;
+  } catch(e){}
+}
+
+async function savePluginUI(){
+  const filename = document.getElementById('plName').value.trim();
+  const content = document.getElementById('plContent').value;
+  const r = await fetch('/api/plugins', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({filename, content, enable:true})});
+  const d = await r.json();
+  document.getElementById('plMsg').innerHTML = r.ok ? `<span style="color:#4ade80">✅ Đã nạp nóng plugin <code>${d.filename}</code> (${d.validation_msg}) — hiệu lực ngay lập tức!</span>` : `<span style="color:#f87171">❌ ${d.detail || r.status}</span>`;
+  if(r.ok) loadPluginsUI();
+}
+
+async function togglePluginUI(fn, enabled){
+  await fetch(`/api/plugins/${encodeURIComponent(fn)}/toggle`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({enabled})});
+  loadPluginsUI();
+}
+
+async function deletePluginUI(fn){
+  await fetch(`/api/plugins/${encodeURIComponent(fn)}`, {method:'DELETE'});
+  loadPluginsUI();
 }
 init();
 </script></body></html>"""
@@ -2288,13 +2617,14 @@ def api_test_ssh(pid: str, request: Request):
 
 @app.post("/api/scan")
 async def api_scan(request: Request):
-    require_auth(request)
+    actor = require_auth(request)
     body = await request.json()
     pid = body.get("project_id")
     mode = body.get("mode", "quick")
     proj = next((p for p in load_projects() if p["id"] == pid), None)
     if not proj:
         raise HTTPException(404, "Project not found")
+    enforce_roe_guard(proj.get("ssh_host") or proj["id"], "sast", actor, "api_scan")
 
     tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_{pid}"
     wsl_src = win_to_wsl(proj["path"])
@@ -2603,11 +2933,12 @@ async def api_set_scope(request: Request):
 
 @app.post("/api/katana-scan")
 async def api_katana_scan(request: Request):
-    require_auth(request)
+    actor = require_auth(request)
     body = await request.json()
     url = (body.get("url") or "").strip()
     if not re.match(r"^https?://[^\s'\"`;&|<>]+$", url):
         raise HTTPException(400, "Invalid URL")
+    enforce_roe_guard(url, "web_surface", actor, "katana_scan")
     name = re.sub(r"[^a-zA-Z0-9_-]+", "_", body.get("name", "web_surface"))
     depth = max(1, min(5, int(body.get("depth", 3))))
     with_ai = bool(body.get("with_ai", False))
@@ -2788,11 +3119,12 @@ def api_retry_job(jid: str, request: Request):
 
 @app.post("/api/mail-audit")
 async def api_mail_audit(request: Request):
-    require_auth(request)
+    actor = require_auth(request)
     body = await request.json()
     domain = (body.get("domain") or body.get("target") or "").strip()
     if not domain:
         raise HTTPException(400, "Missing domain")
+    enforce_roe_guard(domain, "mail", actor, "mail_audit")
     out_dir = REPORTS_ROOT / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_mail_{re.sub(r'[^a-zA-Z0-9._-]+', '_', domain)[:40]}"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_md = out_dir / "07d_mail_security_audit.md"
@@ -2803,11 +3135,12 @@ async def api_mail_audit(request: Request):
 
 @app.post("/api/osint-domain")
 async def api_osint_domain(request: Request):
-    require_auth(request)
+    actor = require_auth(request)
     body = await request.json()
     target = (body.get("target") or "").strip()
     if not target:
         raise HTTPException(400, "Missing target domain/URL")
+    enforce_roe_guard(target, "osint", actor, "osint_domain")
     out_dir = REPORTS_ROOT / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_osint_{re.sub(r'[^a-zA-Z0-9._-]+', '_', target)[:40]}"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_md = out_dir / "07c_osint_domain_tls_hygiene.md"
@@ -2906,4 +3239,255 @@ def api_delete_report(folder: str, request: Request):
         raise
     except Exception as ex:
         raise HTTPException(500, f"Lỗi xóa báo cáo: {ex}")
+    return {"ok": True}
+
+
+# =============================================================================
+# v7.5.0 APIs — RoE Policy Gate, Audit Task Tree (ATT), Evidence Parser,
+# Passive Flow/HAR/Log Auditor, OPPLAN Orchestrator, audit_skills & Plugin Store
+# =============================================================================
+
+@app.get("/api/roe")
+def api_get_roe(request: Request):
+    require_auth(request)
+    return {
+        "active": roe_att_store.get_active_roe_policy(DB_PATH),
+        "policies": roe_att_store.list_roe_policies(DB_PATH),
+    }
+
+
+@app.post("/api/roe")
+async def api_upsert_roe(request: Request):
+    require_auth(request)
+    body = await request.json()
+    pol = roe_att_store.upsert_roe_policy(
+        DB_PATH,
+        name=body.get("name") or "default-enterprise-roe",
+        allowed_targets=body.get("allowed_targets") or [],
+        denied_targets=body.get("denied_targets") or [],
+        allowed_modes=body.get("allowed_modes") or roe_att_store.ALL_AUDIT_MODES,
+        enforce_strict=bool(body.get("enforce_strict", False)),
+        is_active=bool(body.get("is_active", True)),
+        notes=body.get("notes") or "",
+    )
+    return pol
+
+
+@app.get("/api/roe/logs")
+def api_roe_logs(request: Request, limit: int = 50):
+    require_auth(request)
+    return {"logs": roe_att_store.list_roe_audit_log(DB_PATH, limit=limit)}
+
+
+@app.post("/api/roe/check")
+async def api_roe_check(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    target = (body.get("target") or "").strip()
+    mode = (body.get("mode") or "web_surface").strip()
+    return roe_att_store.check_roe_policy(
+        DB_PATH, target, mode=mode, actor=actor, action="roe_check", legacy_scope_file=SCOPE_FILE
+    )
+
+
+@app.get("/api/att")
+def api_list_att(request: Request):
+    require_auth(request)
+    return {"items": roe_att_store.list_atts(DB_PATH)}
+
+
+@app.post("/api/att")
+async def api_create_att(request: Request):
+    require_auth(request)
+    body = await request.json()
+    return roe_att_store.create_att(
+        DB_PATH,
+        name=body.get("name") or "OWASP ASVS Audit",
+        project_id=body.get("project_id") or "",
+        target=body.get("target") or "",
+        framework=body.get("framework") or "OWASP-ASVS-4.0",
+        report_folder=body.get("report_folder") or "",
+    )
+
+
+@app.get("/api/att/{att_id}")
+def api_get_att(att_id: str, request: Request):
+    require_auth(request)
+    att = roe_att_store.get_att(DB_PATH, att_id)
+    if not att:
+        raise HTTPException(404, "Audit Task Tree not found")
+    return att
+
+
+@app.post("/api/att/{att_id}/control")
+async def api_update_att_control(att_id: str, request: Request):
+    require_auth(request)
+    body = await request.json()
+    cid = (body.get("control_id") or "").strip()
+    st = (body.get("status") or "PENDING").strip().upper()
+    try:
+        att = roe_att_store.update_att_control(DB_PATH, att_id, cid, st, notes=body.get("notes"))
+    except ValueError as ex:
+        raise HTTPException(400, str(ex))
+    if not att:
+        raise HTTPException(404, "ATT or control_id not found")
+    return att
+
+
+@app.post("/api/att/{att_id}/sync")
+async def api_sync_att(att_id: str, request: Request):
+    require_auth(request)
+    body = await request.json()
+    folder = (body.get("folder") or "").strip()
+    d = (REPORTS_ROOT / folder).resolve()
+    if not folder or not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    pack = evidence_parser.parse_report_folder(d, write_artifact=True)
+    att = roe_att_store.sync_att_from_evidence(DB_PATH, att_id, pack, folder)
+    if not att:
+        raise HTTPException(404, "Audit Task Tree not found")
+    return {"att": att, "evidence_compression": pack.get("compression")}
+
+
+@app.delete("/api/att/{att_id}")
+def api_delete_att(att_id: str, request: Request):
+    require_auth(request)
+    if not roe_att_store.delete_att(DB_PATH, att_id):
+        raise HTTPException(404, "Audit Task Tree not found")
+    return {"ok": True}
+
+
+@app.post("/api/reports/{folder}/evidence-pack")
+def api_build_evidence_pack(folder: str, request: Request):
+    require_auth(request)
+    d = (REPORTS_ROOT / folder).resolve()
+    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    return evidence_parser.parse_report_folder(d, write_artifact=True)
+
+
+@app.post("/api/passive-audit")
+async def api_passive_audit(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    target = (body.get("target") or "passive-target").strip()
+    enforce_roe_guard(target, "passive", actor, "passive_har_audit")
+    raw_text = body.get("raw_text") or ""
+    openapi_text = body.get("openapi_text") or ""
+    input_format = (body.get("input_format") or "auto").strip()
+    if not raw_text.strip() and not openapi_text.strip():
+        raise HTTPException(400, "Missing raw_text (HAR/Nginx JSON) or openapi_text")
+    folder_name = (body.get("report_folder") or "").strip()
+    if folder_name:
+        out_dir = (REPORTS_ROOT / folder_name).resolve()
+        if not str(out_dir).startswith(str(REPORTS_ROOT.resolve())):
+            raise HTTPException(400, "Invalid report_folder")
+    else:
+        slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", target)[:36]
+        out_dir = REPORTS_ROOT / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_passive_{slug}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    extra_plugins = plugin_store.load_active_passive_plugins(PLUGINS_DIR)
+    res = await asyncio.to_thread(
+        passive_har_auditor.run_passive_audit,
+        raw_text or openapi_text,
+        input_format,
+        openapi_text if raw_text.strip() else "",
+        target,
+        out_dir,
+        extra_plugins,
+    )
+    res["report_folder"] = out_dir.name
+    res["plugins_executed"] = len(extra_plugins)
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.get("/api/audit-skills")
+def api_list_audit_skills(request: Request):
+    require_auth(request)
+    return {"skills": opplan_orchestrator.list_audit_skills(AUDIT_SKILLS_DIR)}
+
+
+@app.post("/api/audit-skills")
+async def api_save_audit_skill(request: Request):
+    require_auth(request)
+    body = await request.json()
+    try:
+        return opplan_orchestrator.save_audit_skill(AUDIT_SKILLS_DIR, body.get("id") or "", body.get("content") or "")
+    except ValueError as ex:
+        raise HTTPException(400, str(ex))
+
+
+@app.post("/api/opplan/run")
+async def api_opplan_run(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    target = (body.get("target") or "").strip()
+    if not target:
+        raise HTTPException(400, "Missing target")
+    objective = (body.get("objective") or f"Defensive Audit for {target}").strip()
+    extra_plugins = plugin_store.load_active_passive_plugins(PLUGINS_DIR)
+    try:
+        res = await asyncio.to_thread(
+            opplan_orchestrator.run_opplan,
+            DB_PATH,
+            REPORTS_ROOT,
+            AUDIT_SKILLS_DIR,
+            objective,
+            target,
+            body.get("report_folder") or "",
+            body.get("skill_ids"),
+            body.get("agents"),
+            body.get("passive_input") or "",
+            body.get("passive_format") or "auto",
+            body.get("openapi_spec") or "",
+            body.get("att_id") or "",
+            actor,
+            SCOPE_FILE,
+            extra_plugins,
+        )
+    except roe_att_store.RoEViolation as ex:
+        raise HTTPException(403, ex.reason)
+    except ValueError as ex:
+        raise HTTPException(400, str(ex))
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.get("/api/plugins")
+def api_list_plugins(request: Request):
+    require_auth(request)
+    return {"plugins": plugin_store.list_plugins(PLUGINS_DIR)}
+
+
+@app.post("/api/plugins")
+async def api_save_plugin(request: Request):
+    require_auth(request)
+    body = await request.json()
+    try:
+        return plugin_store.save_plugin(
+            PLUGINS_DIR,
+            body.get("filename") or "",
+            body.get("content") or "",
+            enable=bool(body.get("enable", True)),
+        )
+    except ValueError as ex:
+        raise HTTPException(400, str(ex))
+
+
+@app.post("/api/plugins/{filename}/toggle")
+async def api_toggle_plugin(filename: str, request: Request):
+    require_auth(request)
+    body = await request.json()
+    try:
+        return plugin_store.toggle_plugin(PLUGINS_DIR, filename, bool(body.get("enabled", True)))
+    except FileNotFoundError as ex:
+        raise HTTPException(404, str(ex))
+
+
+@app.delete("/api/plugins/{filename}")
+def api_delete_plugin(filename: str, request: Request):
+    require_auth(request)
+    if not plugin_store.delete_plugin(PLUGINS_DIR, filename):
+        raise HTTPException(404, "Plugin not found")
     return {"ok": True}
