@@ -522,7 +522,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .hint-toggle-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#1e293b;border:1px solid #38bdf8;color:#7dd3fc;cursor:pointer;transition:all .15s}
 .hint-toggle-pill.off{border-color:#475569;color:#94a3b8;background:#0f172a}
 .hint-tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:5px;border-radius:50%;background:#1e293b;border:1px solid #475569;color:#7dd3fc;font-size:10.5px;font-weight:700;cursor:help;vertical-align:middle}
-.hint-tip:hover::after,.hint-tip:focus::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:270px;max-width:75vw;background:#020617;color:#e2e8f0;border:1px solid #38bdf8;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:400;line-height:1.45;box-shadow:0 10px 26px rgba(0,0,0,.55);z-index:999;white-space:normal;pointer-events:none}
+.hint-tip:hover{background:#0284c7;border-color:#38bdf8;color:#fff}
 .onboard-card{background:linear-gradient(135deg,rgba(14,116,144,.22),rgba(30,41,59,.92));border:1px solid #0284c7;border-radius:10px;padding:12px 16px;margin-bottom:14px}
 .onboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
 .onboard-step{display:flex;align-items:flex-start;gap:8px;background:rgba(15,23,42,.78);border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#e2e8f0}
@@ -531,6 +531,19 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:10px 0 14px}
 .role-card{background:#0f172a;border:1px solid #334155;border-radius:9px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
 .role-card:hover{border-color:#38bdf8}
+/* Notion-Style Floating Hover Hint Popover */
+#notionHoverCard{position:fixed;z-index:9999;width:320px;max-width:calc(100vw - 24px);background:rgba(15,23,42,.97);backdrop-filter:blur(10px);border:1px solid #475569;border-top:3px solid #38bdf8;border-radius:10px;padding:11px 13px;box-shadow:0 16px 40px rgba(0,0,0,.62),0 0 0 1px rgba(56,189,248,.12);pointer-events:none;opacity:0;transform:translateY(5px);transition:opacity .13s ease,transform .13s ease;color:#e2e8f0;font-size:12.5px;line-height:1.5}
+#notionHoverCard.show{opacity:1;transform:translateY(0)}
+#notionHoverCard.tone-purple{border-top-color:#a855f7}
+#notionHoverCard.tone-green{border-top-color:#22c55e}
+#notionHoverCard.tone-amber{border-top-color:#f59e0b}
+#notionHoverCard.tone-red{border-top-color:#ef4444}
+.nh-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.nh-title{display:flex;align-items:center;gap:6px;font-weight:700;color:#f8fafc;font-size:13px}
+.nh-tag{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#1e293b;color:#7dd3fc;border:1px solid #334155;white-space:nowrap}
+.nh-desc{color:#cbd5e1;margin-bottom:6px}
+.nh-tip{border-top:1px solid #1e293b;padding-top:6px;font-size:11.5px;color:#94a3b8}
+.nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
   <div><h1>AI Security Audit v7.5.1 <span class="badge badge-ssh">RoE Gate &amp; ATT</span><span class="badge badge-push">Passive HAR &amp; OPPLAN</span><span class="badge">Hot-Reload Plugins</span></h1></div>
@@ -2158,6 +2171,149 @@ function initNotionHints(){
     }
   } catch(e){}
   renderOnboardState();
+  initNotionHoverEngine();
+}
+
+// ===== Notion-Style Floating Hover Hint Engine (10 Tabs + Static & Dynamic Controls) =====
+const NH_CATALOG = [
+  // 10 Nav Tabs
+  {match: el => el.matches('.nav button') && /'projects'/.test(el.getAttribute('onclick')||''), ico:'🚀', title:'1. Dự án & Quét', tag:'Bắt đầu ở đây', tone:'blue', desc:'Quản lý dự án mã nguồn / máy chủ SSH và khởi chạy Quét nhanh (~30–60s) hoặc Kiểm toán AI sâu (22 hệ sinh thái).', tip:'Bấm "+ Tạo dự án mới" để thêm mã nguồn hoặc server đầu tiên.'},
+  {match: el => el.matches('.nav button') && /'sshkey'/.test(el.getAttribute('onclick')||''), ico:'🔌', title:'2. Kết nối & Collector', tag:'Không cần SSH', tone:'blue', desc:'Lấy khóa công khai SSH ed25519 hoặc tải script 1-dòng (.ps1 / .sh) thu thập máy chủ nằm sau Firewall.', tip:'Dùng khi máy Windows/Linux không mở cổng SSH vào.'},
+  {match: el => el.matches('.nav button') && /'diff'/.test(el.getAttribute('onclick')||''), ico:'🔍', title:'3. So sánh Bản vá', tag:'Pre-Merge AI', tone:'purple', desc:'Dán git diff trước khi merge để AI local phát hiện lỗi hồi quy bảo mật (Security Regression) và săn biến thể.', tip:'Chạy "git diff main..HEAD" rồi dán vào để kiểm tra trong 30 giây.'},
+  {match: el => el.matches('.nav button') && /'jobs'/.test(el.getAttribute('onclick')||''), ico:'📡', title:'4. Tiến trình & Log', tag:'Live Terminal', tone:'blue', desc:'Theo dõi % tiến độ quét trực tiếp, dừng/Resume tác vụ, lập lịch quét định kỳ và cài cảnh báo Telegram.', tip:'Cuộn lên đọc log cũ mà không bị giật xuống cuối.'},
+  {match: el => el.matches('.nav button') && /'katana'/.test(el.getAttribute('onclick')||''), ico:'🌐', title:'5. Bề mặt Web', tag:'Outside-In', tone:'blue', desc:'Quét bề mặt web từ ngoài vào (Katana + Nuclei Safe + Nmap TLS), kiểm tra Mail (SPF/DMARC) & TLS Android Cross-Chain.', tip:'Tự động qua cổng RoE Gate & giới hạn tốc độ an toàn 10 req/s.'},
+  {match: el => el.matches('.nav button') && /'reports'/.test(el.getAttribute('onclick')||''), ico:'📊', title:'6. Báo cáo & Xuất file', tag:'PDF · Excel 7 Sheet', tone:'purple', desc:'Đọc kết quả quét, xem điểm CIS (0–100), dựng Storyline Dual-Graph, hỏi Purple AI và xuất PDF / Excel / SBOM.', tip:'Triage FALSE_POSITIVE sẽ tự động loại khỏi các lần xuất báo cáo sau.'},
+  {match: el => el.matches('.nav button') && /'att'/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'7. ATT & RoE Gate', tag:'Deny-Wins · ASVS', tone:'amber', desc:'Khóa phạm vi IP/Domain/CIDR được phép quét (chống quét nhầm) và theo dõi cây kiểm toán OWASP ASVS 4.0 (ATT).', tip:'Nên cấu hình RoE trước khi quét hệ thống doanh nghiệp.'},
+  {match: el => el.matches('.nav button') && /'passive'/.test(el.getAttribute('onclick')||''), ico:'🌊', title:'8. Passive HAR & OPPLAN', tag:'0% Tải Production', tone:'green', desc:'Phân tích thụ động file .har (Chrome F12), Nginx JSON log, OpenAPI (16+ rule) và điều phối đa-agent OPPLAN.', tip:'An toàn tuyệt đối cho ERP / hệ thống Production nhạy cảm.'},
+  {match: el => el.matches('.nav button') && /'plugins'/.test(el.getAttribute('onclick')||''), ico:'🧩', title:'9. Plugin Store', tag:'Hot-Reload', tone:'purple', desc:'Tải nóng rule kiểm toán YAML hoặc Python (có AST Sandbox) ngay trên Web UI mà không cần restart cổng 2810.', tip:'Có hiệu lực ngay lập tức cho lần chạy Passive tiếp theo.'},
+  {match: el => el.matches('.nav button') && /'guide'/.test(el.getAttribute('onclick')||''), ico:'🧭', title:'10. Hướng dẫn', tag:'Onboarding · QA 9/9', tone:'blue', desc:'Bản đồ chọn nhanh theo tình huống cho người mới, bảng tư vấn 6 Model AI theo GPU/RAM và Bộ Kiểm chuẩn 9/9.', tip:'Chạy kiểm chuẩn 9/9 để xác nhận STRICT_0_LEAKS_VERIFIED_OK.'},
+
+  // Header Controls
+  {match: el => el.id === 'hintGlobalBtn', ico:'💡', title:'Bật / Tắt Gợi ý kiểu Notion', tag:'Tùy chọn cá nhân', tone:'blue', desc:'Bật hoặc ẩn toàn bộ khung Callout, Checklist người mới và Hover Hint trên cả 10 Tab.', tip:'Trạng thái được lưu tự động trên trình duyệt của bạn.'},
+  {match: el => el.id === 'gpuPill', ico:'🎮', title:'Trạng thái GPU VRAM trực tiếp', tag:'Ollama Local', tone:'green', desc:'Hiển thị mức sử dụng GPU/VRAM thực tế của máy chủ 10.7.0.19 khi chạy model AI cục bộ.', tip:'Model < 8GB (như qwen3-vl:8b) chạy 100% GPU siêu nhanh.'},
+
+  // Tab 1 Buttons (Static + Dynamic Project Rows)
+  {match: el => /openProjectModal|Tạo dự án mới/.test((el.getAttribute('onclick')||'') + el.textContent), ico:'➕', title:'Tạo dự án / Máy chủ mới', tag:'Bước 1', tone:'blue', desc:'Hỗ trợ 5 cách nạp nguồn: 1-Line Local Push (<3s), Upload ZIP, Git Clone, Thư mục Local và Agentless SSH.', tip:'Với Agentless SSH, để trống ô đường dẫn để tự dò toàn bộ OS/DB/Code.'},
+  {match: el => /triggerScan\([^)]*'quick'/.test(el.getAttribute('onclick')||''), ico:'⚡', title:'Quét nhanh (Không dùng AI)', tag:'~30–60 giây', tone:'blue', desc:'Chạy Gitleaks (lộ bí mật) + Trivy (CVE App/OS + SBOM) + Semgrep (22 hệ sinh thái) + YARA Webshell + Storyline.', tip:'Khuyên chạy bước này trước để có bức tranh tổng quan tức thì.'},
+  {match: el => /openScanModal\(/.test(el.getAttribute('onclick')||''), ico:'🧠', title:'Kiểm toán AI sâu (3-Agent)', tag:'100% Local Ollama', tone:'purple', desc:'Mở hộp thoại chọn Model AI để chạy đầy đủ 14 Playbook săn lỗ hổng logic/0-day và Critic phản biện lọc báo động giả.', tip:'Chọn qwen3-vl:8b (nhanh, 100% GPU) + deepseek-r1:14b (Critic).'},
+  {match: el => /testSsh\(/.test(el.getAttribute('onclick')||''), ico:'🔑', title:'Kiểm tra kết nối SSH chỉ-đọc', tag:'Agentless', tone:'green', desc:'Xác minh máy chủ Audit có thể đăng nhập SSH vào máy đích bằng Key ed25519 hoặc mật khẩu đã cấu hình hay không.', tip:'Chạy trước khi bấm Quét để đảm bảo không lỗi xác thực.'},
+
+  // Tab 2 Buttons
+  {match: el => /downloadCollector\('win'\)/.test(el.getAttribute('onclick')||''), ico:'🪟', title:'Tải win_collector.ps1', tag:'Windows Server', tone:'green', desc:'Script PowerShell chỉ-đọc thu thập cấu hình Windows, IIS, MSSQL, Hotfix, Firewall rồi tự gửi về cổng 2810.', tip:'Chạy bằng PowerShell (Administrator) trên máy đích.'},
+  {match: el => /downloadCollector\('linux'\)/.test(el.getAttribute('onclick')||''), ico:'🐧', title:'Tải linux_collector.sh', tag:'Linux / VPS', tone:'green', desc:'Script Bash chỉ-đọc thu thập OS, gói dpkg/rpm, Nginx, Docker, DB và mã nguồn rồi tự đẩy về cổng 2810.', tip:'Tránh cảnh báo ClickFix khi dùng uBlock Origin.'},
+  {match: el => /rotateToken\(/.test(el.getAttribute('onclick')||''), ico:'🔄', title:'Xoay vòng Token Collector', tag:'Bảo mật', tone:'amber', desc:'Tạo mới token bảo mật cho các lệnh thu thập 1-dòng. Mọi link collector cũ sẽ lập tức hết hiệu lực.', tip:'Chỉ bấm khi nghi ngờ lộ token hoặc sau khi hoàn tất đợt audit.'},
+
+  // Tab 3 & Tab 4 Buttons
+  {match: el => /runManualDiff\(/.test(el.getAttribute('onclick')||''), ico:'🔍', title:'Phân tích Patch-Diff & Biến thể', tag:'AI Regression', tone:'purple', desc:'Đọc từng dòng code vừa thay đổi (+/-) để phát hiện lỗi bảo mật mới sinh và gợi ý file tương tự cần kiểm tra.', tip:'Rất hiệu quả trước khi duyệt Pull Request quan trọng.'},
+  {match: el => /loadJobLog\(/.test(el.getAttribute('onclick')||''), ico:'📜', title:'Xem Nhật ký Trực tiếp (Live Log)', tag:'Real-time', tone:'blue', desc:'Mở luồng terminal trực tiếp của tác vụ đang chạy hoặc xem lại log chi tiết của tác vụ đã hoàn tất.', tip:'Cuộn lên sẽ tạm dừng auto-scroll; bấm "Xuống cuối log" để tiếp tục.'},
+  {match: el => /resumeJob\(/.test(el.getAttribute('onclick')||''), ico:'▶️', title:'Tiếp tục tác vụ (Resume)', tag:'Tiết kiệm thời gian', tone:'green', desc:'Bỏ qua các bước đã hoàn thành trước đó và chạy tiếp ngay từ bước bị gián đoạn.', tip:'Rất hữu ích nếu bước AI bị ngắt giữa chừng.'},
+  {match: el => /stopJob\(/.test(el.getAttribute('onclick')||''), ico:'⏹️', title:'Dừng tác vụ đang chạy', tag:'An toàn', tone:'red', desc:'Gửi tín hiệu dừng tiến trình quét hiện tại và giữ nguyên phần log đã ghi được.', tip:'Bạn vẫn có thể bấm Resume hoặc Chạy lại sau đó.'},
+
+  // Tab 5 Buttons
+  {match: el => /runKatanaScan\(/.test(el.getAttribute('onclick')||''), ico:'🕷️', title:'Khám phá Bề mặt Web & Nuclei', tag:'Safe -rl 10/s', tone:'purple', desc:'Crawl JS/SPA tìm endpoint ẩn bằng Katana, quét CVE/Misconfig bằng Nuclei Safe Profile và đo cipher bằng Nmap TLS.', tip:'Tự động kiểm tra RoE Policy Gate trước khi gửi gói tin.'},
+  {match: el => /runOsintDomain\(/.test(el.getAttribute('onclick')||''), ico:'🔭', title:'OSINT · SPF/DMARC · TLS Android', tag:'~15 giây · Passive', tone:'blue', desc:'Kiểm tra chuỗi chứng chỉ TLS 3-cert tương thích Android (Cross-Chain), Certificate Transparency (crt.sh) và vệ sinh DNS.', tip:'Phát hiện nhanh lỗi chứng chỉ thiếu Intermediate khiến app Android lỗi.'},
+  {match: el => /runMailAudit\(/.test(el.getAttribute('onclick')||''), ico:'📧', title:'Kiểm toán Mail Server (Read-Only)', tag:'SPF · DKIM · DMARC', tone:'green', desc:'Đánh giá đầy đủ SPF, DKIM, DMARC, MTA-STS, CAA, SMTP STARTTLS, lệnh VRFY và kiểm tra danh sách đen DNSBL.', tip:'Chạy hoàn toàn chỉ-đọc, không gửi email spam.'},
+
+  // Tab 6 Buttons
+  {match: el => /exportReport\('pdf'\)/.test(el.getAttribute('onclick')||''), ico:'📄', title:'Xuất Báo cáo PDF A4', tag:'Executive Ready', tone:'red', desc:'Tổng hợp báo cáo hoàn chỉnh gồm CIS Scorecard, bảng lỗ hổng đã lọc Zero-FP và lộ trình vá ưu tiên P0/P1/P2.', tip:'Phù hợp gửi Ban Giám đốc và lưu hồ sơ kiểm toán.'},
+  {match: el => /exportReport\('excel'\)/.test(el.getAttribute('onclick')||''), ico:'📗', title:'Xuất Excel 7 Sheet (.xlsx)', tag:'Dev & Ops', tone:'green', desc:'Xuất bảng tính 7 sheet chi tiết từng file/dòng lỗi, CVE, Secret, CWE/CVSS và gợi ý vá code để giao ticket cho Dev.', tip:'Các lỗi đã đánh dấu FALSE_POSITIVE sẽ tự loại trừ.'},
+  {match: el => /exportReport\('sbom'\)/.test(el.getAttribute('onclick')||''), ico:'📦', title:'Tải SBOM CycloneDX JSON', tag:'Supply Chain', tone:'blue', desc:'Xuất danh mục toàn bộ thư viện & gói phần mềm theo chuẩn quốc tế CycloneDX để theo dõi lỗ hổng chuỗi cung ứng.', tip:'Tương thích với Dependency-Track và các chuẩn ISO/SOC2.'},
+  {match: el => /buildStorylineGraph\(/.test(el.getAttribute('onclick')||''), ico:'🕸️', title:'Dựng Storyline Dual-Graph', tag:'Cross-Layer', tone:'purple', desc:'Tự động nối chuỗi rủi ro từ Mã nguồn (SAST) → API thực tế (Passive HAR) → Cổng mở/CVE Hạ tầng kèm Playbook cô lập.', tip:'Giúp thấy ngay lỗ hổng nào thực sự tạo thành chuỗi tấn công.'},
+  {match: el => /runAgenticVerify\(/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'AI Verify (Zero-FP Critic)', tag:'7-Question Gate', tone:'purple', desc:'Đọc ngữ cảnh ±22 dòng quanh từng cảnh báo SAST để tự phản biện và xác nhận [CONFIRMED] hay cảnh báo giả.', tip:'Giảm tối đa nhiễu trước khi gửi báo cáo cho đội lập trình.'},
+  {match: el => /buildDfirTimeline\(/.test(el.getAttribute('onclick')||''), ico:'🔬', title:'DFIR Super-Timeline', tag:'Điều tra sự cố', tone:'blue', desc:'Tổng hợp dòng thời gian sự kiện hệ thống, lịch sử shell, tiến trình nghi vấn và IOC phát hiện trên máy chủ.', tip:'Dùng khi cần điều tra dấu hiệu bất thường trên Linux/Windows.'},
+  {match: el => /runPurpleHunt\(/.test(el.getAttribute('onclick')||''), ico:'🟣', title:'Purple AI Threat Hunter', tag:'Hỏi-Đáp TV/EN', tone:'purple', desc:'Đặt câu hỏi bằng tiếng Việt/Anh trên 1 hoặc 5 báo cáo gần nhất — AI trả lời bám sát bằng chứng thực tế.', tip:'Thử bấm 1 trong 3 nút "Gợi ý" ngay bên cạnh để xem mẫu.'},
+
+  // Tab 7 (ATT & RoE) Buttons
+  {match: el => /saveRoePolicy\(/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'Lưu Chính sách RoE (SQLite)', tag:'Deny-Wins', tone:'amber', desc:'Lưu danh sách mục tiêu Allowed/Denied và chế độ Strict Mode vào CSDL SQLite. Áp dụng ngay cho cả Web UI và 20 MCP Tools.', tip:'Hỗ trợ wildcard (*.acefoods.vn) và dải mạng CIDR (10.7.0.0/24).'},
+  {match: el => /createAttTree\(/.test(el.getAttribute('onclick')||''), ico:'🌳', title:'Tạo Audit Task Tree (OWASP ASVS)', tag:'Trí nhớ kiểm toán', tone:'green', desc:'Khởi tạo cây kiểm toán 14 chương chuẩn OWASP ASVS 4.0 (29 hạng mục) để theo dõi tỷ lệ độ phủ % xuyên suốt đợt audit.', tip:'Sau khi tạo, bấm "Đồng bộ từ Evidence Pack" để tự điền PASS/FAIL.'},
+  {match: el => /syncSelectedAtt\(/.test(el.getAttribute('onclick')||''), ico:'⚡', title:'Đồng bộ ATT từ Evidence Pack', tag:'Nén 60–90% Token', tone:'purple', desc:'Chạy Evidence Parser nén toàn bộ log Semgrep/Trivy/Gitleaks/Passive/Mail của báo cáo và tự động cập nhật trạng thái ATT.', tip:'Giúp biết chính xác hạng mục OWASP ASVS nào đã đạt hay còn thiếu.'},
+
+  // Tab 8 (Passive HAR & OPPLAN) Buttons
+  {match: el => /runPassiveAuditUI\(/.test(el.getAttribute('onclick')||''), ico:'🌊', title:'Chạy Passive Auditor (0% Impact)', tag:'An toàn Production', tone:'green', desc:'Quét thụ động 16+ rule (JWT/API Key/CCCD, Shadow API, Cookie yếu, CORS, Stack Trace) từ file .har / Nginx JSON / OpenAPI.', tip:'Không gửi bất kỳ request nào tới máy chủ Production.'},
+  {match: el => /runOpplanUI\(/.test(el.getAttribute('onclick')||''), ico:'🚀', title:'Khởi chạy OPPLAN Multi-Agent', tag:'Decepticon Engine', tone:'purple', desc:'Điều phối chuỗi nhiều Agent phòng thủ: RoE Gate → nạp audit_skills/*.md → Passive → Evidence Parser → Storyline → ATT Sync.', tip:'Chọn thêm thư mục báo cáo SAST có sẵn để liên kết chéo Mã nguồn ↔ API.'},
+
+  // Tab 9 (Plugin Store) & Tab 10 (Calibration)
+  {match: el => /savePluginUI\(/.test(el.getAttribute('onclick')||''), ico:'💾', title:'Kiểm tra AST Sandbox & Tải nóng', tag:'Zero Restart', tone:'purple', desc:'Kiểm tra cú pháp YAML/Python qua AST Sandbox (chặn os/subprocess/eval/exec) và nạp nóng ngay vào Passive Auditor.', tip:'Không làm gián đoạn các tác vụ đang chạy trên cổng 2810.'},
+  {match: el => /runCalibration\(/.test(el.getAttribute('onclick')||''), ico:'🧪', title:'Chạy Bộ Kiểm chuẩn 9/9 (Calibration)', tag:'Zero-FP QA', tone:'green', desc:'Tự kiểm định 9 nhóm engine bằng mẫu giả lập cô lập (YARA, TLS, Mail, ARTEX, RoE, Evidence, Passive, Plugin Sandbox, OPPLAN).', tip:'Đạt 9/9 PASS sẽ hiển thị chứng nhận STRICT_0_LEAKS_VERIFIED_OK.'}
+];
+
+function initNotionHoverEngine(){
+  let card = document.getElementById('notionHoverCard');
+  if(!card){
+    card = document.createElement('div');
+    card.id = 'notionHoverCard';
+    document.body.appendChild(card);
+  }
+  let hoverTimer = null;
+  let activeEl = null;
+
+  function findHint(target){
+    if(!target || !target.closest) return null;
+    // 1. Inline (?) tooltip badges
+    const tipEl = target.closest('.hint-tip');
+    if(tipEl && tipEl.dataset.tip){
+      return {
+        el: tipEl,
+        data: {ico:'💡', title:'Giải thích nhanh', tag:'Ngữ cảnh', tone:'blue', desc: tipEl.dataset.tip, tip:'Bật/tắt mọi gợi ý bằng nút "💡 Gợi ý" trên Header.'}
+      };
+    }
+    // 2. Catalog match on buttons / pills / interactive elements
+    const cand = target.closest('button, .gpu-pill, .hint-toggle-pill');
+    if(!cand) return null;
+    for(const item of NH_CATALOG){
+      try { if(item.match(cand)) return {el: cand, data: item}; } catch(e){}
+    }
+    return null;
+  }
+
+  function positionCard(el){
+    const rect = el.getBoundingClientRect();
+    const cw = card.offsetWidth || 320;
+    const ch = card.offsetHeight || 110;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let left = rect.left + (rect.width / 2) - (cw / 2);
+    left = Math.max(12, Math.min(left, vw - cw - 12));
+    let top = rect.bottom + 10;
+    if(top + ch > vh - 12){
+      top = rect.top - ch - 10;
+    }
+    if(top < 12) top = 12;
+    card.style.left = Math.round(left) + 'px';
+    card.style.top = Math.round(top) + 'px';
+  }
+
+  function showCard(el, d){
+    if(document.body.classList.contains('hints-hidden') && el.id !== 'hintGlobalBtn') return;
+    card.className = 'tone-' + (d.tone || 'blue');
+    card.innerHTML = `<div class="nh-head"><span class="nh-title"><span>${d.ico||'💡'}</span><span>${d.title}</span></span>${d.tag?`<span class="nh-tag">${d.tag}</span>`:''}</div><div class="nh-desc">${d.desc}</div>${d.tip?`<div class="nh-tip"><b>💡 Mẹo:</b> ${d.tip}</div>`:''}`;
+    positionCard(el);
+    requestAnimationFrame(() => card.classList.add('show'));
+  }
+
+  function hideCard(){
+    clearTimeout(hoverTimer);
+    activeEl = null;
+    card.classList.remove('show');
+  }
+
+  document.addEventListener('mouseover', ev => {
+    const hit = findHint(ev.target);
+    if(!hit){ if(activeEl && !activeEl.contains(ev.target)) hideCard(); return; }
+    if(hit.el === activeEl) return;
+    clearTimeout(hoverTimer);
+    activeEl = hit.el;
+    hoverTimer = setTimeout(() => { if(activeEl === hit.el) showCard(hit.el, hit.data); }, 150);
+  });
+
+  document.addEventListener('mouseout', ev => {
+    if(!activeEl) return;
+    const rel = ev.relatedTarget;
+    if(!rel || !activeEl.contains(rel)) hideCard();
+  });
+
+  document.addEventListener('mousedown', hideCard);
+  window.addEventListener('scroll', hideCard, true);
 }
 initNotionHints();
 init();
