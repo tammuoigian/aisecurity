@@ -503,10 +503,38 @@ pre{background:#020617;border:1px solid #1e293b;border-radius:8px;padding:14px;o
 tbody tr:hover{background:rgba(30,41,59,.55)}
 .card{box-shadow:0 4px 20px rgba(0,0,0,.22)}
 .md a,td a{color:#38bdf8;text-decoration:none} .md a:hover,td a:hover{text-decoration:underline}
+/* Notion-Style Contextual Hints & Onboarding (v7.5.1) */
+.notion-hint{position:relative;display:flex;gap:12px;align-items:flex-start;background:rgba(15,23,42,.88);border:1px solid #334155;border-left:4px solid #38bdf8;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:13px;line-height:1.55;color:#cbd5e1;transition:all .15s ease}
+.notion-hint.hint-purple{border-left-color:#a855f7;background:rgba(30,20,54,.65)}
+.notion-hint.hint-green{border-left-color:#22c55e;background:rgba(12,38,28,.65)}
+.notion-hint.hint-amber{border-left-color:#f59e0b;background:rgba(46,32,12,.62)}
+.notion-hint-ico{font-size:20px;line-height:1.2;flex-shrink:0;margin-top:1px}
+.notion-hint-body{flex:1;min-width:0}
+.notion-hint-head{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.notion-hint-title{font-weight:700;color:#f8fafc;font-size:13.5px}
+.notion-hint-toggle{background:rgba(51,65,85,.6);color:#94a3b8;border:none;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer}
+.notion-hint-toggle:hover{color:#fff;background:#475569}
+.notion-hint-content{margin-top:6px;display:grid;gap:4px}
+.notion-hint.collapsed .notion-hint-content{display:none}
+.notion-hint-steps{color:#e2e8f0}
+.notion-hint-tip{color:#94a3b8;font-size:12.5px}
+body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!important}
+.hint-toggle-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#1e293b;border:1px solid #38bdf8;color:#7dd3fc;cursor:pointer;transition:all .15s}
+.hint-toggle-pill.off{border-color:#475569;color:#94a3b8;background:#0f172a}
+.hint-tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:5px;border-radius:50%;background:#1e293b;border:1px solid #475569;color:#7dd3fc;font-size:10.5px;font-weight:700;cursor:help;vertical-align:middle}
+.hint-tip:hover::after,.hint-tip:focus::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:270px;max-width:75vw;background:#020617;color:#e2e8f0;border:1px solid #38bdf8;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:400;line-height:1.45;box-shadow:0 10px 26px rgba(0,0,0,.55);z-index:999;white-space:normal;pointer-events:none}
+.onboard-card{background:linear-gradient(135deg,rgba(14,116,144,.22),rgba(30,41,59,.92));border:1px solid #0284c7;border-radius:10px;padding:12px 16px;margin-bottom:14px}
+.onboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
+.onboard-step{display:flex;align-items:flex-start;gap:8px;background:rgba(15,23,42,.78);border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#e2e8f0}
+.onboard-step.done{border-color:#16a34a;opacity:.75;text-decoration:line-through;color:#86efac}
+.onboard-step input{width:auto;margin-top:2px;cursor:pointer}
+.role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:10px 0 14px}
+.role-card{background:#0f172a;border:1px solid #334155;border-radius:9px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.role-card:hover{border-color:#38bdf8}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.5.0 <span class="badge badge-ssh">RoE Gate &amp; ATT</span><span class="badge badge-push">Passive HAR &amp; OPPLAN</span><span class="badge">Hot-Reload Plugins</span></h1></div>
-  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
+  <div><h1>AI Security Audit v7.5.1 <span class="badge badge-ssh">RoE Gate &amp; ATT</span><span class="badge badge-push">Passive HAR &amp; OPPLAN</span><span class="badge">Hot-Reload Plugins</span></h1></div>
+  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
   <button class="active" onclick="showTab('projects',this)">1. Dự án &amp; Quét</button>
@@ -515,17 +543,43 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   <button onclick="showTab('jobs',this)">4. Tiến trình &amp; Log</button>
   <button onclick="showTab('katana',this)">5. Bề mặt Web</button>
   <button onclick="showTab('reports',this)">6. Báo cáo &amp; Xuất file</button>
-  <button onclick="showTab('att',this)">8. ATT &amp; RoE Gate</button>
-  <button onclick="showTab('passive',this)">9. Passive HAR &amp; OPPLAN</button>
-  <button onclick="showTab('plugins',this)">10. Plugin Store</button>
-  <button onclick="showTab('guide',this)">7. Hướng dẫn</button>
+  <button onclick="showTab('att',this)">7. ATT &amp; RoE Gate</button>
+  <button onclick="showTab('passive',this)">8. Passive HAR &amp; OPPLAN</button>
+  <button onclick="showTab('plugins',this)">9. Plugin Store</button>
+  <button onclick="showTab('guide',this)">10. Hướng dẫn</button>
 </div>
 <div class="wrap">
   <div id="tab-projects">
+    <!-- Quick-Start Onboarding Checklist (5 bước quét lần đầu cho người mới) -->
+    <div id="onboardCard" class="onboard-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div style="font-weight:700;color:#e0f2fe;font-size:14px">🧭 Lộ trình 5 Bước Quét Đầu Tiên Cho Người Mới <span id="onboardProg" class="badge" style="margin-left:6px">0/5 hoàn thành</span></div>
+        <button type="button" class="notion-hint-toggle" onclick="hideOnboardCard()">Ẩn khung này</button>
+      </div>
+      <div class="onboard-grid">
+        <label class="onboard-step" id="ob-0"><input type="checkbox" onchange="toggleOnboard(0,this.checked)"><span><b>1. Khóa phạm vi RoE</b> (tùy chọn): vào <a href="#" onclick="jumpToTab('att');return false">Tab 7</a> thêm domain/CIDR công ty.</span></label>
+        <label class="onboard-step" id="ob-1"><input type="checkbox" onchange="toggleOnboard(1,this.checked)"><span><b>2. Tạo dự án đầu tiên</b>: bấm <b>+ Tạo dự án mới</b> bên dưới (hoặc dùng <a href="#" onclick="jumpToTab('sshkey');return false">Tab 2 Collector</a>).</span></label>
+        <label class="onboard-step" id="ob-2"><input type="checkbox" onchange="toggleOnboard(2,this.checked)"><span><b>3. Chạy Quét nhanh</b> (~30–60s): bấm nút <b>Quét nhanh</b> trên dòng dự án &amp; xem log tại <a href="#" onclick="jumpToTab('jobs');return false">Tab 4</a>.</span></label>
+        <label class="onboard-step" id="ob-3"><input type="checkbox" onchange="toggleOnboard(3,this.checked)"><span><b>4. Đọc &amp; Xuất Báo cáo</b>: mở <a href="#" onclick="jumpToTab('reports');return false">Tab 6</a> hỏi <b>Purple AI</b> và xuất <b>PDF / Excel 7 Sheet</b>.</span></label>
+        <label class="onboard-step" id="ob-4"><input type="checkbox" onchange="toggleOnboard(4,this.checked)"><span><b>5. Đồng bộ ASVS / Passive</b>: đồng bộ ATT (<a href="#" onclick="jumpToTab('att');return false">Tab 7</a>) hoặc quét HAR 0% tải (<a href="#" onclick="jumpToTab('passive');return false">Tab 8</a>).</span></label>
+      </div>
+    </div>
+    <!-- Notion Callout Hint — Tab 1 -->
+    <div class="notion-hint" data-hint-id="tab1">
+      <div class="notion-hint-ico">🚀</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab1')"><span class="notion-hint-title">Bắt đầu quét mã nguồn &amp; máy chủ lần đầu</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Quét lộ mật khẩu (Gitleaks), CVE thư viện/OS (Trivy), lỗi mã nguồn 22 hệ sinh thái (Semgrep) và Kiểm toán AI sâu on-premise.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Bấm <b>+ Tạo dự án mới</b> (hỗ trợ 1-Line Local Push, Upload ZIP, Git Clone, Agentless SSH) → 2) Bấm <b>Quét nhanh</b> (~30–60s) để kiểm tra sơ bộ → 3) Bấm <b>Kiểm toán AI sâu</b> (chọn <code>qwen3-vl:8b</code> chạy 100% GPU).</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo an toàn:</b> Với <b>Agentless SSH</b> <span class="hint-tip" tabindex="0" data-tip="Kết nối SSH chỉ-đọc không cần cài agent lên máy đích; tự gom thông tin OS, Firewall, Docker, Nginx, DB và mã nguồn sạch.">?</span>, hãy <b>để trống ô đường dẫn</b> để tự dò toàn bộ hệ thống.</div>
+        </div>
+      </div>
+    </div>
     <div class="grid">
       <div class="card"><div class="kpi" id="kpiProj">-</div><div class="kpi-lbl">Dự án / Máy chủ đang quản lý</div></div>
       <div class="card"><div class="kpi" id="kpiRep">-</div><div class="kpi-lbl">Bộ báo cáo đã lưu</div></div>
-      <div class="card"><div class="kpi">15</div><div class="kpi-lbl">OWASP · API · .NET · MSSQL · Nginx · HAProxy · Ubuntu · PG · MySQL · MongoDB · Docker · MCP · Go · Python · React · SQLite · Win-App · PS1 · Node · .NET</div></div>
+      <div class="card"><div class="kpi">22</div><div class="kpi-lbl">OWASP · API · .NET · MSSQL · Nginx · HAProxy · Ubuntu · PG · MySQL · MongoDB · Docker · MCP · Go · Python · React · TypeScript · SQLite · Win-App · PS1 · Node · Next.js · WordPress</div></div>
       <div class="card"><div class="kpi" id="kpiJobs">0</div><div class="kpi-lbl">Tác vụ đang chạy</div></div>
     </div>
     <div class="card">
@@ -682,6 +736,17 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   </div>
 
   <div id="tab-sshkey" class="hidden">
+    <div class="notion-hint" data-hint-id="tab2">
+      <div class="notion-hint-ico">🔌</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab2')"><span class="notion-hint-title">Thu thập máy chủ không mở SSH (1-Line Collector)</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Khi máy chủ Windows/Linux nằm sau tường lửa không mở cổng SSH vào, hoặc khi bạn cần lấy khóa công khai SSH <code>ed25519</code>.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Bấm <b>Tải file win_collector.ps1</b> (Windows) hoặc <b>linux_collector.sh</b> (Linux) → 2) Chạy script bằng quyền Administrator/root trên máy đích → 3) Kết quả tự gửi về cổng <code>2810</code>, tự dọn file tạm và tự chạy quét ngay.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo an toàn:</b> Khuyến nghị tải trực tiếp file <code>.ps1</code>/<code>.sh</code> thay vì copy-paste nếu trình duyệt có cài uBlock Origin (tránh cảnh báo ClickFix).</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <h2>A. Thu thập nhanh 1-Dòng cho Windows Server (PowerShell — Không cần SSH / Agent)</h2>
       <p style="color:#94a3b8">Chạy 1 dòng dưới đây trong PowerShell (Administrator) trên bất kỳ máy Windows Server nào trong VPN <code>10.7.0.0/24</code>. Script tự thu thập chỉ-đọc OS/Hotfix, Firewall, Defender, Ports, IIS, <b>MS SQL Server</b>, MongoDB/Docker, gửi về <code><AUDIT_SERVER>:2810</code>, tự dọn file tạm và <b>tự động chạy quét ngay!</b></p>
@@ -706,6 +771,17 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   </div>
 
   <div id="tab-diff" class="hidden">
+    <div class="notion-hint hint-purple" data-hint-id="tab3">
+      <div class="notion-hint-ico">🔍</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab3')"><span class="notion-hint-title">Kiểm tra bảo mật trước khi Merge Code (Patch-Diff)</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Trước khi merge Pull Request hoặc sau khi dev vừa vá 1 lỗ hổng, muốn kiểm tra có phát sinh lỗi hồi quy (Regression) hay còn biến thể tương tự chưa vá không.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Chạy <code>git diff main..HEAD</code> ở máy dev và copy kết quả → 2) Dán vào ô <b>Patch / Git Diff</b> bên dưới → 3) Chọn <code>qwen3:30b-a3b</code> hoặc <code>deepseek-r1:14b</code> rồi bấm <b>Chạy AI Phân tích Bản vá</b>.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo:</b> Toàn bộ đoạn diff được xử lý 100% cục bộ bằng Ollama trên máy chủ Audit — 0 byte mã nguồn ra Internet.</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <h2>So sánh Bản vá &amp; Săn biến thể lỗ hổng (Patch-Diff &amp; Variant Analysis)</h2>
       <div class="row">
@@ -719,6 +795,17 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   </div>
 
   <div id="tab-jobs" class="hidden">
+    <div class="notion-hint" data-hint-id="tab4">
+      <div class="notion-hint-ico">📡</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab4')"><span class="notion-hint-title">Theo dõi tiến trình quét trực tiếp, Resume &amp; Lịch quét tự động</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Theo dõi tiến độ <code>%</code> sau khi bấm quét ở Tab 1/3/5, xem log trực tiếp, tiếp tục tác vụ bị ngắt hoặc cấu hình gửi cảnh báo Telegram.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Theo dõi cột <b>Tiến độ / Thời gian</b> trên bảng → 2) Bấm <b>Xem log</b> để đọc nhật ký thời gian thực → 3) Khi trạng thái chuyển <code>COMPLETED</code>, bấm sang <a href="#" onclick="jumpToTab('reports');return false">Tab 6 (Báo cáo)</a> để xem kết quả.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo:</b> Khi bạn cuộn chuột lên đọc log cũ, hệ thống giữ nguyên vị trí không tự giật xuống cuối — bấm <b>Xuống cuối log</b> để quay lại dòng mới nhất.</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Lịch sử Tác vụ &amp; Nhật ký trực tiếp</h2><button class="btn btn-danger" onclick="clearFinishedJobs()">Xóa toàn bộ lịch sử đã xong/lỗi</button></div>
       <table><thead><tr><th>Mã tác vụ</th><th>Tên tác vụ</th><th>Trạng thái</th><th style="min-width:140px">Tiến độ / Thời gian</th><th>Bắt đầu</th><th>Thao tác</th></tr></thead><tbody id="jobsTable"></tbody></table>
@@ -783,6 +870,17 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   </div>
 
   <div id="tab-katana" class="hidden">
+    <div class="notion-hint" data-hint-id="tab5">
+      <div class="notion-hint-ico">🌐</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab5')"><span class="notion-hint-title">Quét từ ngoài vào (Outside-In), Mail Server &amp; TLS Android</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Soi website/API công khai tìm đường dẫn ẩn (<code>/swagger</code>, <code>/.env</code>, Shadow API <span class="hint-tip" tabindex="0" data-tip="API đang chạy thực tế trên server hoặc nằm trong file JS nhưng không được khai báo trong tài liệu OpenAPI/Swagger.">?</span>), kiểm tra Mail (SPF/DKIM/DMARC/DNSBL) hoặc kiểm tra chuỗi chứng chỉ TLS tương thích Android.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Nhập URL mục tiêu (VD: <code>https://app.domain.vn</code>) → 2) Giữ mặc định <b>Nuclei Safe</b> + <b>Nmap TLS</b> → 3) Bấm <b>Chạy Khám phá Bề mặt Web</b> (giới hạn an toàn <code>10 req/s</code>) hoặc bấm nút <b>OSINT · TLS Android</b> / <b>Kiểm toán Mail Server</b>.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo an toàn:</b> Mọi lệnh quét ở Tab này đều tự động kiểm tra qua cổng <b>RoE Policy Gate</b> (<a href="#" onclick="jumpToTab('att');return false">Tab 7</a>) để chống quét nhầm mục tiêu ngoài phạm vi.</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <h2>Khám phá Bề mặt Web, Nuclei &amp; Nmap TLS (Có Kiểm soát Phạm vi Scope)</h2>
       <div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:10px 14px;margin-bottom:12px">
@@ -812,6 +910,17 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
   </div>
 
   <div id="tab-reports" class="hidden">
+    <div class="notion-hint hint-purple" data-hint-id="tab6">
+      <div class="notion-hint-ico">📊</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab6')"><span class="notion-hint-title">Đọc kết quả kiểm toán, hỏi Purple AI &amp; Xuất PDF / Excel 7 Sheet</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Sau khi tác vụ báo <code>COMPLETED</code>, cần phân tích điểm CIS (0–100), dựng chuỗi tấn công <b>Storyline Dual-Graph</b> <span class="hint-tip" tabindex="0" data-tip="Đồ thị kép liên kết tự động tài sản (cổng mở, CVE, mã nguồn, Passive API) thành chuỗi nhân quả kèm Playbook cô lập.">?</span>, hỏi đáp săn mối đe dọa bằng <b>Purple AI</b> hoặc xuất báo cáo bàn giao.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Chọn <b>Đợt báo cáo</b> mới nhất ở ô đầu tiên → 2) Bấm <b>Dựng Storyline Dual-Graph</b> hoặc bấm 1 trong 3 câu hỏi gợi ý của <b>Purple AI</b> → 3) Bấm <b>Xuất PDF</b> hoặc <b>Xuất Excel (7 Sheet)</b>.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo Zero-FP:</b> Đánh dấu <code>FALSE_POSITIVE</code> hoặc <code>FIXED</code> trực tiếp trên từng lỗi — các lần xuất PDF/Excel sau sẽ tự loại trừ lỗi đó khỏi KPI.</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <h2>Kho Báo cáo Kiểm toán &amp; Xuất Dữ liệu Kỹ thuật</h2>
       <div class="row">
@@ -854,20 +963,45 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
     <div class="card"><div id="repContent" class="md">Chọn đợt báo cáo và file ở trên để xem chi tiết...</div></div>
   </div>
   <div id="tab-guide" class="hidden">
+    <div class="notion-hint" data-hint-id="tab10">
+      <div class="notion-hint-ico">🧭</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab10')"><span class="notion-hint-title">Bản đồ Người mới, Chọn Model AI &amp; Bộ Kiểm chuẩn 9/9</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Lần đầu làm quen nền tảng, chọn nhanh quy trình theo nhu cầu thực tế, tra cứu Model AI phù hợp GPU/RAM hoặc tự kiểm định độ chính xác Zero-FP.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Chọn 1 tình huống bên dưới để nhảy thẳng tới đúng Tab → 2) Bấm <b>🧪 Chạy Kiểm chuẩn Hệ thống (9/9)</b> xác nhận <code>STRICT_0_LEAKS_VERIFIED_OK</code> → 3) Bật/tắt nút <b>💡 Gợi ý</b> trên Header tùy thói quen.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo:</b> Nếu đã ẩn khung Checklist 5 bước ở Tab 1, bấm <a href="#" onclick="showOnboardCard();jumpToTab('projects');return false">Mở lại Checklist 5 bước người mới</a> bất cứ lúc nào.</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;background:#0f172a;border:1px solid #0284c7;border-radius:8px">
-        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.4 Calibration Labs — Zero-FP QA)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm tra chéo YARA Webshell, TLS Android Cross-Chain, SPF/DMARC và ARTEX Guardrails bằng mẫu giả lập an toàn.</span></div>
-        <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:10px 12px;background:#0f172a;border:1px solid #0284c7;border-radius:8px">
+        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.5.1 Calibration Labs — 9/9 Zero-FP &amp; STRICT_0_LEAKS)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm định tự động YARA Webshell, TLS Android Cross-Chain, SPF/DMARC, ARTEX Guardrails, RoE Policy Gate, Evidence Parser, Passive HAR/OpenAPI, Plugin AST Sandbox và OPPLAN Orchestrator.</span></div>
+        <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống (9/9)</button>
       </div>
       <div id="calOut" class="hidden" style="margin-bottom:12px"></div>
-      <h2>1. Quy Trình 4 Bước Kiểm Toán Bảo Mật Chuẩn</h2>
+      <h2>0. Hôm Nay Bạn Muốn Làm Gì? (Chọn nhanh theo Tình huống)</h2>
+      <div class="role-grid">
+        <div class="role-card"><div><b>💻 Quét Mã nguồn / Server Linux-Windows</b><div style="font-size:12px;color:#94a3b8;margin-top:4px">Quét 22 hệ sinh thái (SAST, Secret, Trivy OS/App CVE, YARA, AI 3-Agent).</div></div><button class="btn btn-primary" onclick="jumpToTab('projects')">Đi tới Tab 1 →</button></div>
+        <div class="role-card"><div><b>🌊 Kiểm toán ERP / Production (0% Rủi ro)</b><div style="font-size:12px;color:#94a3b8;margin-top:4px">Phân tích thụ động file <code>.har</code> (Chrome F12), Nginx JSON log &amp; OpenAPI tìm Shadow API, lộ PII/Token.</div></div><button class="btn btn-green" onclick="jumpToTab('passive')">Đi tới Tab 8 →</button></div>
+        <div class="role-card"><div><b>🛡️ Khóa phạm vi RoE &amp; Độ phủ OWASP ASVS</b><div style="font-size:12px;color:#94a3b8;margin-top:4px">Bật Deny-Wins chống quét nhầm mục tiêu và theo dõi cây kiểm toán ATT chuẩn OWASP ASVS 4.0.</div></div><button class="btn btn-primary" onclick="jumpToTab('att')">Đi tới Tab 7 →</button></div>
+        <div class="role-card"><div><b>🌐 Soi Bề mặt Web / Mail / TLS Android</b><div style="font-size:12px;color:#94a3b8;margin-top:4px">Chạy Katana + Nuclei Safe + Nmap TLS, kiểm tra SPF/DKIM/DMARC &amp; chuỗi chứng chỉ Android.</div></div><button class="btn btn-ai" onclick="jumpToTab('katana')">Đi tới Tab 5 →</button></div>
+        <div class="role-card"><div><b>🧩 Tự thêm Rule nóng không cần Restart</b><div style="font-size:12px;color:#94a3b8;margin-top:4px">Nạp rule YAML/Python riêng qua AST Sandbox, áp dụng ngay lập tức không gián đoạn cổng 2810.</div></div><button class="btn btn-gray" onclick="jumpToTab('plugins')">Đi tới Tab 9 →</button></div>
+      </div>
+      <h2>1. Bản Đồ Toàn Bộ 10 Tab Trên Web Portal (`v7.5.1`)</h2>
       <table>
-        <thead><tr><th style="width:12%">Bước</th><th style="width:26%">Thao tác trên Web</th><th>Mô tả &amp; Kết quả đạt được</th></tr></thead>
+        <thead><tr><th style="width:18%">Tab</th><th style="width:26%">Chức năng chính</th><th>Cách thao tác nhanh &amp; Đầu ra</th></tr></thead>
         <tbody>
-          <tr><td><b>Bước 1</b></td><td><b>Tạo Dự án / Máy chủ</b><br>(Tab 1 hoặc Tab 2)</td><td>Chọn 1 trong 3 cách:<br>• <b>Bấm <code>+ Tạo dự án mới</code> (Tab 1):</b> thêm máy chủ <b>Agentless SSH</b> (nhập IP, User, SSH Key/Password — <i>để trống ô đường dẫn</i> để tự dò toàn bộ OS, Firewall, Docker, DB và mã nguồn) hoặc trỏ <b>Thư mục Local</b>.<br>• <b>Thu thập 1-Dòng (Tab 2):</b> dùng cho Windows/Linux không mở SSH. Bấm tải file <code>.ps1</code> / <code>.sh</code> hoặc copy lệnh 1 dòng &rarr; hệ thống tự tạo dự án và tự chạy quét ngay.</td></tr>
-          <tr><td><b>Bước 2</b></td><td><b>Chọn Chế độ Quét &amp; Model AI</b><br>(Tab 1)</td><td>• Bấm <b>Quét nhanh (~30–60 giây):</b> chạy thẳng Gitleaks (lộ mật khẩu) + Trivy (CVE thư viện) + Semgrep (35 rule 22 hệ sinh thái) — không dùng AI.<br>• Bấm <b>Kiểm toán AI sâu:</b> hộp thoại <b>Chọn Model AI</b> sẽ hiện ra để bạn chọn Model Quét chính và Model Phản biện (Critic) phù hợp thời gian mong muốn.</td></tr>
-          <tr><td><b>Bước 3</b></td><td><b>Theo dõi Tiến trình &amp; Mở rộng</b><br>(Tab 3, 4, 5)</td><td>• <b>Tab 4 (Tiến trình &amp; Log):</b> theo dõi nhật ký chạy trực tiếp, dừng / chạy lại / xóa tác vụ.<br>• <b>Tab 3 (So sánh Bản vá):</b> dán <code>git diff</code> giữa 2 phiên bản để săn lỗi hồi quy &amp; biến thể.<br>• <b>Tab 5 (Bề mặt Web):</b> dùng Katana + httpx soi từ ngoài vào tìm Shadow API / JS endpoints.</td></tr>
-          <tr><td><b>Bước 4</b></td><td><b>Đọc &amp; Xuất Báo cáo</b><br>(Tab 6)</td><td>Xem trực tiếp bảng lỗi Gitleaks / Trivy / Semgrep &amp; báo cáo AI trên trình duyệt, sau đó bấm <b>Xuất Báo cáo PDF (.pdf)</b> hoặc <b>Xuất Báo cáo Excel (.xlsx — 7 Sheet)</b>.</td></tr>
+          <tr><td><b>1. Dự án &amp; Quét</b></td><td>Quản lý Dự án &amp; SAST/CVE/AI (22 Hệ sinh thái)</td><td>Bấm <code>+ Tạo dự án mới</code> (1-Line Push / Upload ZIP / Git / Agentless SSH để trống đường dẫn để tự dò) &rarr; bấm <b>Quét nhanh</b> (~30–60s) hoặc <b>Kiểm toán AI sâu</b>.</td></tr>
+          <tr><td><b>2. Kết nối &amp; Collector</b></td><td>Thu thập không cần SSH &amp; SSH Key <code>ed25519</code></td><td>Tải file <code>win_collector.ps1</code> / <code>linux_collector.sh</code> chạy chỉ-đọc trên máy đích &rarr; tự upload về cổng 2810 và tự quét.</td></tr>
+          <tr><td><b>3. So sánh Bản vá</b></td><td>Patch-Diff &amp; Variant Analysis</td><td>Dán <code>git diff</code> trước khi merge PR để AI local săn lỗi hồi quy bảo mật (Security Regression) và biến thể tương tự.</td></tr>
+          <tr><td><b>4. Tiến trình &amp; Log</b></td><td>Theo dõi Live Log, Resume &amp; Lịch quét</td><td>Theo dõi tiến độ <code>%</code>, dừng/tiếp tục/chạy lại job, cài lịch quét định kỳ và cảnh báo Telegram Delta Alert.</td></tr>
+          <tr><td><b>5. Bề mặt Web</b></td><td>Outside-In, OSINT, TLS Android &amp; Mail Audit</td><td>Chạy Katana + httpx + Nuclei Safe (<code>10 req/s</code>) + Nmap TLS + Subfinder; kiểm tra SPF/DKIM/DMARC/DNSBL và TLS Cross-Chain Android.</td></tr>
+          <tr><td><b>6. Báo cáo &amp; Xuất file</b></td><td>CIS Scorecard, Purple AI, Storyline &amp; Xuất file</td><td>Xem báo cáo, dựng <b>Storyline Dual-Graph</b>, hỏi đáp <b>Purple AI Threat Hunter</b>, triage Zero-FP và xuất <b>PDF A4 / Excel 7 Sheet / SBOM CycloneDX</b>.</td></tr>
+          <tr><td><b>7. ATT &amp; RoE Gate</b></td><td>Khóa phạm vi (Deny-Wins) &amp; OWASP ASVS ATT</td><td>Cấu hình Allowed/Denied IP/CIDR/Domain (Strict Mode) trong SQLite; tạo <b>Audit Task Tree</b> và đồng bộ tự động từ <b>Evidence Pack</b> (nén 60–90% token).</td></tr>
+          <tr><td><b>8. Passive HAR &amp; OPPLAN</b></td><td>Passive Auditor (0% tải) &amp; Đa-Agent OPPLAN</td><td>Nạp <code>.har</code> / Nginx JSON log / OpenAPI để quét 16+ rule thụ động (JWT/PII/Shadow API/Cookie/CORS/Stack Trace); chạy <b>OPPLAN</b> gắn 5 bộ <code>audit_skills/*.md</code>.</td></tr>
+          <tr><td><b>9. Plugin Store</b></td><td>Tải nóng Rule YAML / Sandboxed Python</td><td>Thêm, bật/tắt, xóa rule kiểm toán ngay trên Web UI (có <b>AST Sandbox</b> chặn <code>os/subprocess/eval/exec</code>), hiệu lực tức thì không cần restart 2810.</td></tr>
+          <tr><td><b>10. Hướng dẫn</b></td><td>Bản đồ Người mới, Model AI &amp; Calibration 9/9</td><td>Chọn nhanh tác vụ theo vai trò, tra cứu 6 Model AI theo GPU/RAM và chạy Calibration Suite xác nhận <code>STRICT_0_LEAKS_VERIFIED_OK</code>.</td></tr>
         </tbody>
       </table>
     </div>
@@ -900,8 +1034,19 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
     </div>
   </div>
 
-  <!-- TAB 8: AUDIT TASK TREE (ATT) & ROE POLICY GATE (v7.5.0 Pha 1) -->
+  <!-- TAB 7: AUDIT TASK TREE (ATT) & ROE POLICY GATE (v7.5.1) -->
   <div id="tab-att" class="hidden">
+    <div class="notion-hint hint-amber" data-hint-id="tab7">
+      <div class="notion-hint-ico">🛡️</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab7')"><span class="notion-hint-title">Khóa phạm vi an toàn (RoE Gate) &amp; Theo dõi độ phủ OWASP ASVS (ATT)</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Bước chuẩn bị nên làm trước khi quét doanh nghiệp: khóa danh sách IP/Domain được phép (chặn quét nhầm) và dùng cây kiểm toán <b>ATT</b> <span class="hint-tip" tabindex="0" data-tip="Audit Task Tree (lấy cảm hứng từ PentestGPT): lưu trí nhớ dài hạn các hạng mục kiểm toán OWASP ASVS 4.0 đã PASS/FAIL/PENDING để không bỏ sót kiểm thử.">?</span> theo dõi tiến độ.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Nhập Domain/CIDR được phép (VD: <code>*.acefoods.vn, 10.7.0.0/24</code>) → bấm <b>Lưu Chính sách RoE</b> → 2) Bấm <b>+ Tạo ATT mới</b> ở khung dưới → 3) Chọn 1 đợt báo cáo đã quét rồi bấm <b>⚡ Đồng bộ từ Evidence Pack</b>.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo an toàn:</b> Bật <b>Strict Mode</b> <span class="hint-tip" tabindex="0" data-tip="Khi bật Strict Mode, mọi lệnh quét từ cả Web UI lẫn 20 MCP Tools sẽ bị từ chối (HTTP 403) nếu mục tiêu không nằm trong danh sách Allowed.">?</span> để khóa cứng phạm vi cho cả Web UI và AI Agent qua MCP.</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <h2>🛡️ Cổng Kiểm Soát Phạm Vi (RoE Policy Gate — Deny-Wins)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Bắt buộc kiểm tra mọi lệnh quét từ Web UI &amp; MCP Server. Hỗ trợ Domain, Wildcard (<code>*.acefoods.vn</code>), IP và CIDR (<code>10.7.0.0/24</code>).</p>
@@ -913,8 +1058,8 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
         <div><label>Mục tiêu Cấm tuyệt đối (Denied — Deny-Wins)</label><input id="roeDeny" placeholder="169.254.169.254, gov.vn"></div>
         <div style="display:flex;align-items:flex-end;gap:12px">
           <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="roeStrict" style="width:auto"> Bật Strict Mode (Chặn mặc định ngoài Allowed)</label>
-          <button class="btn" onclick="saveRoePolicy()">Lưu Chính sách RoE</button>
-          <button class="btn btn2" onclick="loadRoePanel()">Tải lại</button>
+          <button class="btn btn-primary" onclick="saveRoePolicy()">Lưu Chính sách RoE</button>
+          <button class="btn btn-gray" onclick="loadRoePanel()">Tải lại</button>
         </div>
       </div>
       <div id="roeStatusMsg" style="margin-top:8px;font-size:12px;color:#4ade80"></div>
@@ -929,13 +1074,13 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <input id="attNewName" placeholder="Tên đợt kiểm toán (VD: ERP Q4)" style="width:220px">
           <input id="attNewTarget" placeholder="Target (VD: erp.acefoods.vn)" style="width:180px">
-          <button class="btn" onclick="createAttTree()">+ Tạo ATT mới</button>
+          <button class="btn btn-green" onclick="createAttTree()">+ Tạo ATT mới</button>
         </div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
         <select id="attSel" style="max-width:340px" onchange="renderSelectedAtt()"></select>
         <select id="attSyncFolder" style="max-width:300px"></select>
-        <button class="btn" onclick="syncSelectedAtt()">⚡ Đồng bộ từ Evidence Pack</button>
+        <button class="btn btn-ai" onclick="syncSelectedAtt()">⚡ Đồng bộ từ Evidence Pack</button>
         <button class="btn btn-danger" onclick="deleteSelectedAtt()">Xóa ATT</button>
       </div>
       <div id="attSummaryBar" style="margin-bottom:10px;font-size:13px"></div>
@@ -943,8 +1088,19 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
     </div>
   </div>
 
-  <!-- TAB 9: PASSIVE FLOW / HAR / LOG AUDITOR & OPPLAN ORCHESTRATOR (v7.5.0 Pha 2 & 3) -->
+  <!-- TAB 8: PASSIVE FLOW / HAR / LOG AUDITOR & OPPLAN ORCHESTRATOR (v7.5.1) -->
   <div id="tab-passive" class="hidden">
+    <div class="notion-hint hint-green" data-hint-id="tab8">
+      <div class="notion-hint-ico">🌊</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab8')"><span class="notion-hint-title">Kiểm toán Production 0% rủi ro (Passive HAR/Log) &amp; Điều phối Đa-Agent OPPLAN</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Khi cần kiểm toán <b>ERP / hệ thống Production nhạy cảm</b> không thể bắn request quét trực tiếp — chỉ cần nạp file <code>.har</code> (xuất từ Chrome F12) hoặc Nginx JSON log để phát hiện 16+ lỗi logic &amp; rò rỉ dữ liệu.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Trên Chrome mở <code>F12 → Network</code>, thao tác duyệt web bình thường rồi bấm <b>Export HAR</b> → 2) Chọn file <code>.har</code> (kèm OpenAPI spec nếu muốn săn Shadow API) rồi bấm <b>🔍 Chạy Passive Auditor</b> → 3) Hoặc chọn <code>audit_skills</code> ở khung dưới và bấm <b>🚀 Khởi chạy OPPLAN</b> <span class="hint-tip" tabindex="0" data-tip="Hợp đồng điều phối đa-agent phòng thủ (Decepticon-style): chạy nối tiếp Passive Auditor + Evidence Parser + Cross-Layer Storyline Dual-Graph + tự đồng bộ OWASP ASVS ATT.">?</span>.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo an toàn:</b> 0% tải lên máy chủ Production; mọi JWT, API Key, CCCD phát hiện đều tự động che giấu (redacted) trước khi lưu báo cáo.</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <h2>🌊 Passive Flow / HAR / Nginx JSON / OpenAPI Auditor (0% Tác động Production)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Nạp file <code>.har</code> (Chrome/Firefox DevTools), Nginx JSON Access Log (<code>erp_access.json</code>) hoặc OpenAPI/Swagger để phát hiện thụ động 16+ nhóm lỗi: JWT/API Key/CCCD, Shadow API, Cookie yếu, CORS, Stack Trace IIS/.NET/Spring/Django.</p>
@@ -969,7 +1125,7 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
         <textarea id="pasOpenApi" rows="3" placeholder='{"openapi":"3.0.0","paths":{"/api/v1/health":{"get":{}}}}'></textarea>
       </div>
       <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn" onclick="runPassiveAuditUI()">🔍 Chạy Passive Auditor (0% Impact)</button>
+        <button class="btn btn-green" onclick="runPassiveAuditUI()">🔍 Chạy Passive Auditor (0% Impact)</button>
       </div>
       <div id="pasResult" class="md" style="margin-top:14px"></div>
     </div>
@@ -986,22 +1142,33 @@ tbody tr:hover{background:rgba(30,41,59,.55)}
         <div><label>Chọn bộ kỹ năng (<code>audit_skills/*.md</code>)</label><div id="oppSkillsBox" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px"></div></div>
       </div>
       <div style="margin-top:10px">
-        <button class="btn" onclick="runOpplanUI()">🚀 Khởi chạy OPPLAN Multi-Agent</button>
+        <button class="btn btn-ai" onclick="runOpplanUI()">🚀 Khởi chạy OPPLAN Multi-Agent</button>
       </div>
       <div id="oppResult" class="md" style="margin-top:14px"></div>
     </div>
   </div>
 
-  <!-- TAB 10: HOT-RELOAD PLUGIN STORE (v7.5.0 Pha 4) -->
+  <!-- TAB 9: HOT-RELOAD PLUGIN STORE (v7.5.1) -->
   <div id="tab-plugins" class="hidden">
+    <div class="notion-hint hint-purple" data-hint-id="tab9">
+      <div class="notion-hint-ico">🧩</div>
+      <div class="notion-hint-body">
+        <div class="notion-hint-head" onclick="toggleHint('tab9')"><span class="notion-hint-title">Tự viết &amp; nạp nóng Rule kiểm toán (Không cần khởi động lại cổng 2810)</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-content">
+          <div><b>🎯 Dùng khi nào?</b> Khi đội bảo mật muốn bổ sung quy tắc riêng của công ty (VD: phát hiện mã chứng từ, số tài khoản nội bộ, header debug ERP) mà không cần sửa mã nguồn lõi hay restart dịch vụ.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Xem 2 plugin mẫu sẵn có ở bảng dưới và bấm <b>Bật/Tắt</b> thử → 2) Để thêm rule mới, đặt tên file <code>.yaml</code> hoặc <code>.py</code> và dán nội dung → 3) Bấm <b>💾 Kiểm tra Sandbox &amp; Tải nóng</b> để kích hoạt ngay.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo an toàn:</b> Mọi plugin Python đều đi qua <b>AST Sandbox</b> <span class="hint-tip" tabindex="0" data-tip="Bộ phân tích cú pháp AST chặn cứng mọi lệnh gọi/import nguy hiểm (os, subprocess, sys, socket, open, eval, exec) trước khi lưu hoặc nạp vào bộ nhớ.">?</span> nên không thể truy cập ổ đĩa, mạng hay shell.</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <h2>🧩 Hot-Reload Plugin Store (YAML / Sandboxed Python — Không cần Restart 2810)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Mọi plugin Python đều đi qua <b>AST Sandbox Validator</b> (chặn cứng <code>os/subprocess/sys/socket/eval/exec/open</code>) trước khi nạp nóng vào Passive Auditor.</p>
       <div class="row">
         <div><label>Tên file Plugin (<code>.yaml</code>, <code>.yml</code> hoặc <code>.py</code>)</label><input id="plName" placeholder="passive_custom_rule.yaml"></div>
         <div style="display:flex;align-items:flex-end;gap:8px">
-          <button class="btn" onclick="savePluginUI()">💾 Kiểm tra Sandbox &amp; Tải nóng</button>
-          <button class="btn btn2" onclick="loadPluginsUI()">Tải lại danh sách</button>
+          <button class="btn btn-primary" onclick="savePluginUI()">💾 Kiểm tra Sandbox &amp; Tải nóng</button>
+          <button class="btn btn-gray" onclick="loadPluginsUI()">Tải lại danh sách</button>
         </div>
       </div>
       <div style="margin-top:8px">
@@ -1899,6 +2066,100 @@ async function deletePluginUI(fn){
   await fetch(`/api/plugins/${encodeURIComponent(fn)}`, {method:'DELETE'});
   loadPluginsUI();
 }
+
+// ===== v7.5.1 JS: Notion-Style Contextual Hints & Onboarding Checklist =====
+function jumpToTab(name){
+  const btn = Array.from(document.querySelectorAll('.nav button')).find(b => (b.getAttribute('onclick')||'').includes("'"+name+"'"));
+  showTab(name, btn || null);
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+function toggleGlobalHints(){
+  const hidden = document.body.classList.toggle('hints-hidden');
+  localStorage.setItem('aisec_hints_hidden', hidden ? '1' : '0');
+  const btn = document.getElementById('hintGlobalBtn');
+  if(btn){
+    btn.textContent = hidden ? '💡 Gợi ý: TẮT' : '💡 Gợi ý: BẬT';
+    btn.classList.toggle('off', hidden);
+  }
+}
+
+function toggleHint(id){
+  const box = document.querySelector(`.notion-hint[data-hint-id="${id}"]`);
+  if(!box) return;
+  const col = box.classList.toggle('collapsed');
+  const btn = box.querySelector('.notion-hint-toggle');
+  if(btn) btn.textContent = col ? 'Mở rộng ▸' : 'Thu gọn ▾';
+  try {
+    const st = JSON.parse(localStorage.getItem('aisec_hints_col') || '{}');
+    st[id] = col;
+    localStorage.setItem('aisec_hints_col', JSON.stringify(st));
+  } catch(e){}
+}
+
+function toggleOnboard(idx, checked){
+  try {
+    const st = JSON.parse(localStorage.getItem('aisec_onboard_steps') || '{}');
+    st[idx] = !!checked;
+    localStorage.setItem('aisec_onboard_steps', JSON.stringify(st));
+  } catch(e){}
+  renderOnboardState();
+}
+
+function hideOnboardCard(){
+  localStorage.setItem('aisec_onboard_hidden', '1');
+  const el = document.getElementById('onboardCard');
+  if(el) el.classList.add('hidden');
+}
+
+function showOnboardCard(){
+  localStorage.removeItem('aisec_onboard_hidden');
+  const el = document.getElementById('onboardCard');
+  if(el) el.classList.remove('hidden');
+}
+
+function renderOnboardState(){
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem('aisec_onboard_steps') || '{}'); } catch(e){}
+  let done = 0;
+  for(let i=0;i<5;i++){
+    const lbl = document.getElementById('ob-'+i);
+    if(!lbl) continue;
+    const cb = lbl.querySelector('input');
+    const isDone = !!st[i];
+    if(cb) cb.checked = isDone;
+    lbl.classList.toggle('done', isDone);
+    if(isDone) done++;
+  }
+  const pg = document.getElementById('onboardProg');
+  if(pg) pg.textContent = `${done}/5 hoàn thành`;
+  if(localStorage.getItem('aisec_onboard_hidden') === '1'){
+    const el = document.getElementById('onboardCard');
+    if(el) el.classList.add('hidden');
+  }
+}
+
+function initNotionHints(){
+  if(localStorage.getItem('aisec_hints_hidden') === '1'){
+    document.body.classList.add('hints-hidden');
+    const btn = document.getElementById('hintGlobalBtn');
+    if(btn){ btn.textContent = '💡 Gợi ý: TẮT'; btn.classList.add('off'); }
+  }
+  try {
+    const col = JSON.parse(localStorage.getItem('aisec_hints_col') || '{}');
+    for(const [id, isCol] of Object.entries(col)){
+      if(!isCol) continue;
+      const box = document.querySelector(`.notion-hint[data-hint-id="${id}"]`);
+      if(box){
+        box.classList.add('collapsed');
+        const btn = box.querySelector('.notion-hint-toggle');
+        if(btn) btn.textContent = 'Mở rộng ▸';
+      }
+    }
+  } catch(e){}
+  renderOnboardState();
+}
+initNotionHints();
 init();
 </script></body></html>"""
 
@@ -2869,52 +3130,6 @@ def api_del_schedule(sid: str, request: Request):
     save_schedules([x for x in load_schedules() if x.get("id") != sid])
     return {"ok": True}
 
-@app.get("/api/notifications")
-def api_get_notif(request: Request):
-    require_auth(request)
-    c = load_notif()
-    return {"enabled": bool(c.get("enabled")), "chat_id": c.get("chat_id", ""), "has_token": bool(c.get("bot_token"))}
-
-@app.post("/api/notifications")
-async def api_set_notif(request: Request):
-    require_auth(request)
-    body = await request.json()
-    cur = load_notif()
-    cur["enabled"] = bool(body.get("enabled", False))
-    cur["chat_id"] = (body.get("chat_id") or "").strip()
-    if (body.get("bot_token") or "").strip():
-        cur["bot_token"] = body["bot_token"].strip()
-    NOTIF_FILE.write_text(json.dumps(cur, indent=2), encoding="utf-8")
-    return {"ok": True}
-
-@app.post("/api/notifications/test")
-def api_test_notif(request: Request):
-    require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v7.4]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
-    return {"ok": ok, "error": err}
-
-@app.get("/api/schedules")
-def api_get_schedules(request: Request):
-    require_auth(request)
-    return load_schedules()
-
-@app.post("/api/schedules")
-async def api_add_schedule(request: Request):
-    require_auth(request)
-    body = await request.json()
-    items = load_schedules()
-    body["id"] = secrets.token_hex(4)
-    body["last_run"] = ""
-    items.append(body)
-    save_schedules(items)
-    return {"ok": True, "id": body["id"]}
-
-@app.delete("/api/schedules/{sid}")
-def api_del_schedule(sid: str, request: Request):
-    require_auth(request)
-    save_schedules([x for x in load_schedules() if x.get("id") != sid])
-    return {"ok": True}
-
 @app.get("/api/scope")
 def api_get_scope(request: Request):
     require_auth(request)
@@ -2976,13 +3191,6 @@ async def api_katana_scan(request: Request):
         f"timeout 45s subfinder -d '{root_dom}' -silent 2>/dev/null | head -n 60 | httpx -silent -status-code -title -tech-detect -o '{wsl_rep}/subdomains_live.txt' 2>/dev/null || true; "
         f"else echo 'Subfinder chưa cài đặt' > '{wsl_rep}/subdomains_live.txt'; fi; "
     ) if with_subfinder else ""
-    root_dom = ".".join(host_only.split(".")[-3:]) if host_only.endswith((".com.vn",".net.vn",".org.vn",".edu.vn",".gov.vn")) else ".".join(host_only.split(".")[-2:])
-    sub_part = (
-        f"echo '[5/5] Running Subfinder + httpx Subdomain Discovery ({root_dom})...' && "
-        f"if command -v subfinder >/dev/null 2>&1; then "
-        f"timeout 45s subfinder -d '{root_dom}' -silent 2>/dev/null | head -n 60 | httpx -silent -status-code -title -tech-detect -o '{wsl_rep}/subdomains_live.txt' 2>/dev/null || true; "
-        f"else echo 'Subfinder chưa cài đặt' > '{wsl_rep}/subdomains_live.txt'; fi; "
-    ) if with_subfinder else ""
     bash_cmd = (
         f"mkdir -p '{wsl_rep}' && "
         f"echo '[1/3] Running httpx fingerprint & TLS/Header probe...' && "
@@ -2990,7 +3198,7 @@ async def api_katana_scan(request: Request):
         f"echo '[2/3] Running Katana safe crawl (depth={depth}, rate-limit=10/s)...' && "
         f"katana -u '{url}' -d {depth} -c 3 -rl 10 -jc -kf all -silent -o '{wsl_rep}/katana_urls.txt' 2>/dev/null || true; "
         f"{nuc_part}{nmap_part}{sub_part}"
-        f"{{ echo '# Báo Cáo Khám Phá Bề Mặt Web, Nuclei & Nmap TLS ({url})'; echo ''; echo '## 0. High-Value Targets — Endpoint Nhạy Cảm Ưu Tiên (BugHunter Surface Ranking)'; echo '```text'; (grep -iE '(graphql|swagger|api-docs|openapi|admin|login|auth|token|oauth|\.env|\.git|actuator|phpinfo|wp-admin|upload|mcp|debug|metrics)' '{wsl_rep}/katana_urls.txt' 2>/dev/null | sort -u | head -n 40 || true); echo '```'; "
+        f"{{ echo '# Báo Cáo Khám Phá Bề Mặt Web, Nuclei & Nmap TLS ({url})'; echo ''; echo '## 0. High-Value Targets — Endpoint Nhạy Cảm Ưu Tiên (BugHunter Surface Ranking)'; echo '```text'; (grep -iE '(graphql|swagger|api-docs|openapi|admin|login|auth|token|oauth|\\.env|\\.git|actuator|phpinfo|wp-admin|upload|mcp|debug|metrics)' '{wsl_rep}/katana_urls.txt' 2>/dev/null | sort -u | head -n 40 || true); echo '```'; "
         f"echo '## 1. HTTPX Fingerprint (Tech Stack / Server / TLS / Status)'; echo '```text'; cat '{wsl_rep}/httpx.txt'; echo '```'; "
         f"echo '## 2. Nuclei Safe Vulnerability Scan (Critical / High / Medium)'; echo '```text'; ([ -s '{wsl_rep}/nuclei.txt' ] && cat '{wsl_rep}/nuclei.txt' || echo 'Không phát hiện lỗ hổng Nuclei (Safe Profile).'); echo '```'; "
         f"echo '## 3. Nmap Service Version & TLS Cipher Audit (Qualys/Nessus-grade)'; echo '```text'; ([ -s '{wsl_rep}/nmap_tls.txt' ] && head -n 120 '{wsl_rep}/nmap_tls.txt' || echo 'Bỏ qua Nmap.'); echo '```'; echo '## 4. Subdomain Discovery Live Hosts (Subfinder + httpx)'; echo '```text'; ([ -s '{wsl_rep}/subdomains_live.txt' ] && cat '{wsl_rep}/subdomains_live.txt' || echo 'Chưa bật Subfinder hoặc không tìm thấy subdomain khác.'); echo '```'; echo '## 5. Discovered Endpoints & JS Routes (Katana — top 200)'; echo '```text'; head -n 200 '{wsl_rep}/katana_urls.txt' 2>/dev/null || true; echo '```'; "

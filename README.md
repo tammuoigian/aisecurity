@@ -1,6 +1,6 @@
-# AI Security Audit Platform (v7.5.0 — RoE Policy Gate · Audit Task Tree · Passive HAR/Log Auditor · OPPLAN Multi-Agent · Hot-Reload Plugin Store)
+# AI Security Audit Platform (v7.5.1 — RoE Policy Gate · Audit Task Tree · Passive HAR/Log Auditor · OPPLAN Multi-Agent · Hot-Reload Plugin Store · Notion Contextual Hints)
 
-**Nền tảng Kiểm Toán Bảo Mật Đa Tầng — 100% Phòng thủ (Defensive-Only) · Zero Source-Code Leakage · Zero False-Positive (`STRICT_0_LEAKS_VERIFIED_OK`) · 22 Hệ sinh thái · RoE Policy Gate (Deny-Wins SQLite) · Audit Task Tree (OWASP ASVS 4.0) & Evidence Parser · Passive Flow/HAR/Nginx/OpenAPI Auditor (0% Tác động Production) · OPPLAN Multi-Agent Orchestrator + `audit_skills/*.md` · Hot-Reload Plugin Store (YAML/Sandboxed Python) · Cross-Layer Storyline Dual-Graph · Fast Purple AI Hunter · Xuất PDF & Excel 7 Sheets · 20 MCP Tools.**
+**Nền tảng Kiểm Toán Bảo Mật Đa Tầng — 100% Phòng thủ (Defensive-Only) · Zero Source-Code Leakage · Zero False-Positive (`STRICT_0_LEAKS_VERIFIED_OK`) · 22 Hệ sinh thái · RoE Policy Gate (Deny-Wins SQLite) · Audit Task Tree (OWASP ASVS 4.0) & Evidence Parser · Passive Flow/HAR/Nginx/OpenAPI Auditor (0% Tác động Production) · OPPLAN Multi-Agent Orchestrator + `audit_skills/*.md` · Hot-Reload Plugin Store (YAML/Sandboxed Python) · Notion-Style Contextual Hints trên trọn bộ 10 Tab · Cross-Layer Storyline Dual-Graph · Fast Purple AI Hunter · Xuất PDF & Excel 7 Sheets · 20 MCP Tools.**
 
 Được thiết kế theo chuẩn **CTEM (Continuous Threat Exposure Management)** & **Grey-Box Security Assessment ("Trong soi ra — Ngoài soi vào")**, giúp phát hiện các **lỗ hổng chưa biết tới (0-day, lỗi logic nghiệp vụ, IDOR, SQLi sâu trong mã nguồn/DLL, NoSQLi, Shadow API, sai cấu hình hạ tầng)** mà WAF hay máy quét lỗ hổng truyền thống thường bỏ sót — **0 byte mã nguồn rời khỏi mạng nội bộ**.
 
@@ -8,13 +8,13 @@
 
 ## 1. Tính Năng Cốt Lõi
 
-### A. Bao phủ **15 Hệ Sinh Thái** (35 Custom Semgrep Rules + AI Playbooks)
+### A. Bao phủ **22 Hệ Sinh Thái** (85+ Custom Semgrep/Taint/OWASP-LLM Rules + 5 Bộ `audit_skills/*.md`)
 | Nhóm | Hệ sinh thái hỗ trợ |
 |---|---|
-| **Chuẩn bảo mật quốc tế** | `owasp` (OWASP Top 10 A01–A10), `api` (OWASP API Top 10: BOLA/IDOR, CORS, SSRF, Mass Assignment) |
-| **Web & Backend** | `dotnet` (.NET / ASP.NET WebForms + Decompile DLL bằng `ilspycmd`), `nextjs`, `nodejs`, `wordpress` (PHP) |
-| **Cơ sở dữ liệu** | `mssql` (MS SQL Server), `postgresql`, `mysql`, `mongodb` (NoSQLi & `mongod.conf`) |
-| **Hạ tầng & AI** | `nginx`, `haproxy`, `ubuntu` (Linux Hardening), `docker` (Docker/Compose), `mcp` (Model Context Protocol) |
+| **Chuẩn bảo mật quốc tế** | `owasp` (OWASP Top 10 A01–A10), `api` (OWASP API Top 10: BOLA/IDOR, CORS, SSRF, Mass Assignment), `OWASP ASVS 4.0` (Audit Task Tree) |
+| **Web, Backend & Desktop** | `dotnet` (.NET / ASP.NET WebForms + Decompile DLL bằng `ilspycmd`), `golang`, `python`, `react`, `typescript`, `nextjs`, `nodejs`, `wordpress` (PHP), `windows-app`, `powershell` |
+| **Cơ sở dữ liệu** | `mssql` (MS SQL Server), `postgresql`, `mysql`, `mongodb` (NoSQLi & `mongod.conf`), `sqlite` |
+| **Hạ tầng & AI** | `nginx`, `haproxy`, `ubuntu` (Linux Hardening), `docker` (Docker/Compose), `mcp` (Model Context Protocol / OWASP LLM) |
 
 ### B. Quy Trình Kiểm Toán 4 Lớp + AI 3-Agent (100% Local Ollama)
 1. **Lớp 1 — Secret Scanning (`Gitleaks`):** Quét lộ mật khẩu, API key, JWT secret, private key, chuỗi kết nối DB.
@@ -167,15 +167,20 @@ print('Created web/admin_credentials.txt')
 
 ---
 
-## 4. Hướng Dẫn Sử Dụng Nhanh (7 Tab Trên Web Portal v2.5)
+## 4. Hướng Dẫn Sử Dụng Nhanh (10 Tab Trên Web Portal `v7.5.1` — Tích hợp Notion Contextual Hints)
 
-1. **`1. Dự án & Quét`:** Bấm nút **`+ Tạo dự án mới`** để thêm máy chủ qua **Agentless SSH** (để trống đường dẫn = tự động dò toàn bộ hệ thống) hoặc thư mục Local $\rightarrow$ bấm **`Kiểm tra SSH`**, **`Quét nhanh`** (~30–60 giây) hoặc **`Kiểm toán AI sâu`** (mở hộp thoại chọn Model AI ngay trước khi quét).
-2. **`2. Kết nối & Collector`:** Sao chép lệnh cài SSH Public Key (`ed25519`), hoặc sao chép lệnh **1-dòng** / bấm **`Tải file win_collector.ps1`** / **`Tải file linux_collector.sh`** cho các máy không mở SSH vào.
-3. **`3. So sánh Bản vá`:** Dán `git diff` giữa 2 phiên bản để AI tìm lỗi hồi quy bảo mật (**Security Regression**) và săn biến thể chưa vá.
-4. **`4. Tiến trình & Log`:** Theo dõi thanh tiến độ `%`, bộ đếm thời gian `mm:ss`, nhật ký chạy trực tiếp (Smart Auto-Scroll + nút **`Xuống cuối log`**), cùng các nút **`Dừng`**, **`Chạy lại`**, **`Xóa`** và **`Xóa toàn bộ lịch sử đã xong/lỗi`**.
-5. **`5. Bề mặt Web`:** Nhập URL thuộc quyền sở hữu để chạy `Katana + httpx` tìm endpoint ẩn trong JS/SPA và chọn Model AI phân tích **Shadow API**.
-6. **`6. Báo cáo & Xuất file`:** Xem trực tiếp báo cáo Markdown, bảng Enterprise Intelligence (CIS `0–100`, Wiz Attack Paths, CISA KEV, DefectDojo Delta), bảng lỗi kèm **Giải pháp vá chuẩn Nessus/Qualys + link NVD/CWE/OWASP**, bấm **`Xuất Báo cáo PDF (.pdf)`**, **`Xuất Báo cáo Excel (.xlsx — 5 Sheet)`**, **`Tải SBOM (CycloneDX JSON)`** hoặc **`Xóa đợt báo cáo này`**.
-7. **`7. Hướng dẫn`:** Tài liệu quy trình 4 bước chuẩn, bảng tư vấn chọn 6 Model AI theo GPU VRAM + RAM và lưu ý bảo mật tích hợp ngay trên Web Portal.
+> **💡 Mẹo cho người mới:** Giao diện `v7.5.1` tích hợp sẵn **khung gợi ý ngữ cảnh kiểu Notion** ở đầu cả 10 Tab, **Checklist 5 bước quét lần đầu** ở Tab 1, **Inline `?` Tooltip** cạnh thuật ngữ chuyên môn và nút **`💡 Gợi ý: BẬT/TẮT`** ngay trên thanh Header.
+
+1. **`1. Dự án & Quét`:** Bấm **`+ Tạo dự án mới`** để thêm dự án (1-Line Local Push, Upload ZIP, Git Clone, Local Path hoặc **Agentless SSH** — để trống đường dẫn để tự động dò toàn bộ hệ thống) $\rightarrow$ bấm **`Quét nhanh`** (~30–60 giây) hoặc **`Kiểm toán AI sâu`** (chọn Model AI ngay trước khi quét).
+2. **`2. Kết nối & Collector`:** Sao chép lệnh cài SSH Public Key (`ed25519`), hoặc bấm **`Tải file win_collector.ps1`** / **`Tải file linux_collector.sh`** cho các máy không mở SSH vào.
+3. **`3. So sánh Bản vá`:** Dán `git diff` trước khi merge PR để AI tìm lỗi hồi quy bảo mật (**Security Regression**) và săn biến thể chưa vá.
+4. **`4. Tiến trình & Log`:** Theo dõi thanh tiến độ `%`, nhật ký trực tiếp (Smart Auto-Scroll + nút **`Xuống cuối log`**), **`Tiếp tục (Resume)`**, **`Chạy lại`**, cùng **Lịch quét tự động** & **Telegram Delta Alert**.
+5. **`5. Bề mặt Web`:** Chạy `Katana + httpx + Nuclei Safe (-rl 10) + Nmap TLS + Subfinder` soi từ ngoài vào, kiểm tra **OSINT · TLS Android Cross-Chain** và **Mail Server (SPF/DKIM/DMARC/STARTTLS/DNSBL)**.
+6. **`6. Báo cáo & Xuất file`:** Xem điểm **CIS (0–100)**, dựng **Storyline Dual-Graph**, hỏi đáp **Purple AI Threat Hunter**, triage Zero-FP và xuất **`PDF A4`**, **`Excel (.xlsx — 7 Sheet)`**, **`SBOM (CycloneDX JSON)`**.
+7. **`7. ATT & RoE Gate`:** Khóa cứng phạm vi quét **RoE Policy Gate (Deny-Wins SQLite)** hỗ trợ Domain/Wildcard/IP/CIDR & Strict Mode cho cả Web UI và MCP; quản lý **Audit Task Tree (OWASP ASVS 4.0)** và đồng bộ 1-click từ **Evidence Pack** (nén 60–90% token).
+8. **`8. Passive HAR & OPPLAN`:** Kiểm toán **0% tác động Production** bằng cách nạp `.har` (Chrome F12), Nginx JSON Access Log hoặc OpenAPI/Swagger (16+ rule phát hiện JWT/PII/Shadow API/Cookie/CORS/Stack Trace); chạy **OPPLAN Multi-Agent Orchestrator** gắn 5 bộ `audit_skills/*.md`.
+9. **`9. Plugin Store`:** Tải nóng rule kiểm toán `YAML` / `Python` (đi qua **AST Sandbox Validator** chặn `os/subprocess/open/eval/exec`), bật/tắt ngay lập tức **không cần restart cổng `2810`**.
+10. **`10. Hướng dẫn`:** Khung chọn nhanh theo tình huống (**"Hôm nay bạn muốn làm gì?"**), bản đồ 10 Tab, bảng chọn 6 Model AI theo GPU/RAM và nút **Kiểm chuẩn Hệ thống 9/9 (`STRICT_0_LEAKS_VERIFIED_OK`)**.
 
 ---
 
@@ -188,7 +193,7 @@ npx skills add tammuoigian/aisecurity
 ```
 Chi tiết cài đặt thủ công từng AI Agent xem tại [skills/ai-security-audit/references/install-all-agents.md](skills/ai-security-audit/references/install-all-agents.md).
 
-### B. Kết nối MCP Server `mcp-aisecurityaudit` (11 MCP Tools)
+### B. Kết nối MCP Server `mcp-aisecurityaudit` (20 MCP Tools)
 ```bash
 pip install -r mcp/requirements-mcp.txt
 ```
