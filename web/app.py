@@ -41,6 +41,9 @@ import evidence_parser
 import passive_har_auditor
 import opplan_orchestrator
 import plugin_store
+import evidence_signer
+import ai_supply_chain_auditor
+import cbom_pqc_auditor
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -546,7 +549,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.5.1 <span class="badge badge-ssh">RoE Gate &amp; ATT</span><span class="badge badge-push">Passive HAR &amp; OPPLAN</span><span class="badge">Hot-Reload Plugins</span></h1></div>
+  <div><h1>AI Security Audit v7.6.0 <span class="badge badge-ssh">Signed Ed25519</span><span class="badge badge-push">AI Supply-Chain &amp; CBOM</span><span class="badge">SARIF · 23 MCP</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -944,6 +947,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <button class="btn btn-danger" onclick="exportReport('pdf')">Xuất Báo cáo PDF (.pdf)</button>
         <button class="btn btn-green" onclick="exportReport('excel')">Xuất Báo cáo Excel (.xlsx — 7 Sheet)</button>
         <button class="btn btn-primary" onclick="exportReport('sbom')">Tải SBOM (CycloneDX JSON)</button>
+        <button class="btn btn-primary" onclick="exportReport('sarif')">📋 Tải SARIF 2.1.0</button>
+        <button class="btn btn-green" onclick="signAndVerifyReport()">🔏 Ký &amp; Xác minh Ed25519</button>
         <button class="btn btn-ai" onclick="buildStorylineGraph()">🕸️ Dựng Storyline Dual-Graph</button>
         <button class="btn btn-ai" onclick="runAgenticVerify()">🛡️ AI Verify (Zero-FP)</button>
         <button class="btn btn-primary" onclick="buildDfirTimeline()">🔬 DFIR Super-Timeline</button>
@@ -989,8 +994,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:10px 12px;background:#0f172a;border:1px solid #0284c7;border-radius:8px">
-        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.5.1 Calibration Labs — 9/9 Zero-FP &amp; STRICT_0_LEAKS)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm định tự động YARA Webshell, TLS Android Cross-Chain, SPF/DMARC, ARTEX Guardrails, RoE Policy Gate, Evidence Parser, Passive HAR/OpenAPI, Plugin AST Sandbox và OPPLAN Orchestrator.</span></div>
-        <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống (9/9)</button>
+        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.6.0 Calibration Labs — 12/12 Zero-FP &amp; STRICT_0_LEAKS)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm định tự động 12 động cơ: YARA, TLS Android, Mail, ARTEX, RoE Gate, Evidence Parser, Passive HAR, Plugin Sandbox, OPPLAN, Hostile XSS/Excel Formula, AI Supply-Chain/CBOM và Chữ ký số Ed25519.</span></div>
+        <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống (12/12)</button>
       </div>
       <div id="calOut" class="hidden" style="margin-bottom:12px"></div>
       <h2>0. Hôm Nay Bạn Muốn Làm Gì? (Chọn nhanh theo Tình huống)</h2>
@@ -1158,6 +1163,17 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <button class="btn btn-ai" onclick="runOpplanUI()">🚀 Khởi chạy OPPLAN Multi-Agent</button>
       </div>
       <div id="oppResult" class="md" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🔐 AI Supply-Chain (Agent Config / Pickle Backdoor) &amp; CBOM/PQC Readiness (`v7.6.0`)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Quét tĩnh (0 thực thi) phát hiện ký tự Unicode BiDi ẩn trong <code>.cursorrules</code>/<code>CLAUDE.md</code>/<code>.mcp.json</code>, mã độc Pickle trong <code>.pkl</code>/<code>.pt</code>, <code>postinstall</code> độc hại, License Copyleft và kiểm kê mật mã Hậu lượng tử (CycloneDX CBOM + PQC Score 0–100).</p>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="supProjSel" style="max-width:340px"></select>
+        <button class="btn btn-ai" onclick="runAiSupplyAuditUI()">🤖 Quét AI Supply-Chain &amp; Model</button>
+        <button class="btn btn-primary" onclick="runCbomPqcAuditUI()">🔐 Kiểm kê CBOM &amp; PQC Score</button>
+      </div>
+      <div id="supResult" class="md" style="margin-top:12px"></div>
     </div>
   </div>
 
@@ -2025,7 +2041,12 @@ async function runPassiveAuditUI(){
 
 async function loadOpplanMeta(){
   try {
-    const [rSk, rRep] = await Promise.all([fetch('/api/audit-skills'), fetch('/api/reports')]);
+    const [rSk, rRep, rPrj] = await Promise.all([fetch('/api/audit-skills'), fetch('/api/reports'), fetch('/api/projects')]);
+    if(rPrj.ok){
+      const prjs = await rPrj.json();
+      const sel = document.getElementById('supProjSel');
+      if(sel) sel.innerHTML = (prjs||[]).map(p=>`<option value="${p.id}">${p.name} (${p.id})</option>`).join('');
+    }
     if(rRep.ok){
       const reps = await rRep.json();
       document.getElementById('oppFolder').innerHTML = ['<option value="">(Tạo thư mục báo cáo OPPLAN mới)</option>'].concat(reps.map(f=>`<option value="${f}">${f}</option>`)).join('');
@@ -2078,6 +2099,35 @@ async function togglePluginUI(fn, enabled){
 async function deletePluginUI(fn){
   await fetch(`/api/plugins/${encodeURIComponent(fn)}`, {method:'DELETE'});
   loadPluginsUI();
+}
+
+async function signAndVerifyReport(){
+  const folder = document.getElementById('repFolder').value;
+  if(!folder) return alert('Vui lòng chọn đợt báo cáo!');
+  const rs = await fetch(`/api/reports/${encodeURIComponent(folder)}/sign`, {method:'POST'});
+  const ds = await rs.json();
+  const rv = await fetch(`/api/reports/${encodeURIComponent(folder)}/verify-signature`);
+  const dv = await rv.json();
+  document.getElementById('repContent').innerHTML = `<div class="card" style="border-color:${dv.verified?'#22c55e':'#ef4444'}"><h3>🔏 Chữ ký số Bằng chứng Kiểm toán (Ed25519 — <code>${folder}</code>)</h3><p><b>Trạng thái:</b> <span class="${dv.verified?'sev-LOW':'sev-CRITICAL'}">${dv.status}</span></p><p><b>Thuật toán / Key ID:</b> <code>${dv.algorithm||ds.algorithm}</code> · <code>${dv.key_id||ds.key_id}</code></p><p><b>SHA-256 Manifest:</b> <code>${dv.manifest_sha256||ds.manifest_sha256}</code></p><p>${dv.reason||''}</p></div>`;
+  loadReportFiles();
+}
+
+async function runAiSupplyAuditUI(){
+  const pid = (document.getElementById('supProjSel')||{}).value;
+  if(!pid) return alert('Chọn 1 dự án trước!');
+  document.getElementById('supResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang quét AI Agent Config, Pickle Model, postinstall &amp; License...</p>';
+  const r = await fetch('/api/ai-supply-chain', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({project_id: pid})});
+  const d = await r.json();
+  document.getElementById('supResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
+}
+
+async function runCbomPqcAuditUI(){
+  const pid = (document.getElementById('supProjSel')||{}).value;
+  if(!pid) return alert('Chọn 1 dự án trước!');
+  document.getElementById('supResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang kiểm kê mật mã CycloneDX CBOM &amp; tính điểm PQC...</p>';
+  const r = await fetch('/api/cbom-pqc', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({project_id: pid})});
+  const d = await r.json();
+  document.getElementById('supResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
 }
 
 // ===== v7.5.1 JS: Notion-Style Contextual Hints & Onboarding Checklist =====
@@ -2218,6 +2268,10 @@ const NH_CATALOG = [
   {match: el => /exportReport\('pdf'\)/.test(el.getAttribute('onclick')||''), ico:'📄', title:'Xuất Báo cáo PDF A4', tag:'Executive Ready', tone:'red', desc:'Tổng hợp báo cáo hoàn chỉnh gồm CIS Scorecard, bảng lỗ hổng đã lọc Zero-FP và lộ trình vá ưu tiên P0/P1/P2.', tip:'Phù hợp gửi Ban Giám đốc và lưu hồ sơ kiểm toán.'},
   {match: el => /exportReport\('excel'\)/.test(el.getAttribute('onclick')||''), ico:'📗', title:'Xuất Excel 7 Sheet (.xlsx)', tag:'Dev & Ops', tone:'green', desc:'Xuất bảng tính 7 sheet chi tiết từng file/dòng lỗi, CVE, Secret, CWE/CVSS và gợi ý vá code để giao ticket cho Dev.', tip:'Các lỗi đã đánh dấu FALSE_POSITIVE sẽ tự loại trừ.'},
   {match: el => /exportReport\('sbom'\)/.test(el.getAttribute('onclick')||''), ico:'📦', title:'Tải SBOM CycloneDX JSON', tag:'Supply Chain', tone:'blue', desc:'Xuất danh mục toàn bộ thư viện & gói phần mềm theo chuẩn quốc tế CycloneDX để theo dõi lỗ hổng chuỗi cung ứng.', tip:'Tương thích với Dependency-Track và các chuẩn ISO/SOC2.'},
+  {match: el => /exportReport\('sarif'\)/.test(el.getAttribute('onclick')||''), ico:'📋', title:'Xuất chuẩn SARIF 2.1.0', tag:'GitHub / GitLab CI', tone:'blue', desc:'Xuất toàn bộ phát hiện theo chuẩn quốc tế SARIF 2.1.0 để nạp trực tiếp vào GitHub Code Scanning, GitLab, Azure DevOps hoặc VS Code.', tip:'Kết hợp với API /api/ci/gate để chặn merge PR tự động.'},
+  {match: el => /signAndVerifyReport\(/.test(el.getAttribute('onclick')||''), ico:'🔏', title:'Ký số & Xác minh Ed25519', tag:'ISO 27001 · Tamper-Proof', tone:'green', desc:'Ký chữ ký số Ed25519 lên SHA-256 của mọi tệp trong đợt báo cáo và kiểm tra toàn vẹn (phát hiện mọi chỉnh sửa dù chỉ 1 byte).', tip:'Dùng khi cần bàn giao hồ sơ kiểm toán chống giả mạo.'},
+  {match: el => /runAiSupplyAuditUI\(/.test(el.getAttribute('onclick')||''), ico:'🤖', title:'Quét AI Supply-Chain & Model', tag:'0 Thực thi · v7.6', tone:'purple', desc:'Quét .cursorrules / CLAUDE.md / .mcp.json tìm Unicode BiDi ẩn & Prompt Injection, kiểm tra tĩnh Pickle backdoor (.pkl/.pt), postinstall độc hại và License GPL/AGPL.', tip:'An toàn tuyệt đối vì chỉ phân tích opcode tĩnh, không load model.'},
+  {match: el => /runCbomPqcAuditUI\(/.test(el.getAttribute('onclick')||''), ico:'🔐', title:'Kiểm kê CBOM & Điểm PQC', tag:'Hậu lượng tử · v7.6', tone:'blue', desc:'Kiểm kê toàn bộ thuật toán mật mã trong mã nguồn & cấu hình (MD5/SHA1/DES/TLS1.0 vs AES-256-GCM/TLS1.3/ML-KEM) và chấm điểm PQC 0–100.', tip:'Xuất sẵn file 08c_cbom_pqc.json theo chuẩn CycloneDX 1.6.'},
   {match: el => /buildStorylineGraph\(/.test(el.getAttribute('onclick')||''), ico:'🕸️', title:'Dựng Storyline Dual-Graph', tag:'Cross-Layer', tone:'purple', desc:'Tự động nối chuỗi rủi ro từ Mã nguồn (SAST) → API thực tế (Passive HAR) → Cổng mở/CVE Hạ tầng kèm Playbook cô lập.', tip:'Giúp thấy ngay lỗ hổng nào thực sự tạo thành chuỗi tấn công.'},
   {match: el => /runAgenticVerify\(/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'AI Verify (Zero-FP Critic)', tag:'7-Question Gate', tone:'purple', desc:'Đọc ngữ cảnh ±22 dòng quanh từng cảnh báo SAST để tự phản biện và xác nhận [CONFIRMED] hay cảnh báo giả.', tip:'Giảm tối đa nhiễu trước khi gửi báo cáo cho đội lập trình.'},
   {match: el => /buildDfirTimeline\(/.test(el.getAttribute('onclick')||''), ico:'🔬', title:'DFIR Super-Timeline', tag:'Điều tra sự cố', tone:'blue', desc:'Tổng hợp dòng thời gian sự kiện hệ thống, lịch sử shell, tiến trình nghi vấn và IOC phát hiện trên máy chủ.', tip:'Dùng khi cần điều tra dấu hiệu bất thường trên Linux/Windows.'},
@@ -3406,7 +3460,11 @@ def api_export_report(folder: str, fmt: str, request: Request):
         if not sbom.exists():
             raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v7.4 trở lên)")
         return FileResponse(str(sbom), filename=f"SBOM_CycloneDX_{safe_name}.json", media_type="application/json")
-    raise HTTPException(400, "Format must be pdf, excel, or sbom")
+    if fmt == "sarif":
+        out = d / f"08b_findings_{safe_name}.sarif"
+        report_exporter.export_sarif_210(d, out)
+        return FileResponse(str(out), filename=out.name, media_type="application/sarif+json")
+    raise HTTPException(400, "Format must be pdf, excel, sbom, or sarif")
 
 
 @app.post("/api/jobs/{jid}/stop")
@@ -3855,3 +3913,84 @@ def api_delete_plugin(filename: str, request: Request):
     if not plugin_store.delete_plugin(PLUGINS_DIR, filename):
         raise HTTPException(404, "Plugin not found")
     return {"ok": True}
+
+
+# =============================================================================
+# v7.6.0 APIs — Signed Evidence Bundles (Ed25519), AI Supply-Chain Auditor,
+# CBOM/PQC Readiness & CI/CD Quality Gate (inspired by 0sec-labs/0security)
+# =============================================================================
+
+@app.post("/api/reports/{folder}/sign")
+def api_sign_report(folder: str, request: Request):
+    actor = require_auth(request)
+    d = (REPORTS_ROOT / folder).resolve()
+    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    return evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v7.6:{actor}")
+
+
+@app.get("/api/reports/{folder}/verify-signature")
+def api_verify_report_sig(folder: str, request: Request):
+    require_auth(request)
+    d = (REPORTS_ROOT / folder).resolve()
+    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    return evidence_signer.verify_report_folder(d, KEYS_DIR)
+
+
+@app.post("/api/ai-supply-chain")
+async def api_ai_supply_chain(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    pid = (body.get("project_id") or "").strip()
+    proj = next((p for p in load_projects() if p["id"] == pid), None)
+    if not proj:
+        raise HTTPException(404, "Project not found")
+    enforce_roe_guard(proj.get("ssh_host") or pid, "sast", actor, "ai_supply_chain_audit")
+    out_dir = REPORTS_ROOT / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_aisupply_{re.sub(r'[^a-zA-Z0-9._-]+', '_', pid)[:32]}"
+    res = await asyncio.to_thread(ai_supply_chain_auditor.scan_directory_ai_supply_chain, Path(proj["path"]), out_dir)
+    res["report_folder"] = out_dir.name
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.post("/api/cbom-pqc")
+async def api_cbom_pqc(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    pid = (body.get("project_id") or "").strip()
+    proj = next((p for p in load_projects() if p["id"] == pid), None)
+    if not proj:
+        raise HTTPException(404, "Project not found")
+    enforce_roe_guard(proj.get("ssh_host") or pid, "sast", actor, "cbom_pqc_audit")
+    out_dir = REPORTS_ROOT / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_cbom_{re.sub(r'[^a-zA-Z0-9._-]+', '_', pid)[:32]}"
+    res = await asyncio.to_thread(cbom_pqc_auditor.scan_directory_cbom_pqc, Path(proj["path"]), out_dir)
+    res["report_folder"] = out_dir.name
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.post("/api/ci/gate")
+async def api_ci_gate(request: Request):
+    """CI/CD Quality Gate: returns passed=True/False against configurable severity thresholds."""
+    require_auth(request)
+    body = await request.json()
+    folder = (body.get("folder") or "").strip()
+    d = (REPORTS_ROOT / folder).resolve()
+    if not folder or not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    max_crit = int(body.get("max_critical", 0))
+    max_high = int(body.get("max_high", 5))
+    pack = evidence_parser.parse_report_folder(d, write_artifact=False)
+    by_sev = (pack.get("summary") or {}).get("by_severity") or {}
+    crit = int(by_sev.get("CRITICAL", 0))
+    high = int(by_sev.get("HIGH", 0))
+    passed = (crit <= max_crit) and (high <= max_high)
+    return {
+        "folder": folder,
+        "passed": passed,
+        "decision": "PASS" if passed else "FAIL",
+        "counts": by_sev,
+        "thresholds": {"max_critical": max_crit, "max_high": max_high},
+        "reason": "Đạt ngưỡng an toàn CI/CD." if passed else f"Vượt ngưỡng CI/CD (CRITICAL={crit}>{max_crit} hoặc HIGH={high}>{max_high}).",
+    }

@@ -1,5 +1,5 @@
 """
-mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v7.5.0)
+mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v7.6.0)
 Connects Claude Code, Antigravity, Codex, OpenCode, Cursor, Windsurf, Cline, Freebuf/Cherry Studio
 directly to your 100% On-Premise AI Security Audit server (Port 2810).
 
@@ -271,6 +271,26 @@ def aisec_att_status(att_id: str = "", sync_folder: str = "") -> dict:
     if att_id:
         return _api("GET", f"/api/att/{urllib.parse.quote(att_id)}")
     return _api("GET", "/api/att")
+
+
+@mcp.tool()
+def aisec_ai_supply_chain_audit(project_id: str) -> dict:
+    """Audit a project for AI Agent Config poisoning (.cursorrules/CLAUDE.md/.mcp.json BiDi Trojan Source), ML Pickle model backdoors (.pkl/.pt), malicious npm postinstall scripts, and Copyleft license risks (v7.6.0)."""
+    return _api("POST", "/api/ai-supply-chain", {"project_id": project_id}, timeout=60)
+
+
+@mcp.tool()
+def aisec_cbom_pqc_audit(project_id: str) -> dict:
+    """Generate a CycloneDX CBOM (Cryptographic Bill of Materials) and Post-Quantum Cryptography (PQC) Readiness Score (0-100) for a project (v7.6.0)."""
+    return _api("POST", "/api/cbom-pqc", {"project_id": project_id}, timeout=60)
+
+
+@mcp.tool()
+def aisec_verify_evidence_bundle(folder: str, sign_if_missing: bool = False) -> dict:
+    """Cryptographically sign (Ed25519) or verify tamper-evident SHA-256 integrity of a report folder's Evidence Bundle (v7.6.0)."""
+    if sign_if_missing:
+        _api("POST", f"/api/reports/{urllib.parse.quote(folder)}/sign", {})
+    return _api("GET", f"/api/reports/{urllib.parse.quote(folder)}/verify-signature")
 
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")

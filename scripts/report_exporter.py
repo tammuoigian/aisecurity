@@ -1,3 +1,4 @@
+import html as _html
 import json
 import os
 import re
@@ -6,9 +7,42 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-import markdown
-import openpyxl
-from openpyxl.styles import Alignment, Font, PatternFill
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def sanitize_excel_cell(val):
+    """Defend against Excel/CSV Formula Injection (DDE/Macro payloads starting with =,+,-,@)."""
+    if not isinstance(val, str):
+        return val
+    s = val.lstrip(" ")
+    if s and (s[0] in FORMULA_PREFIXES or val[0] in FORMULA_PREFIXES):
+        return "'" + val
+    return val
+
+
+def sanitize_workbook_formulas(wb) -> None:
+    """Sanitize every string cell across all worksheets before saving .xlsx."""
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if isinstance(cell.value, str):
+                    cell.value = sanitize_excel_cell(cell.value)
+
+
+def escape_html_safe(val) -> str:
+    """Escape hostile HTML/JS payloads in filenames, messages, or code snippets."""
+    return _html.escape(str(val or ""), quote=True)
+
+try:
+    import markdown
+except ImportError:
+    markdown = None
+try:
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+except ImportError:
+    openpyxl = None
+    Alignment = Font = PatternFill = None
 import enterprise_intel
 
 # Remediation Knowledge Base (Solutions tiếng Việt chuyên sâu theo Rule / Nhóm lỗi)
@@ -535,8 +569,87 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
     for col, w in [("A", 7), ("B", 22), ("C", 12), ("D", 54), ("E", 54)]:
         ws7.column_dimensions[col].width = w
 
+    sanitize_workbook_formulas(wb)
     wb.save(str(out_xlsx))
     return out_xlsx
+
+
+def export_sarif_210(report_dir: Path, out_sarif: Path) -> Path:
+    """Export findings in standard SARIF 2.1.0 format (GitHub Code Scanning / GitLab / Azure DevOps)."""
+    report_dir = Path(report_dir)
+    d = _gather_report_data(report_dir)
+    sev_to_level = {"CRITICAL": "error", "HIGH": "error", "MEDIUM": "warning", "LOW": "note", "INFO": "note"}
+    rules_map = {}
+    results = []
+
+    def add_result(rule_id: str, sev: str, msg: str, uri: str, line: int = 1, cwe: str = ""):
+        rid = str(rule_id or "aisec-rule")[:120]
+        if rid not in rules_map:
+            rules_map[rid] = {
+                "id": rid,
+                "shortDescription": {"text": rid},
+                "properties": {"security-severity": "9.0" if sev == "CRITICAL" else ("7.5" if sev == "HIGH" else "5.0"), "tags": [cwe] if cwe else ["security"]},
+            }
+        clean_uri = str(uri or "unknown").replace("\\", "/").lstrip("/")
+        results.append({
+            "ruleId": rid,
+            "level": sev_to_level.get((sev or "MEDIUM").upper(), "warning"),
+            "message": {"text": str(msg or rid)[:1000]},
+            "locations": [{
+                "physicalLocation": {
+                    "artifactLocation": {"uri": clean_uri},
+                    "region": {"startLine": max(1, int(line or 1))},
+                }
+            }],
+        })
+
+    for r in d.get("semgrep", []):
+        add_result(r.get("rule_id"), r.get("severity", "MEDIUM"), r.get("message", ""), r.get("path", ""), r.get("line", 1), r.get("cwe", ""))
+    for g in d.get("gitleaks", []):
+        add_result(f"gitleaks.{g.get('RuleID', 'secret')}", "CRITICAL", f"Exposed secret ({g.get('RuleID', '')}) — value redacted", g.get("File", ""), g.get("StartLine", 1), "CWE-798")
+    for t in d.get("trivy", []):
+        add_result(t.get("id", "trivy"), t.get("severity", "HIGH"), f"{t.get('id','')} in {t.get('target','')} (installed={t.get('installed','')}, fix={t.get('fixed','')})", t.get("target", "dependencies"), 1)
+
+    # Include Passive HAR / AI Supply Chain / CBOM if present
+    for fn, prefix in (
+        ("07f_passive_har_audit.json", "passive"),
+        ("07g_ai_supply_chain_audit.json", "ai-supply"),
+        ("08c_cbom_pqc.json", "cbom-pqc"),
+    ):
+        fp = report_dir / fn
+        if fp.exists():
+            try:
+                jd = json.loads(fp.read_text("utf-8", errors="ignore"))
+                for f in jd.get("findings", []) or []:
+                    add_result(
+                        f"{prefix}.{f.get('rule_id', 'rule')}",
+                        f.get("severity", "MEDIUM"),
+                        f"{f.get('title', '')} — {f.get('evidence', '')}",
+                        f.get("location") or f.get("endpoint") or fn,
+                        f.get("line", 1),
+                        f.get("cwe", ""),
+                    )
+            except Exception:
+                pass
+
+    sarif = {
+        "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {
+                "driver": {
+                    "name": "AI Security Audit Platform",
+                    "version": "7.6.0",
+                    "informationUri": "https://github.com/tammuoigian/aisecurity",
+                    "rules": list(rules_map.values()),
+                }
+            },
+            "results": results,
+        }],
+    }
+    out_sarif = Path(out_sarif)
+    out_sarif.write_text(json.dumps(sarif, indent=2, ensure_ascii=False), encoding="utf-8")
+    return out_sarif
 
 def _find_edge():
     for p in (
@@ -573,18 +686,18 @@ def _render_v7_pdf_section(v7: dict) -> str:
 def export_pdf(report_dir: Path, out_pdf: Path) -> Path:
     d = _gather_report_data(report_dir)
     sast_rows = "".join(
-        f"<tr><td><span class='sev-{r['severity']}'>{r['severity']}</span><br><small><code>{r['cwe']} · {r['cvss']}</code></small></td>"
-        f"<td><code>{r['rule_id']}</code></td>"
-        f"<td><code>{r['path']}:{r['line']}</code></td>"
-        f"<td>{r['message']}</td>"
-        f"<td>{r.get('solution_html', r['solution'])}</td></tr>"
+        f"<tr><td><span class='sev-{escape_html_safe(r['severity'])}'>{escape_html_safe(r['severity'])}</span><br><small><code>{escape_html_safe(r['cwe'])} · {escape_html_safe(r['cvss'])}</code></small></td>"
+        f"<td><code>{escape_html_safe(r['rule_id'])}</code></td>"
+        f"<td><code>{escape_html_safe(r['path'])}:{escape_html_safe(r['line'])}</code></td>"
+        f"<td>{escape_html_safe(r['message'])}</td>"
+        f"<td>{r.get('solution_html', escape_html_safe(r['solution']))}</td></tr>"
         for r in d["semgrep"][:60]
     ) or "<tr><td colspan='5'>Không phát hiện lỗ hổng SAST.</td></tr>"
 
     sec_rows = "".join(
-        f"<tr><td><span class='sev-CRITICAL'>CRITICAL</span></td><td><code>{g.get('RuleID','')}</code></td>"
-        f"<td><code>{g.get('File','').replace('/mnt/f/ERP-Audit-Lab/repo/','').replace('/mnt/f/ERP-Audit-Lab/targets/','')}</code></td>"
-        f"<td>{g.get('StartLine','')}</td><td>{get_secret_solution_html(g.get('RuleID',''), g.get('File',''))}</td></tr>"
+        f"<tr><td><span class='sev-CRITICAL'>CRITICAL</span></td><td><code>{escape_html_safe(g.get('RuleID',''))}</code></td>"
+        f"<td><code>{escape_html_safe(g.get('File','').replace('/mnt/f/ERP-Audit-Lab/repo/','').replace('/mnt/f/ERP-Audit-Lab/targets/',''))}</code></td>"
+        f"<td>{escape_html_safe(g.get('StartLine',''))}</td><td>{get_secret_solution_html(g.get('RuleID',''), g.get('File',''))}</td></tr>"
         for g in d["gitleaks"][:40]
     ) or "<tr><td colspan='5'>Không phát hiện lộ thông tin bí mật.</td></tr>"
 
@@ -654,7 +767,7 @@ pre {{ background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radi
 .page-break {{ page-break-before: always; }}
 </style></head><body>
 <div class="cover">
-  <h1>BÁO CÁO KIỂM TOÁN BẢO MẬT HỆ THỐNG (AI SECURITY AUDIT v3.5)</h1>
+  <h1>BÁO CÁO KIỂM TOÁN BẢO MẬT HỆ THỐNG (AI SECURITY AUDIT v7.6.0)</h1>
   <div class="sub">Đợt kiểm toán: <b>{d['folder']}</b> &nbsp;|&nbsp; Ngày xuất: <b>{d['generated_at']}</b> &nbsp;|&nbsp; Điểm CIS: <b>{cis_label}</b>{delta_txt}</div>
 </div>
 <div class="kpis">
