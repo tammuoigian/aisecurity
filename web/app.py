@@ -45,6 +45,8 @@ import evidence_signer
 import ai_supply_chain_auditor
 import cbom_pqc_auditor
 import ollama_vram
+import artex_bridge
+import edge_cve_auditor
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -410,12 +412,18 @@ def _scheduler_loop():
                     continue
                 if sc.get("time") != hhmm or sc.get("last_run") == today:
                     continue
-                if sc.get("freq") == "weekly" and int(sc.get("weekday", 6)) != wday:
+                freq = (sc.get("freq") or "weekly").lower()
+                if freq == "tue_sat" and wday not in (1, 5):
+                    continue
+                elif freq == "custom" and wday not in (sc.get("weekdays") or [1, 5]):
+                    continue
+                elif freq == "weekly" and int(sc.get("weekday", 6)) != wday:
                     continue
                 proj = projs.get(sc.get("project_id"))
                 if proj:
                     tag, steps = _build_scan_steps_for_project(proj, sc.get("mode", "quick"), sc.get("audit_model", "qwen3-vl:8b"))
-                    start_job(f"[Lịch định kỳ] {proj['name']}", steps, report_tag=tag)
+                    steps.append(("Edge CVE, Ransomware, Redis & MSSQL Audit", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\edge_cve_auditor.py", "--dir", rf"F:\ERP-Audit-Lab\reports\{tag}"]))
+                    start_job(f"[Lịch 23h T3/T7] {proj['name']}", steps, report_tag=tag)
                     sc["last_run"] = today
                     changed = True
             if changed:
@@ -425,7 +433,7 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.4")
+app = FastAPI(title="AI Security Audit Platform v7.7.0")
 
 LOGIN_HTML = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
@@ -552,7 +560,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.6.1 <span class="badge badge-ssh">Signed Ed25519</span><span class="badge badge-push">AI Supply-Chain &amp; CBOM</span><span class="badge">Auto-VRAM · 23 MCP</span></h1></div>
+  <div><h1>AI Security Audit v7.7.0 <span class="badge badge-ssh">ARTEX Bridge</span><span class="badge badge-push">Edge/Ransom/DB · 23h T3/T7</span><span class="badge">Auto-VRAM · 24 MCP</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -842,44 +850,17 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
             <button class="btn btn-primary" onclick="testNotif()">Test gửi Telegram</button>
           </div>
           <div style="background:#0f172a;padding:12px;border-radius:8px;border:1px solid #1e293b">
-            <h3 style="margin:0 0 10px;font-size:14px;color:#f8fafc">B. Thêm Lịch Quét Định Kỳ</h3>
+            <h3 style="margin:0 0 10px;font-size:14px;color:#f8fafc">B. Thêm Lịch Quét Định Kỳ (Mặc định 23:00 Tối Thứ 3 &amp; Thứ 7)</h3>
             <div class="row">
               <div><label>Dự án</label><select id="scProj"></select></div>
-              <div><label>Chế độ</label><select id="scMode"><option value="quick">Quét nhanh (SAST+CVE+OS)</option><option value="full">Kiểm toán AI sâu</option></select></div>
+              <div><label>Chế độ</label><select id="scMode"><option value="quick">Quét toàn diện (SAST+CVE+OS+Edge/Redis/MSSQL/Ransomware)</option><option value="full">Kiểm toán AI sâu + Tự xả VRAM</option></select></div>
             </div>
             <div class="row">
-              <div><label>Chu kỳ</label><select id="scFreq"><option value="weekly">Hằng tuần (Chủ nhật)</option><option value="daily">Hằng ngày</option></select></div>
-              <div><label>Giờ chạy (HH:MM)</label><input id="scTime" value="02:00"></div>
+              <div><label>Chu kỳ</label><select id="scFreq"><option value="tue_sat" selected>Tối Thứ 3 &amp; Tối Thứ 7 hằng tuần (Khuyến nghị)</option><option value="weekly">Hằng tuần (Chủ nhật)</option><option value="daily">Hằng ngày</option></select></div>
+              <div><label>Giờ chạy (HH:MM)</label><input id="scTime" value="23:00"></div>
             </div>
-            <button class="btn btn-ai" onclick="addSchedule()">+ Thêm lịch quét</button>
-            <div id="scList" style="margin-top:10px;font-size:12px"></div>
-          </div>
-        </div>
-      </details>
-    </div>
-    <div class="card">
-      <details>
-        <summary style="cursor:pointer;font-size:15px;font-weight:700;color:#38bdf8">Lịch Quét Tự Động (Scheduler) &amp; Cảnh Báo Telegram Delta</summary>
-        <div class="row" style="margin-top:14px">
-          <div style="background:#0f172a;padding:12px;border-radius:8px;border:1px solid #1e293b">
-            <h3 style="margin:0 0 10px;font-size:14px;color:#f8fafc">A. Cấu hình Telegram Delta Alert</h3>
-            <label><input type="checkbox" id="tgEnabled" style="width:auto"> Tự động gửi Telegram khi có lỗi mới / CISA KEV / Attack Path / CIS &lt; 80</label>
-            <div style="margin:8px 0"><label>Telegram Bot Token</label><input id="tgToken" type="password" placeholder="Để trống nếu giữ nguyên token cũ"></div>
-            <div style="margin:8px 0"><label>Telegram Chat ID</label><input id="tgChat" placeholder="VD: -100xxxxxxxxxx hoặc 123456789"></div>
-            <button class="btn btn-green" onclick="saveNotif()">Lưu Telegram</button>
-            <button class="btn btn-primary" onclick="testNotif()">Test gửi Telegram</button>
-          </div>
-          <div style="background:#0f172a;padding:12px;border-radius:8px;border:1px solid #1e293b">
-            <h3 style="margin:0 0 10px;font-size:14px;color:#f8fafc">B. Thêm Lịch Quét Định Kỳ</h3>
-            <div class="row">
-              <div><label>Dự án</label><select id="scProj"></select></div>
-              <div><label>Chế độ</label><select id="scMode"><option value="quick">Quét nhanh (SAST+CVE+OS)</option><option value="full">Kiểm toán AI sâu</option></select></div>
-            </div>
-            <div class="row">
-              <div><label>Chu kỳ</label><select id="scFreq"><option value="weekly">Hằng tuần (Chủ nhật)</option><option value="daily">Hằng ngày</option></select></div>
-              <div><label>Giờ chạy (HH:MM)</label><input id="scTime" value="02:00"></div>
-            </div>
-            <button class="btn btn-ai" onclick="addSchedule()">+ Thêm lịch quét</button>
+            <button class="btn btn-ai" onclick="addSchedule()">+ Thêm lịch quét (23:00 T3/T7)</button>
+            <button class="btn btn-primary" style="margin-left:6px" onclick="updateThreatIntelUI()">🔄 Cập nhật Threat Intel (KEV/Trivy/Nuclei)</button>
             <div id="scList" style="margin-top:10px;font-size:12px"></div>
           </div>
         </div>
@@ -952,6 +933,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <button class="btn btn-primary" onclick="exportReport('sbom')">Tải SBOM (CycloneDX JSON)</button>
         <button class="btn btn-primary" onclick="exportReport('sarif')">📋 Tải SARIF 2.1.0</button>
         <button class="btn btn-green" onclick="signAndVerifyReport()">🔏 Ký &amp; Xác minh Ed25519</button>
+        <button class="btn btn-ai" onclick="syncArtexToReport()">🔗 Đồng bộ ARTEX</button>
+        <button class="btn btn-primary" onclick="runEdgeInfraAuditOnReport()">🛡️ Edge/Ransom/DB Audit</button>
         <button class="btn btn-ai" onclick="buildStorylineGraph()">🕸️ Dựng Storyline Dual-Graph</button>
         <button class="btn btn-ai" onclick="runAgenticVerify()">🛡️ AI Verify (Zero-FP)</button>
         <button class="btn btn-primary" onclick="buildDfirTimeline()">🔬 DFIR Super-Timeline</button>
@@ -997,8 +980,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:10px 12px;background:#0f172a;border:1px solid #0284c7;border-radius:8px">
-        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.6.0 Calibration Labs — 12/12 Zero-FP &amp; STRICT_0_LEAKS)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm định tự động 12 động cơ: YARA, TLS Android, Mail, ARTEX, RoE Gate, Evidence Parser, Passive HAR, Plugin Sandbox, OPPLAN, Hostile XSS/Excel Formula, AI Supply-Chain/CBOM và Chữ ký số Ed25519.</span></div>
-        <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống (12/12)</button>
+        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.7.0 Calibration Labs — 14/14 Zero-FP &amp; STRICT_0_LEAKS)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm định tự động 14 động cơ: YARA, TLS Android, Mail, ARTEX Guardrails, RoE Gate, Evidence Parser, Passive HAR, Plugin Sandbox, OPPLAN, Hostile XSS/Excel, AI Supply-Chain/CBOM, Ed25519, ARTEX Bridge &amp; Edge/Ransomware/Redis/MSSQL.</span></div>
+        <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống (14/14)</button>
       </div>
       <div id="calOut" class="hidden" style="margin-bottom:12px"></div>
       <h2>0. Hôm Nay Bạn Muốn Làm Gì? (Chọn nhanh theo Tình huống)</h2>
@@ -2147,6 +2130,32 @@ async function unloadVramNow(){
   setTimeout(()=>{ if(btn) btn.textContent = '🧹 Xả VRAM'; }, 3500);
 }
 
+async function syncArtexToReport(){
+  const folder = document.getElementById('repFolder').value;
+  if(!folder) return alert('Vui lòng chọn đợt báo cáo!');
+  document.getElementById('repContent').innerHTML = '<p style="color:#38bdf8">⏳ Đang đồng bộ findings [ARTEX-VERIFIED] từ /opt/artex (:8787)...</p>';
+  const r = await fetch('/api/artex/sync', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({folder})});
+  const d = await r.json();
+  document.getElementById('repContent').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||d.error||r.status}</p>`;
+  loadReportFiles();
+}
+
+async function runEdgeInfraAuditOnReport(){
+  const folder = document.getElementById('repFolder').value;
+  if(!folder) return alert('Vui lòng chọn đợt báo cáo!');
+  document.getElementById('repContent').innerHTML = '<p style="color:#38bdf8">⏳ Đang kiểm toán Edge CVE (Nginx/IIS), Ransomware Readiness, Redis &amp; MSSQL...</p>';
+  const r = await fetch(`/api/reports/${encodeURIComponent(folder)}/edge-infra-audit`, {method:'POST'});
+  const d = await r.json();
+  document.getElementById('repContent').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
+  loadReportFiles();
+}
+
+async function updateThreatIntelUI(){
+  const r = await fetch('/api/threat-intel/update', {method:'POST'});
+  const d = await r.json();
+  if(d.job_id){ activeJobId = d.job_id; loadJobs(); loadJobLog(d.job_id); }
+}
+
 // ===== v7.5.1 JS: Notion-Style Contextual Hints & Onboarding Checklist =====
 function jumpToTab(name){
   const btn = Array.from(document.querySelectorAll('.nav button')).find(b => (b.getAttribute('onclick')||'').includes("'"+name+"'"));
@@ -2288,6 +2297,9 @@ const NH_CATALOG = [
   {match: el => /exportReport\('sbom'\)/.test(el.getAttribute('onclick')||''), ico:'📦', title:'Tải SBOM CycloneDX JSON', tag:'Supply Chain', tone:'blue', desc:'Xuất danh mục toàn bộ thư viện & gói phần mềm theo chuẩn quốc tế CycloneDX để theo dõi lỗ hổng chuỗi cung ứng.', tip:'Tương thích với Dependency-Track và các chuẩn ISO/SOC2.'},
   {match: el => /exportReport\('sarif'\)/.test(el.getAttribute('onclick')||''), ico:'📋', title:'Xuất chuẩn SARIF 2.1.0', tag:'GitHub / GitLab CI', tone:'blue', desc:'Xuất toàn bộ phát hiện theo chuẩn quốc tế SARIF 2.1.0 để nạp trực tiếp vào GitHub Code Scanning, GitLab, Azure DevOps hoặc VS Code.', tip:'Kết hợp với API /api/ci/gate để chặn merge PR tự động.'},
   {match: el => /signAndVerifyReport\(/.test(el.getAttribute('onclick')||''), ico:'🔏', title:'Ký số & Xác minh Ed25519', tag:'ISO 27001 · Tamper-Proof', tone:'green', desc:'Ký chữ ký số Ed25519 lên SHA-256 của mọi tệp trong đợt báo cáo và kiểm tra toàn vẹn (phát hiện mọi chỉnh sửa dù chỉ 1 byte).', tip:'Dùng khi cần bàn giao hồ sơ kiểm toán chống giả mạo.'},
+  {match: el => /syncArtexToReport\(/.test(el.getAttribute('onclick')||''), ico:'🔗', title:'Đồng bộ Findings từ ARTEX (:8787)', tag:'[ARTEX-VERIFIED]', tone:'purple', desc:'Kéo các phát hiện đã xác minh động từ /opt/artex vào đợt báo cáo hiện tại để nối 4 tầng Storyline Dual-Graph & OWASP ASVS ATT.', tip:'Chỉ đọc (Read-Only), tự động che giấu mật khẩu/token.'},
+  {match: el => /runEdgeInfraAuditOnReport\(/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'Kiểm toán Edge, Ransomware, Redis & MSSQL', tag:'0% Tải · v7.7', tone:'amber', desc:'Phân tích Nginx HTTP/3 2026, hồi quy IIS NemesIIS/IISBleed, sẵn sàng Ransomware (VSS/SMB/DFIR), Redis (redis.conf), MS SQL Server (xp_cmdshell) và PostgreSQL/MongoDB.', tip:'Tự động đồng bộ vào Storyline Dual-Graph & Purple AI.'},
+  {match: el => /updateThreatIntelUI\(/.test(el.getAttribute('onclick')||''), ico:'🔄', title:'Cập nhật Threat Intel (KEV/Trivy/Nuclei)', tag:'1-Click Update', tone:'blue', desc:'Cập nhật đồng bộ danh mục CISA KEV, Trivy CVE DB và Nuclei Templates để luôn bắt kịp các CVE mới nhất vừa công bố.', tip:'Nên bấm trước các đợt quét lớn hoặc để lịch 23:00 T3/T7 tự chạy.'},
   {match: el => /runAiSupplyAuditUI\(/.test(el.getAttribute('onclick')||''), ico:'🤖', title:'Quét AI Supply-Chain & Model', tag:'0 Thực thi · v7.6', tone:'purple', desc:'Quét .cursorrules / CLAUDE.md / .mcp.json tìm Unicode BiDi ẩn & Prompt Injection, kiểm tra tĩnh Pickle backdoor (.pkl/.pt), postinstall độc hại và License GPL/AGPL.', tip:'An toàn tuyệt đối vì chỉ phân tích opcode tĩnh, không load model.'},
   {match: el => /runCbomPqcAuditUI\(/.test(el.getAttribute('onclick')||''), ico:'🔐', title:'Kiểm kê CBOM & Điểm PQC', tag:'Hậu lượng tử · v7.6', tone:'blue', desc:'Kiểm kê toàn bộ thuật toán mật mã trong mã nguồn & cấu hình (MD5/SHA1/DES/TLS1.0 vs AES-256-GCM/TLS1.3/ML-KEM) và chấm điểm PQC 0–100.', tip:'Xuất sẵn file 08c_cbom_pqc.json theo chuẩn CycloneDX 1.6.'},
   {match: el => /buildStorylineGraph\(/.test(el.getAttribute('onclick')||''), ico:'🕸️', title:'Dựng Storyline Dual-Graph', tag:'Cross-Layer', tone:'purple', desc:'Tự động nối chuỗi rủi ro từ Mã nguồn (SAST) → API thực tế (Passive HAR) → Cổng mở/CVE Hạ tầng kèm Playbook cô lập.', tip:'Giúp thấy ngay lỗ hổng nào thực sự tạo thành chuỗi tấn công.'},
@@ -4020,3 +4032,62 @@ async def api_ollama_unload(request: Request):
     """Immediately evict all loaded models from Ollama VRAM (keep_alive=0)."""
     require_auth(request)
     return await asyncio.to_thread(ollama_vram.unload_all_loaded_models, OLLAMA_URL)
+
+
+# =============================================================================
+# v7.7.0 APIs — ARTEX Bridge, Edge/Ransomware/Redis/MSSQL Auditor & Threat Intel
+# =============================================================================
+
+@app.get("/api/artex/status")
+def api_artex_status(request: Request):
+    require_auth(request)
+    cfg = artex_bridge.load_artex_config(WEB_DIR)
+    return artex_bridge.check_artex_health(cfg.get("url", ""), cfg.get("token", ""))
+
+
+@app.post("/api/artex/sync")
+async def api_artex_sync(request: Request):
+    require_auth(request)
+    body = await request.json()
+    folder = (body.get("folder") or "").strip()
+    d = (REPORTS_ROOT / folder).resolve()
+    if not folder or not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    cfg = artex_bridge.load_artex_config(WEB_DIR)
+    url = (body.get("artex_url") or cfg.get("url") or "http://127.0.0.1:8787").strip()
+    token = (body.get("token") or cfg.get("token") or "").strip()
+    if body.get("findings") is not None:
+        res = artex_bridge.normalize_and_save_artex_findings(body["findings"], d, task_id=body.get("task_id", ""), artex_url=url)
+        res["ok"] = True
+    else:
+        res = await asyncio.to_thread(artex_bridge.sync_from_artex_api, d, url, token, str(body.get("task_id") or ""))
+    if not res.get("ok"):
+        raise HTTPException(502, res.get("error", "ARTEX sync failed"))
+    storyline_graph.build_storyline_dual_graph(d)
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.post("/api/reports/{folder}/edge-infra-audit")
+async def api_edge_infra_audit(folder: str, request: Request):
+    require_auth(request)
+    d = (REPORTS_ROOT / folder).resolve()
+    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    res = await asyncio.to_thread(edge_cve_auditor.scan_edge_and_infra, d, d)
+    storyline_graph.build_storyline_dual_graph(d)
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.post("/api/threat-intel/update")
+def api_threat_intel_update(request: Request):
+    require_auth(request)
+    cmd = (
+        "echo '[1/3] Updating Nuclei Templates...' && (command -v nuclei >/dev/null && nuclei -ut -silent || echo 'Nuclei skipped'); "
+        "echo '[2/3] Refreshing Trivy Vulnerability DB...' && (command -v trivy >/dev/null && trivy image --download-db-only --quiet || echo 'Trivy skipped'); "
+        "echo '[3/3] Refreshing CISA KEV Catalog...' && curl -fsSL https://www.cisa.gov/sites/default/files/feeds/known_exploded_vulnerabilities.json -o /tmp/cisa_kev.json 2>/dev/null || "
+        "curl -fsSL https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json -o /mnt/f/ERP-Audit-Lab/web/cisa_kev.json && echo 'THREAT_INTEL_UPDATED_OK'"
+    )
+    jid = start_job("Threat Intel Update (Nuclei + Trivy DB + CISA KEV)", [("Update Threat Intel Feeds", ["wsl", "-u", "root", "bash", "-c", cmd])])
+    return {"ok": True, "job_id": jid}

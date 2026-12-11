@@ -21,7 +21,9 @@ from pathlib import Path
 
 import agentic_verifier as av
 import ai_supply_chain_auditor as asc
+import artex_bridge as axb
 import cbom_pqc_auditor as cbom
+import edge_cve_auditor as eca
 import evidence_parser as ep
 import evidence_signer as esig
 import opplan_orchestrator as opp
@@ -235,10 +237,36 @@ def run_calibration_suite() -> dict:
             v_ok["verified"] is True and v_tamper["verified"] is False and v_tamper["status"] == "TAMPERED_ARTIFACTS",
             f"Signed={v_ok['status']} ({v_ok.get('algorithm')}) | AfterTamper={v_tamper['status']}")
 
+    # 13. ARTEX Read-Only Bridge & Secret Redaction (v7.7.0 Pha 2)
+    with tempfile.TemporaryDirectory(prefix="aisec_ax_") as td:
+        rep = Path(td)
+        ax_res = axb.normalize_and_save_artex_findings(
+            [{"id": "AX-1", "severity": "CRITICAL", "title": "Unauthenticated Redis Port 6379", "target": "10.7.0.5:6379", "evidence": "password=SuperSecret12345"}],
+            rep,
+            task_id="8",
+        )
+        redacted_ok = "SuperSecret12345" not in (rep / "07h_artex_verified_findings.json").read_text("utf-8")
+        rec("CAL-ARTEX-BRIDGE-13", "ARTEX Read-Only Bridge & Secret Redaction",
+            ax_res["summary"]["total_findings"] == 1 and redacted_ok,
+            f"Synced={ax_res['summary']['total_findings']} | SecretRedacted={redacted_ok}")
+
+    # 14. Edge CVE (Nginx 2026/IIS), Ransomware, Redis & MSSQL Auditor (v7.7.0 Pha 4)
+    with tempfile.TemporaryDirectory(prefix="aisec_edge_") as td:
+        p = Path(td)
+        (p / "nginx.conf").write_text("listen 443 quic reuseport;\n# nginx/1.30.2\n", encoding="utf-8")
+        (p / "redis.conf").write_text("bind 0.0.0.0\nprotected-mode no\n", encoding="utf-8")
+        (p / "00_windows_live_audit.md").write_text("xp_cmdshell run_value: 1\nSMB_EVERYONE_FULL\nvssadmin delete shadows /all\n", encoding="utf-8")
+        eres = eca.scan_edge_and_infra(p, p)
+        e_ids = {f["rule_id"] for f in eres["findings"]}
+        expected_e = {"EDGE-NGINX-01", "DB-REDIS-01", "DB-REDIS-02", "DB-REDIS-03", "DB-MSSQL-01", "RANSOM-01", "RANSOM-02"}
+        rec("CAL-EDGE-INFRA-14", "Edge CVE (Nginx/IIS), Ransomware, Redis & MSSQL Auditor",
+            expected_e.issubset(e_ids),
+            f"Detected={sorted(e_ids)}")
+
     passed = sum(1 for c in checks if c["status"] == "PASS")
     all_pass = passed == len(checks)
     return {
-        "version": "7.6.0",
+        "version": "7.7.0",
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "passed": passed,
         "total": len(checks),

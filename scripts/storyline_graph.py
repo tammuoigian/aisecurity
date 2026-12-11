@@ -107,6 +107,24 @@ def build_storyline_dual_graph(folder: Path) -> dict:
         except Exception:
             pass
 
+    # ARTEX Dynamic Verified Findings (v7.7.0)
+    artex_hits = []
+    if (folder / "07h_artex_verified_findings.json").exists():
+        try:
+            d = json.loads((folder / "07h_artex_verified_findings.json").read_text("utf-8", "ignore"))
+            artex_hits = d.get("findings", []) or []
+        except Exception:
+            pass
+
+    # Edge CVE / Ransomware / Redis / MSSQL Findings (v7.7.0)
+    edge_hits = []
+    if (folder / "07i_edge_infra_audit.json").exists():
+        try:
+            d = json.loads((folder / "07i_edge_infra_audit.json").read_text("utf-8", "ignore"))
+            edge_hits = d.get("findings", []) or []
+        except Exception:
+            pass
+
     # 2. Construct Asset Graph (Graph 1: What Exists)
     asset_nodes = [{"id": "HOST_ROOT", "type": "host", "label": f"Target: {target_name}"}]
     asset_edges = []
@@ -159,6 +177,24 @@ def build_storyline_dual_graph(folder: Path) -> dict:
             "label": f"[{ph.get('rule_id','')}] {_esc_mermaid(ph.get('endpoint',''), 34)}"
         })
         asset_edges.append({"from": "HOST_ROOT", "to": nid, "rel": "PASSIVE_FLOW"})
+
+    # ARTEX Dynamic Verified Nodes (v7.7.0)
+    for i, ax in enumerate(artex_hits[:6], 1):
+        nid = _safe_id("ARTEX", ax.get("id", "poc"), i)
+        asset_nodes.append({
+            "id": nid, "type": "artex_verified", "severity": ax.get("severity", "HIGH"),
+            "label": f"[ARTEX] {_esc_mermaid(ax.get('title',''), 36)}"
+        })
+        asset_edges.append({"from": "HOST_ROOT", "to": nid, "rel": "ARTEX_VERIFIED"})
+
+    # Edge / Ransomware / Redis / MSSQL Nodes (v7.7.0)
+    for i, eh in enumerate(edge_hits[:6], 1):
+        nid = _safe_id("EDGE", eh.get("rule_id", "edge"), i)
+        asset_nodes.append({
+            "id": nid, "type": "edge_infra", "severity": eh.get("severity", "HIGH"),
+            "label": f"[{eh.get('rule_id','')}] {_esc_mermaid(eh.get('title',''), 34)}"
+        })
+        asset_edges.append({"from": "HOST_ROOT", "to": nid, "rel": "EDGE_INFRA"})
 
     # 3. Construct Storyline / Exploration Graph (Graph 2: Causal Chains, SentinelOne Storyline style)
     storylines = []
@@ -267,6 +303,36 @@ def build_storyline_dual_graph(folder: Path) -> dict:
             "Lộ PII/Token/Stack Trace hoặc Shadow API trên lưu lượng thật có thể bị lợi dụng để chiếm phiên hoặc khai thác lỗ hổng logic mà WAF bỏ qua.",
             "Áp dụng Virtual Patch tại Nginx/WAF (bổ sung HttpOnly/Secure/SameSite, khóa CORS, ẩn Stack Trace), cập nhật OpenAPI spec và vá đồng bộ ở mã nguồn.",
             anchors or ["HOST_ROOT"],
+        )
+
+    # Storyline G (v7.7.0): ARTEX Dynamic Verified + 4-Layer Chain
+    if artex_hits:
+        hi_ax = [h for h in artex_hits if h.get("severity") in ("CRITICAL", "HIGH")]
+        top_a = hi_ax[0] if hi_ax else artex_hits[0]
+        anchors = [n["id"] for n in asset_nodes if n["type"] == "artex_verified"][:3]
+        anchors += [n["id"] for n in asset_nodes if n["type"] in ("sast", "passive_api", "edge_infra")][:2]
+        add_storyline(
+            "CRITICAL" if any(h.get("severity") == "CRITICAL" for h in artex_hits) else "HIGH",
+            "Chuỗi 4 tầng đã Xác minh Động bởi ARTEX ([ARTEX-VERIFIED])",
+            f"Xác minh thực tế trên {top_a.get('target', target_name)}",
+            f"{len(artex_hits)} phát hiện [ARTEX-VERIFIED] trong 07h_artex_verified_findings.json — tiêu biểu: {top_a.get('title')}",
+            "Lỗ hổng đã được xác minh trực tiếp trong sandbox ARTEX, có khả năng khai thác thực tế cao và cần ưu tiên vá P0.",
+            top_a.get("remediation") or "Áp dụng bản vá ngay lập tức, bật Virtual Patch trên WAF và chạy kiểm thử xác nhận lại qua ARTEX.",
+            anchors or ["HOST_ROOT"],
+        )
+
+    # Storyline H (v7.7.0): Edge CVE / Ransomware Readiness / Redis / MSSQL
+    if edge_hits:
+        hi_ed = [h for h in edge_hits if h.get("severity") in ("CRITICAL", "HIGH")]
+        top_e = hi_ed[0] if hi_ed else edge_hits[0]
+        add_storyline(
+            "CRITICAL" if any(h.get("severity") == "CRITICAL" for h in edge_hits) else "HIGH",
+            "Rủi ro Hạ tầng Biên, Cơ sở dữ liệu & Sẵn sàng Chống Ransomware (Nginx/IIS/Redis/MSSQL/VSS)",
+            f"Hạ tầng máy chủ {target_name}",
+            f"{len(edge_hits)} phát hiện trong 07i_edge_infra_audit.json — tiêu biểu: [{top_e.get('rule_id')}] {top_e.get('title')}",
+            "Nguy cơ lây lan Ransomware qua SMB/VSS, RCE qua Redis/MSSQL xp_cmdshell hoặc lỗi dịch vụ biên Nginx/IIS.",
+            top_e.get("remediation") or "Siết Firewall, bật requirepass/ACL Redis, tắt xp_cmdshell MSSQL, khóa quyền SMB Everyone và cập nhật bản vá OS/Nginx.",
+            [n["id"] for n in asset_nodes if n["type"] == "edge_infra"][:4] or ["HOST_ROOT"],
         )
 
     # 4. Build Mermaid Dual-Graph Markdown

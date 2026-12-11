@@ -1,0 +1,8 @@
+id: PLUGIN-IIS-NEMESIIS-BLEED-2026
+title: Dấu hiệu thăm dò NemesIIS (URL > 260 ký tự / Unicode) hoặc Multi-Range IISBleed trong HTTP Traffic
+severity: HIGH
+asvs_chapter: V5
+control_id: V5.3
+target_field: url
+pattern: '(?:%e2%80%a8|%e2%80%a9|%e2%80%9c|%e2%80%9d|/\(S\([^)]+\)\)/.*\.\.)'
+remediation: Xác nhận máy chủ IIS đã cài bản vá .NET Framework & http.sys tháng 12/2026, bật rule WAF chặn path traversal/cookieless session bất thường và xoay vòng machineKey.

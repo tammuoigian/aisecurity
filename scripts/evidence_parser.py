@@ -273,6 +273,50 @@ def parse_report_folder(folder: Path, write_artifact: bool = True) -> Dict[str, 
         except Exception:
             pass
 
+    # 8b. ARTEX Dynamic Verified Findings (07h_artex_verified_findings.json — v7.7.0)
+    ax_file = folder / "07h_artex_verified_findings.json"
+    if ax_file.exists():
+        sources_scanned.append("artex")
+        txt = ax_file.read_text("utf-8", errors="ignore")
+        raw_bytes += len(txt.encode("utf-8", errors="ignore"))
+        try:
+            ax = json.loads(txt)
+            for hit in ax.get("findings", []) or []:
+                add_finding(
+                    "artex",
+                    hit.get("severity", "HIGH"),
+                    hit.get("asvs_chapter", "V14"),
+                    hit.get("control_id", "V14.3"),
+                    f"[ARTEX-VERIFIED] {hit.get('title', '')}",
+                    hit.get("target", ""),
+                    hit.get("evidence", ""),
+                    hit.get("cwe", ""),
+                )
+        except Exception:
+            pass
+
+    # 8c. Edge CVE, Ransomware, Redis & MSSQL Auditor (07i_edge_infra_audit.json — v7.7.0)
+    ed_file = folder / "07i_edge_infra_audit.json"
+    if ed_file.exists():
+        sources_scanned.append("edge_infra")
+        txt = ed_file.read_text("utf-8", errors="ignore")
+        raw_bytes += len(txt.encode("utf-8", errors="ignore"))
+        try:
+            ed = json.loads(txt)
+            for hit in ed.get("findings", []) or []:
+                add_finding(
+                    "edge_infra",
+                    hit.get("severity", "HIGH"),
+                    hit.get("asvs_chapter", "V14"),
+                    hit.get("control_id", "V14.3"),
+                    f"[{hit.get('rule_id', 'EDGE')}] {hit.get('title', '')}",
+                    hit.get("location", ""),
+                    hit.get("evidence", ""),
+                    hit.get("cwe", ""),
+                )
+        except Exception:
+            pass
+
     # 9. Live OS / DFIR Indicators
     for lfn in ("00_live_system_audit.md", "00_windows_live_audit.md"):
         lf = folder / lfn

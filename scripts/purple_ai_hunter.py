@@ -123,6 +123,30 @@ def _build_folder_digest(folder: Path) -> str:
         except Exception:
             pass
 
+    # 10. ARTEX Dynamic Verified Findings (v7.7.0)
+    ax_file = folder / "07h_artex_verified_findings.json"
+    if ax_file.exists():
+        try:
+            ax = json.loads(ax_file.read_text("utf-8", "ignore"))
+            af = ax.get("findings", []) or []
+            if af:
+                sample = [f"[{x.get('severity')}][ARTEX-VERIFIED] {x.get('title')}@{x.get('target')}" for x in af[:5]]
+                parts.append(f"- ARTEX Verified Findings: {len(af)} phát hiện — VD: {'; '.join(sample)}")
+        except Exception:
+            pass
+
+    # 11. Edge CVE / Ransomware / Redis / MSSQL Auditor (v7.7.0)
+    ed_file = folder / "07i_edge_infra_audit.json"
+    if ed_file.exists():
+        try:
+            ed = json.loads(ed_file.read_text("utf-8", "ignore"))
+            ef = ed.get("findings", []) or []
+            if ef:
+                sample = [f"[{x.get('severity')}][{x.get('rule_id')}] {x.get('title')}" for x in ef[:5]]
+                parts.append(f"- Edge/Ransomware/Redis/MSSQL Auditor: {len(ef)} phát hiện — VD: {'; '.join(sample)}")
+        except Exception:
+            pass
+
     return "\n".join(parts)
 
 

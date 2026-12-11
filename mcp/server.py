@@ -1,5 +1,5 @@
 """
-mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v7.6.0)
+mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v7.7.0)
 Connects Claude Code, Antigravity, Codex, OpenCode, Cursor, Windsurf, Cline, Freebuf/Cherry Studio
 directly to your 100% On-Premise AI Security Audit server (Port 2810).
 
@@ -291,6 +291,12 @@ def aisec_verify_evidence_bundle(folder: str, sign_if_missing: bool = False) -> 
     if sign_if_missing:
         _api("POST", f"/api/reports/{urllib.parse.quote(folder)}/sign", {})
     return _api("GET", f"/api/reports/{urllib.parse.quote(folder)}/verify-signature")
+
+
+@mcp.tool()
+def aisec_sync_artex_findings(folder: str, task_id: str = "", artex_url: str = "") -> dict:
+    """Sync verified dynamic findings ([ARTEX-VERIFIED]) read-only from /opt/artex into an AI Security Audit report folder and rebuild the 4-layer Storyline Dual-Graph (v7.7.0)."""
+    return _api("POST", "/api/artex/sync", {"folder": folder, "task_id": task_id, "artex_url": artex_url}, timeout=45)
 
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
