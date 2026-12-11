@@ -44,6 +44,7 @@ import plugin_store
 import evidence_signer
 import ai_supply_chain_auditor
 import cbom_pqc_auditor
+import ollama_vram
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -281,10 +282,12 @@ def start_job(title: str, steps: list, start_from: int = 0, report_tag: str = ""
             JOBS[jid]["finished"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             JOBS[jid]["finished_ts"] = time.time()
             save_jobs_store()
-            if rc == 0 and report_tag:
-                notify_scan_complete(title, report_tag)
-            if rc == 0 and report_tag:
-                notify_scan_complete(title, report_tag)
+            # Auto-release 100% Ollama VRAM immediately after any AI job ends (v7.6.1)
+            if any("AI" in sn or "Ollama" in sn or "Patch-Diff" in sn for sn, _ in steps):
+                try:
+                    ollama_vram.unload_all_loaded_models(OLLAMA_URL)
+                except Exception:
+                    pass
             if rc == 0 and report_tag:
                 notify_scan_complete(title, report_tag)
     threading.Thread(target=runner, daemon=True).start()
@@ -549,8 +552,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.6.0 <span class="badge badge-ssh">Signed Ed25519</span><span class="badge badge-push">AI Supply-Chain &amp; CBOM</span><span class="badge">SARIF · 23 MCP</span></h1></div>
-  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
+  <div><h1>AI Security Audit v7.6.1 <span class="badge badge-ssh">Signed Ed25519</span><span class="badge badge-push">AI Supply-Chain &amp; CBOM</span><span class="badge">Auto-VRAM · 23 MCP</span></h1></div>
+  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
   <button class="active" onclick="showTab('projects',this)">1. Dự án &amp; Quét</button>
@@ -2130,6 +2133,20 @@ async function runCbomPqcAuditUI(){
   document.getElementById('supResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
 }
 
+async function unloadVramNow(){
+  const btn = document.getElementById('unloadVramBtn');
+  if(btn) btn.textContent = '⏳ Đang xả...';
+  try {
+    const r = await fetch('/api/ollama/unload', {method:'POST'});
+    const d = await r.json();
+    if(btn) btn.textContent = d.unloaded && d.unloaded.length ? `✅ Đã xả (${d.unloaded.length})` : '✅ VRAM Trống';
+    if(typeof loadTelemetry === 'function') setTimeout(loadTelemetry, 800);
+  } catch(e){
+    if(btn) btn.textContent = '❌ Lỗi xả VRAM';
+  }
+  setTimeout(()=>{ if(btn) btn.textContent = '🧹 Xả VRAM'; }, 3500);
+}
+
 // ===== v7.5.1 JS: Notion-Style Contextual Hints & Onboarding Checklist =====
 function jumpToTab(name){
   const btn = Array.from(document.querySelectorAll('.nav button')).find(b => (b.getAttribute('onclick')||'').includes("'"+name+"'"));
@@ -2240,7 +2257,8 @@ const NH_CATALOG = [
 
   // Header Controls
   {match: el => el.id === 'hintGlobalBtn', ico:'💡', title:'Bật / Tắt Gợi ý kiểu Notion', tag:'Tùy chọn cá nhân', tone:'blue', desc:'Bật hoặc ẩn toàn bộ khung Callout, Checklist người mới và Hover Hint trên cả 10 Tab.', tip:'Trạng thái được lưu tự động trên trình duyệt của bạn.'},
-  {match: el => el.id === 'gpuPill', ico:'🎮', title:'Trạng thái GPU VRAM trực tiếp', tag:'Ollama Local', tone:'green', desc:'Hiển thị mức sử dụng GPU/VRAM thực tế của máy chủ 10.7.0.19 khi chạy model AI cục bộ.', tip:'Model < 8GB (như qwen3-vl:8b) chạy 100% GPU siêu nhanh.'},
+  {match: el => el.id === 'gpuPill', ico:'🎮', title:'Trạng thái GPU VRAM trực tiếp', tag:'Ollama Local', tone:'green', desc:'Hiển thị mức sử dụng GPU/VRAM thực tế của máy chủ 10.7.0.19 khi chạy model AI cục bộ.', tip:'Mọi tác vụ AI v7.6.1 đều tự động trả 100% VRAM ngay khi chạy xong (keep_alive=0).'},
+  {match: el => el.id === 'unloadVramBtn', ico:'🧹', title:'Giải phóng 100% GPU VRAM ngay lập tức', tag:'keep_alive=0', tone:'green', desc:'Gửi lệnh keep_alive=0 tới Ollama để gỡ ngay toàn bộ model đang nằm trong VRAM, nhường 100% GPU cho hệ thống khác.', tip:'Hữu ích khi cần dùng GPU ngay cho DipPlay Studio / AI Vocal Studio.'},
 
   // Tab 1 Buttons (Static + Dynamic Project Rows)
   {match: el => /openProjectModal|Tạo dự án mới/.test((el.getAttribute('onclick')||'') + el.textContent), ico:'➕', title:'Tạo dự án / Máy chủ mới', tag:'Bước 1', tone:'blue', desc:'Hỗ trợ 5 cách nạp nguồn: 1-Line Local Push (<3s), Upload ZIP, Git Clone, Thư mục Local và Agentless SSH.', tip:'Với Agentless SSH, để trống ô đường dẫn để tự dò toàn bộ OS/DB/Code.'},
@@ -3163,7 +3181,7 @@ async def api_patch_diff(request: Request):
     py_code = (
         f"import json, re, urllib.request; from pathlib import Path; "
         f"diff = Path(r'{diff_file}').read_text(encoding='utf-8', errors='ignore'); "
-        f"payload = {{'model':'{model}','stream':False,'options':{{'temperature':0.1,'num_ctx':16384}},'messages':["
+        f"payload = {{'model':'{model}','stream':False,'keep_alive':0,'options':{{'temperature':0.1,'num_ctx':16384}},'messages':["
         f"{{'role':'system','content':'Ban la Chuyen gia Patch-Diff & Variant Analysis. Phan tich Security Regression va Variant Analysis bang tieng Viet, kem de xuat sua code & ModSecurity rule.'}},"
         f"{{'role':'user','content':'Phan tich ban diff sau:\\n```diff\\n'+diff[:26000]+'\\n```'}}]}}; "
         f"req = urllib.request.Request('{OLLAMA_URL}/api/chat', data=json.dumps(payload).encode(), headers={{'Content-Type':'application/json'}}, method='POST'); "
@@ -3427,7 +3445,7 @@ async def api_katana_scan(request: Request):
             f"import json, re, urllib.request; from pathlib import Path; "
             f"rep = Path(r'F:\\ERP-Audit-Lab\\reports\\{tag}'); "
             f"surf = (rep / '07_web_surface_katana.md').read_text(encoding='utf-8', errors='ignore'); "
-            f"payload = {{'model':'{k_model}','stream':False,'options':{{'temperature':0.1,'num_ctx':16384}},'messages':["
+            f"payload = {{'model':'{k_model}','stream':False,'keep_alive':0,'options':{{'temperature':0.1,'num_ctx':16384}},'messages':["
             f"{{'role':'system','content':'Ban la Chuyen gia AppSec. Phan tich danh sach endpoint & fingerprint tu Katana/httpx de chi ra Shadow API, duong dan quan tri/nhay cam lo ra ngoai, thieu security header, va de xuat hardening/ModSecurity rule bang tieng Viet.'}},"
             f"{{'role':'user','content':surf[:24000]}}]}}; "
             f"req = urllib.request.Request('{OLLAMA_URL}/api/chat', data=json.dumps(payload).encode(), headers={{'Content-Type':'application/json'}}, method='POST'); "
@@ -3483,6 +3501,7 @@ def api_stop_job(jid: str, request: Request):
     j["status"] = "FAILED"
     j["finished"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     j["finished_ts"] = time.time()
+    threading.Thread(target=ollama_vram.unload_all_loaded_models, args=(OLLAMA_URL,), daemon=True).start()
     save_jobs_store()
     return {"ok": True}
 
@@ -3994,3 +4013,10 @@ async def api_ci_gate(request: Request):
         "thresholds": {"max_critical": max_crit, "max_high": max_high},
         "reason": "Đạt ngưỡng an toàn CI/CD." if passed else f"Vượt ngưỡng CI/CD (CRITICAL={crit}>{max_crit} hoặc HIGH={high}>{max_high}).",
     }
+
+
+@app.post("/api/ollama/unload")
+async def api_ollama_unload(request: Request):
+    """Immediately evict all loaded models from Ollama VRAM (keep_alive=0)."""
+    require_auth(request)
+    return await asyncio.to_thread(ollama_vram.unload_all_loaded_models, OLLAMA_URL)

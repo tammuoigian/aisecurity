@@ -7,6 +7,7 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
+import ollama_vram
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 AUDIT_MODEL = os.environ.get("AUDIT_MODEL", "qwen3-vl:8b")
@@ -25,7 +26,7 @@ def redact(text: str) -> str:
         text = pat.sub(rep, text)
     return text
 
-def call_ollama(model: str, system_prompt: str, user_prompt: str, timeout: int = 360) -> str:
+def call_ollama(model: str, system_prompt: str, user_prompt: str, timeout: int = 360, keep_alive: object = "2m") -> str:
     payload = {
         "model": model,
         "messages": [
@@ -33,6 +34,7 @@ def call_ollama(model: str, system_prompt: str, user_prompt: str, timeout: int =
             {"role": "user", "content": user_prompt},
         ],
         "stream": False,
+        "keep_alive": keep_alive,
         "options": {"temperature": 0.1, "num_ctx": 16384},
     }
     req = urllib.request.Request(
@@ -413,7 +415,7 @@ def run_system_audit(repo_dir: Path, report_dir: Path):
         "3) **Giải pháp khắc phục & lệnh Hardening cụ thể (Solutions)** theo lộ trình ưu tiên P0 -> P1 -> P2."
     )
     user_prompt = f"### Hiện trạng hệ thống thực tế:\n{snap_txt}\n\n### Kết quả Semgrep SAST:\n{semgrep_sum[:3000]}"
-    res = call_ollama(AUDIT_MODEL, sys_prompt, user_prompt, timeout=900)
+    res = call_ollama(AUDIT_MODEL, sys_prompt, user_prompt, timeout=900, keep_alive=0)
     out_md = report_dir / "05_ai_deep_audit_report.md"
     out_md.write_text(
         f"# Báo Cáo AI CIS & MITRE System Security Audit v3.0 (100% On-Premise)\n\n- **Model:** `{AUDIT_MODEL}`\n\n---\n\n{res}\n",
@@ -437,12 +439,18 @@ def main():
     repo_dir = Path(args.repo)
     report_dir = Path(args.reports)
     report_dir.mkdir(parents=True, exist_ok=True)
-    if args.mode == "full":
-        run_full_audit(repo_dir, report_dir)
-    elif args.mode == "system":
-        run_system_audit(repo_dir, report_dir)
-    else:
-        run_patch_diff_audit(repo_dir, report_dir, args.old_ref, args.new_ref)
+    try:
+        if args.mode == "full":
+            run_full_audit(repo_dir, report_dir)
+        elif args.mode == "system":
+            run_system_audit(repo_dir, report_dir)
+        else:
+            run_patch_diff_audit(repo_dir, report_dir, args.old_ref, args.new_ref)
+    finally:
+        # Immediately release 100% GPU VRAM back to Ollama & sibling systems (v7.6.1)
+        for _m in {AUDIT_MODEL, CRITIC_MODEL}:
+            ollama_vram.unload_model(_m, OLLAMA_URL)
+        print("[AI-Auditor v7.6.1] VRAM released (keep_alive=0).", flush=True)
 
 if __name__ == "__main__":
     main()

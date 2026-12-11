@@ -13,6 +13,7 @@ import re
 import urllib.request
 from datetime import datetime
 from pathlib import Path
+import ollama_vram
 
 OLLAMA_DEFAULT = "http://127.0.0.1:11434"
 
@@ -167,6 +168,7 @@ def run_purple_ai_hunt(
             {"role": "user", "content": prompt + no_think_suffix},
         ],
         "stream": False,
+        "keep_alive": 0,
         "options": {"temperature": 0.15, "num_ctx": 6144, "num_predict": 1400},
     }
     if "qwen3" in model.lower():
@@ -178,8 +180,12 @@ def run_purple_ai_hunt(
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        raw = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            raw = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    finally:
+        # Guarantee 100% VRAM release even on timeout/error (v7.6.1)
+        ollama_vram.unload_model(model, ollama_url=ollama_url)
     msg = raw.get("message") or {}
     content = msg.get("content") or raw.get("response") or ""
     answer = re.sub(r"<think>[\s\S]*?</think>", "", content, flags=re.I).strip()

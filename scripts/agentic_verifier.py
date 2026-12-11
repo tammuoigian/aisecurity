@@ -19,6 +19,7 @@ import re
 import urllib.request
 from datetime import datetime
 from pathlib import Path
+import ollama_vram
 
 OLLAMA_DEFAULT = "http://127.0.0.1:11434"
 MAX_TURNS_PER_FINDING = 5
@@ -77,6 +78,7 @@ def _ollama_generate(prompt: str, model: str, ollama_url: str = OLLAMA_DEFAULT, 
         "model": model,
         "prompt": prompt,
         "stream": False,
+        "keep_alive": "2m",
         "options": {"temperature": 0.1, "num_ctx": 8192},
     }).encode("utf-8")
     req = urllib.request.Request(
@@ -224,6 +226,10 @@ def verify_report_folder(
 
         stats[parsed["verdict"]] = stats.get(parsed["verdict"], 0) + 1
         verified_items.append({**item, **parsed})
+
+    if not dry_run and verified_items:
+        # Immediately return 100% GPU VRAM after verification batch completes (v7.6.1)
+        ollama_vram.unload_model(model, ollama_url=ollama_url)
 
     out_data = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
