@@ -2602,7 +2602,9 @@ try {{
 
 @app.post("/api/push-source")
 async def api_push_source(request: Request, token: str = "", name: str = "local-source", mode: str = "quick"):
-    verify_collector_token(token)
+    api_key = (request.headers.get("X-API-Key") or "").strip()
+    if not (api_key and AUTH_CFG.get("mcp_api_key") and hmac.compare_digest(api_key, AUTH_CFG["mcp_api_key"])):
+        verify_collector_token(token)
     raw_zip = await request.body()
     if not raw_zip or len(raw_zip) > 80 * 1024 * 1024:
         raise HTTPException(400, "Empty or oversized ZIP payload (max 80 MB)")
