@@ -1,5 +1,5 @@
 """
-mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v7.7.0)
+mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v7.8.0)
 Connects Claude Code, Antigravity, Codex, OpenCode, Cursor, Windsurf, Cline, Freebuf/Cherry Studio
 directly to your 100% On-Premise AI Security Audit server (Port 2810).
 
@@ -8,11 +8,15 @@ Environment variables:
   AISEC_API_KEY  MCP API Key from web/auth.json ("mcp_api_key")
 """
 import argparse
+import io
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
+from pathlib import Path
 from typing import Optional
 
 try:
@@ -297,6 +301,72 @@ def aisec_verify_evidence_bundle(folder: str, sign_if_missing: bool = False) -> 
 def aisec_sync_artex_findings(folder: str, task_id: str = "", artex_url: str = "") -> dict:
     """Sync verified dynamic findings ([ARTEX-VERIFIED]) read-only from /opt/artex into an AI Security Audit report folder and rebuild the 4-layer Storyline Dual-Graph (v7.7.0)."""
     return _api("POST", "/api/artex/sync", {"folder": folder, "task_id": task_id, "artex_url": artex_url}, timeout=45)
+
+
+@mcp.tool()
+def aisec_scan_local_dir(
+    local_path: str,
+    project_name: str = "",
+    mode: str = "quick",
+    audit_model: str = "deepseek-v4-pro-9b-32k:latest",
+) -> dict:
+    """One-command audit for ANY local source directory (v7.8.0): cleanly zips source code (excluding .git/node_modules/dist/binaries), pushes to the On-Premise Audit server (/api/push-source), and starts a quick or full security scan immediately."""
+    p = Path(local_path).expanduser().resolve()
+    if not p.exists() or not p.is_dir():
+        return {"error": f"Local directory not found: {local_path}"}
+    skip_dirs = {".git", "node_modules", ".next", "dist", "build", "venv", ".venv", "web-venv", "__pycache__", "vendor", "bin", "obj", "target", ".idea", ".vs"}
+    skip_ext = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".mp4", ".mov", ".avi", ".mp3", ".wav", ".pdf", ".zip", ".tar", ".gz", ".7z", ".rar", ".exe", ".pdb", ".iso", ".woff", ".woff2", ".ttf"}
+
+    buf = io.BytesIO()
+    files_packed = 0
+    total_bytes = 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for root, dirs, files in os.walk(p):
+            dirs[:] = [d for d in dirs if d not in skip_dirs]
+            for fn in files:
+                fp = Path(root) / fn
+                if fp.suffix.lower() in skip_ext:
+                    continue
+                try:
+                    sz = fp.stat().st_size
+                except OSError:
+                    continue
+                if sz > 4 * 1024 * 1024 or (total_bytes + sz) > 45 * 1024 * 1024 or files_packed >= 6000:
+                    continue
+                rel = str(fp.relative_to(p)).replace("\\", "/")
+                try:
+                    zf.write(fp, arcname=rel)
+                    files_packed += 1
+                    total_bytes += sz
+                except Exception:
+                    continue
+    if files_packed == 0:
+        return {"error": f"No eligible source files found in {p}"}
+
+    info = _api("GET", "/api/collector-info")
+    tok = info.get("token") or ""
+    if not tok:
+        return {"error": f"Unable to obtain collector token from {AISEC_URL}: {info}"}
+
+    pname = (project_name or p.name or "local-project").strip()
+    qs = urllib.parse.urlencode({"token": tok, "name": pname, "mode": mode, "audit_model": audit_model})
+    url = f"{AISEC_URL}/api/push-source?{qs}"
+    req = urllib.request.Request(
+        url,
+        data=buf.getvalue(),
+        headers={"Content-Type": "application/zip", "X-API-Key": AISEC_API_KEY},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            out = json.loads(resp.read().decode("utf-8", errors="replace"))
+        out["files_packed"] = files_packed
+        out["archive_kb"] = round(len(buf.getvalue()) / 1024.0, 1)
+        return out
+    except urllib.error.HTTPError as e:
+        return {"error": f"HTTP {e.code}: {e.read().decode('utf-8', errors='replace')[:400]}"}
+    except Exception as ex:
+        return {"error": f"{type(ex).__name__}: {ex}"}
 
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")

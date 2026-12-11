@@ -1,9 +1,9 @@
 ---
 name: ai-security-audit
-description: Defensive White-Box, Grey-Box, Passive HAR/Log, and On-Premise Infrastructure Security Audit skill powered by AI Security Audit Platform (v7.5.1) & mcp-aisecurityaudit (20 MCP Tools). Use when auditing codebases, servers, containers, web surfaces, HAR/Nginx logs, OpenAPI specs, git diffs, CVEs/SBOMs, or OWASP LLM/MCP systems with zero source-code leakage.
+description: Defensive White-Box, Grey-Box, Passive HAR/Log, LAN Subnet Drift, and On-Premise Infrastructure Security Audit skill powered by AI Security Audit Platform (v7.8.0) & mcp-aisecurityaudit (25 MCP Tools). Use when auditing any local source folder, servers, containers, web surfaces, HAR/Nginx logs, OpenAPI specs, git diffs, CVEs/SBOMs, CBOM/PQC, or OWASP LLM/MCP systems with zero source-code leakage.
 ---
 
-# AI Security Audit Skill (v7.5.1 — RoE Gate · ATT · Passive HAR · OPPLAN · 20 MCP Tools)
+# AI Security Audit Skill (v7.8.0 — 25 MCP Tools · 1-Command Local Dir Scan · Auto-VRAM · ARTEX Bridge)
 
 Use this skill to perform **100% defensive, evidence-based security audits** across application source code, Linux/Windows servers, Docker containers, external web surfaces, production HTTP traffic (`.har` / Nginx JSON / OpenAPI), and AI/LLM/MCP systems — directly through the **`mcp-aisecurityaudit`** MCP server (20 tools) or via manual white-box methodology when offline.
 
@@ -11,7 +11,21 @@ Use this skill to perform **100% defensive, evidence-based security audits** acr
 
 ---
 
-## 6-Phase Audit Workflow (`v7.5.1`)
+## Spec: 1-Command Audit for ANY Local Folder (`aisec_scan_local_dir`)
+
+Whenever the user points to **any local project directory** (e.g., `"Quét thư mục D:\2026\DIPNET-Staging giúp tôi"`):
+1. Call `aisec_scan_local_dir(local_path=..., project_name=..., mode="quick", audit_model="deepseek-v4-pro-9b-32k:latest")` (use `mode="full"` when the user asks for deep AI reasoning).
+2. Poll progress with `aisec_job_status(job_id)` until `COMPLETED`.
+3. Optionally run `aisec_ai_supply_chain_audit(project_id)` (BiDi Trojan Source, Pickle backdoors, malicious `postinstall`, Copyleft licenses) and `aisec_cbom_pqc_audit(project_id)` (CycloneDX CBOM & PQC Score).
+4. Summarize verified findings via `aisec_get_report_summary(report_tag)` and sign with `aisec_verify_evidence_bundle(report_tag, sign_if_missing=True)`.
+
+## Role Split: AI Security Audit (`:2810`) vs ARTEX (`:8787`)
+- **AI Security Audit (`:2810`)**: Fast deterministic scanning (30–90s) for `10.7.0.0/24` LAN Subnet Drift (scheduled 23:00 Tue/Sat), SAST/Trivy/Gitleaks/YARA, Passive HAR (0% Production load), Edge CVE/Ransomware/Redis/MSSQL, CBOM/PQC, AI Supply-Chain, and PDF/Excel/SARIF/Ed25519 reports. Always auto-releases 100% Ollama VRAM (`keep_alive=0`).
+- **ARTEX (`:8787`)**: Narrow, targeted dynamic verification on **1 specific endpoint/service** (e.g. testing a suspected IDOR or interactive Shared Browser flow), then pull results into `:2810` via `aisec_sync_artex_findings(folder)`.
+
+---
+
+## 6-Phase Audit Workflow (`v7.8.0`)
 
 Follow these phases in order (CTEM + PentestGPT ATT + Decepticon OPPLAN/RoE + Yakit Passive):
 

@@ -47,6 +47,7 @@ import cbom_pqc_auditor
 import ollama_vram
 import artex_bridge
 import edge_cve_auditor
+import subnet_lan_auditor
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -419,6 +420,28 @@ def _scheduler_loop():
                     continue
                 elif freq == "weekly" and int(sc.get("weekday", 6)) != wday:
                     continue
+                if sc.get("mode") == "subnet" or sc.get("project_id") == "lan-subnet-10-7-0-0-24":
+                    cidr = sc.get("cidr") or "10.7.0.0/24"
+                    tag = f"{now.strftime('%Y-%m-%d_%H%M')}_lan_{re.sub(r'[^0-9a-zA-Z]+', '_', cidr)}"
+                    out_d = REPORTS_ROOT / tag
+                    base_f = WEB_DIR / f"lan_baseline_{re.sub(r'[^0-9a-zA-Z]+', '_', cidr)}.json"
+                    def _run_lan(_cidr=cidr, _out=out_d, _bf=base_f, _tag=tag):
+                        res = subnet_lan_auditor.run_subnet_audit(_cidr, _out, _bf)
+                        evidence_signer.sign_report_folder(_out, KEYS_DIR, signer="aisec-v7.8:scheduler")
+                        sm = res["summary"]
+                        msg = (
+                            f"<b>[AI Security Audit v7.8 — Lịch 23h T3/T7]</b>\n"
+                            f"🌐 Dải mạng: <code>{_cidr}</code>\n"
+                            f"• Máy hoạt động: <b>{sm['hosts_alive']}</b> | Tổng cổng mở: <b>{sm['total_open_ports']}</b>\n"
+                            f"• Biến động (Drift): <b>+{sm['new_hosts_count']} máy mới</b>, <b>+{sm['new_ports_count']} cổng mới mở</b>\n"
+                            f"• Cổng nhạy cảm (DB/Redis/SMB/RDP): <b>{sm['risky_exposures_count']}</b> | TLS sắp hết hạn: <b>{sm['tls_expiring_count']}</b>\n"
+                            f"• Chữ ký số: <b>Ed25519 VERIFIED</b> | Thư mục: <code>{_tag}</code>"
+                        )
+                        send_telegram_msg(msg)
+                    threading.Thread(target=_run_lan, daemon=True).start()
+                    sc["last_run"] = today
+                    changed = True
+                    continue
                 proj = projs.get(sc.get("project_id"))
                 if proj:
                     tag, steps = _build_scan_steps_for_project(proj, sc.get("mode", "quick"), sc.get("audit_model", "qwen3-vl:8b"))
@@ -433,7 +456,7 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.7.0")
+app = FastAPI(title="AI Security Audit Platform v7.8.0")
 
 LOGIN_HTML = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
@@ -560,7 +583,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.7.0 <span class="badge badge-ssh">ARTEX Bridge</span><span class="badge badge-push">Edge/Ransom/DB · 23h T3/T7</span><span class="badge">Auto-VRAM · 24 MCP</span></h1></div>
+  <div><h1>AI Security Audit v7.8.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -860,7 +883,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
               <div><label>Giờ chạy (HH:MM)</label><input id="scTime" value="23:00"></div>
             </div>
             <button class="btn btn-ai" onclick="addSchedule()">+ Thêm lịch quét (23:00 T3/T7)</button>
-            <button class="btn btn-primary" style="margin-left:6px" onclick="updateThreatIntelUI()">🔄 Cập nhật Threat Intel (KEV/Trivy/Nuclei)</button>
+            <button class="btn btn-green" style="margin-left:6px" onclick="runLanSubnetNow()">🌐 Quét ngay dải 10.7.0.0/24</button>
+            <button class="btn btn-primary" style="margin-left:6px" onclick="updateThreatIntelUI()">🔄 Cập nhật Threat Intel</button>
             <div id="scList" style="margin-top:10px;font-size:12px"></div>
           </div>
         </div>
@@ -1019,7 +1043,9 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       <table>
         <thead><tr><th>Model AI thực tế (Ollama Local)</th><th>Dung lượng</th><th>Cách chạy trên RTX 3050 (8GB) + 32GB RAM</th><th>Khuyến nghị sử dụng</th></tr></thead>
         <tbody>
-          <tr><td><code>qwen3-vl:8b</code></td><td>6.2 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh</td><td><b>Mặc định hằng ngày</b> cho Kiểm toán sâu, 1-Line Push Audit &amp; Katana AI</td></tr>
+          <tr><td><code>deepseek-v4-pro-9b-32k:latest</code></td><td>6.0 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh · 32K ctx</td><td><b>Khuyến nghị mới (v7.8):</b> Cửa sổ ngữ cảnh 32K, đọc báo cáo dài &amp; code cực sâu trên 8 GB VRAM</td></tr>
+          <tr><td><code>deepseek-v4-pro-9b:latest</code></td><td>6.0 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh</td><td>Bản tiêu chuẩn DeepSeek 9B tối ưu tốc độ trên GPU 8 GB</td></tr>
+          <tr><td><code>qwen3-vl:8b</code></td><td>5.8 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh</td><td><b>Mặc định hằng ngày</b> cho Kiểm toán sâu, Purple AI &amp; Katana AI</td></tr>
           <tr><td><code>qwen2.5vl:7b</code></td><td>6.0 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh</td><td>Model nhẹ dự phòng, phản hồi tức thì</td></tr>
           <tr><td><code>deepseek-r1:14b</code></td><td>9.0 GB</td><td><b>~75% GPU + ~25% RAM</b> — Khá nhanh</td><td><b>Model Phản biện (Critic)</b> lọc báo động giả &amp; So sánh Bản vá (Patch-Diff)</td></tr>
           <tr><td><code>qwen3:30b-a3b</code> (MoE)</td><td>18.0 GB</td><td><b>~35% GPU + ~65% RAM</b> — Trung bình</td><td>Kiến trúc MoE (chỉ kích hoạt 3B/token) — Kiểm toán sâu mã nguồn lõi (API, ERP, Auth)</td></tr>
@@ -1372,10 +1398,10 @@ async function loadStatus(){
       const tag = m.size_gb ? (m.size_gb <= 7.5 ? `${m.size_gb} GB — 100% GPU (Nhanh)` : `${m.size_gb} GB — GPU + RAM`) : '';
       return `<option value="${m.name}">${m.name}${tag ? ' ('+tag+')' : ''}</option>`;
     }).join('');
-    ['auditModelSel','criticModelSel','diffModel','kModel'].forEach(id=>{
+    ['auditModelSel','criticModelSel','diffModel','kModel','purpleModel'].forEach(id=>{
       const el = document.getElementById(id); if(!el) return;
       el.innerHTML = opts;
-      if((id==='auditModelSel'||id==='diffModel'||id==='kModel') && d.models.includes('qwen3-vl:8b')) el.value = 'qwen3-vl:8b';
+      if((id==='auditModelSel'||id==='diffModel'||id==='kModel'||id==='purpleModel') && d.models.includes('qwen3-vl:8b')) el.value = 'qwen3-vl:8b';
       if(id==='criticModelSel' && d.models.includes('deepseek-r1:14b')) el.value = 'deepseek-r1:14b';
     });
   }
@@ -1892,7 +1918,7 @@ async function runKatanaScan(){
   const with_nmap = document.getElementById('kNmap') ? document.getElementById('kNmap').checked : true;
   const with_subfinder = document.getElementById('kSubfinder') ? document.getElementById('kSubfinder').checked : false;
   if(!url.startsWith('http')) return alert('Vui lòng nhập URL hợp lệ bắt đầu bằng http:// hoặc https://');
-  const r = await fetch('/api/katana-scan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url,name,depth,with_ai,with_nuclei,with_nmap,with_subfinder, audit_model:(document.getElementById('auditModelSel')||{}).value||'qwen3-vl:8b'})});
+  const r = await fetch('/api/katana-scan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url,name,depth,with_ai,with_nuclei,with_nmap,with_subfinder, audit_model:(document.getElementById('kModel')||document.getElementById('auditModelSel')||{}).value||'qwen3-vl:8b'})});
   const d = await r.json();
   if(!r.ok) return alert('RoE Gate / Lỗi: ' + (d.detail || r.status));
   if(d.job_id){ activeJobId = d.job_id; showTab('jobs', document.querySelectorAll('.nav button')[3]); loadJobs(); loadJobLog(d.job_id); }
@@ -2154,6 +2180,16 @@ async function updateThreatIntelUI(){
   const r = await fetch('/api/threat-intel/update', {method:'POST'});
   const d = await r.json();
   if(d.job_id){ activeJobId = d.job_id; loadJobs(); loadJobLog(d.job_id); }
+}
+
+async function runLanSubnetNow(){
+  const cidr = prompt('Nhập dải mạng LAN cần rà soát Read-Only & phát hiện Port Drift:', '10.7.0.0/24');
+  if(!cidr) return;
+  const r = await fetch('/api/subnet-scan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({cidr: cidr.trim(), notify_telegram: true})});
+  const d = await r.json();
+  if(!r.ok) return alert('Lỗi quét dải mạng: ' + (d.detail || r.status));
+  alert(`✅ Quét xong ${d.cidr}: ${d.summary.hosts_alive} máy sống, ${d.summary.total_open_ports} cổng mở (+${d.summary.new_ports_count} cổng mới). Báo cáo: ${d.report_folder}`);
+  jumpToTab('reports');
 }
 
 // ===== v7.5.1 JS: Notion-Style Contextual Hints & Onboarding Checklist =====
@@ -4091,3 +4127,27 @@ def api_threat_intel_update(request: Request):
     )
     jid = start_job("Threat Intel Update (Nuclei + Trivy DB + CISA KEV)", [("Update Threat Intel Feeds", ["wsl", "-u", "root", "bash", "-c", cmd])])
     return {"ok": True, "job_id": jid}
+
+
+@app.post("/api/subnet-scan")
+async def api_subnet_scan(request: Request):
+    """Run fast Read-Only LAN Subnet Audit & Host/Port Drift detection (default 10.7.0.0/24)."""
+    actor = require_auth(request)
+    body = await request.json()
+    cidr = (body.get("cidr") or "10.7.0.0/24").strip()
+    enforce_roe_guard(cidr, "web_surface", actor, "subnet_scan")
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_lan_{re.sub(r'[^0-9a-zA-Z]+', '_', cidr)}"
+    out_d = REPORTS_ROOT / tag
+    base_f = WEB_DIR / f"lan_baseline_{re.sub(r'[^0-9a-zA-Z]+', '_', cidr)}.json"
+    res = await asyncio.to_thread(subnet_lan_auditor.run_subnet_audit, cidr, out_d, base_f)
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.8:{actor}")
+    res["report_folder"] = tag
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    if body.get("notify_telegram"):
+        sm = res["summary"]
+        send_telegram_msg(
+            f"<b>[AI Security Audit v7.8 — Rà soát LAN]</b>\n"
+            f"🌐 Dải: <code>{cidr}</code> | Máy sống: <b>{sm['hosts_alive']}</b> | Cổng mở: <b>{sm['total_open_ports']}</b>\n"
+            f"• Drift: <b>+{sm['new_hosts_count']} máy mới</b>, <b>+{sm['new_ports_count']} cổng mới</b> | Cổng nhạy cảm: <b>{sm['risky_exposures_count']}</b>"
+        )
+    return res
