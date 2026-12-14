@@ -53,6 +53,7 @@ import velociraptor_bridge
 import threat_intel_misp
 import ir_case_manager
 import smb_ad_posture_auditor
+import ai_labyrinth
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -464,7 +465,7 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.10.0")
+app = FastAPI(title="AI Security Audit Platform v7.11.0")
 
 LOGIN_HTML = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
@@ -591,7 +592,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.10.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">garak · Promptfoo · Velociraptor · MISP · TheHive · SMB/AD</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v7.11.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">garak · Promptfoo · Velociraptor · MISP · TheHive · AI Labyrinth</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1275,6 +1276,23 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <button class="btn btn-muted" style="margin-top:6px" onclick="importPingcastleUI()">🏰 Phân tích PingCastle XML</button>
       </div>
       <div id="smbAdResult" class="md" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🌀 AI Labyrinth — Mê Cung Đánh Lừa Bot &amp; AI Scraper (Nginx + CrowdSec — v7.11.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Học tinh hoa từ <b>Cloudflare AI Labyrinth</b>: sinh sẵn bộ mê cung HTML tĩnh (<code>noindex, nofollow</code>, 0 tốn GPU/CPU trên Production) + Snippet <b>Nginx Tarpit</b> (<code>limit_rate 2k;</code>) + Kịch bản <b>CrowdSec Zero-FP Auto-Ban</b> cho <code>10.7.0.5</code> &amp; <code>10.7.0.21</code>.</p>
+      <div class="row" style="margin-top:8px">
+        <div><label>Đường dẫn Mê cung (Prefix)</label><input id="labPrefix" value="/_archive-ref"></div>
+        <div><label>Số trang mồi tĩnh (8–128)</label><input id="labPages" type="number" value="32" min="8" max="128"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label>Tốc độ Tarpit Nginx (làm chậm bot)</label><input id="labRate" value="2k"></div>
+        <div><label>Thời gian CrowdSec Auto-Ban</label><input id="labBan" value="24h"></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ai" onclick="genAiLabyrinthUI()">🌀 Sinh Gói AI Labyrinth (Nginx + CrowdSec ZIP)</button>
+      </div>
+      <div id="labResult" class="md" style="margin-top:12px"></div>
     </div>
   </div>
 
@@ -2290,6 +2308,19 @@ async function importPingcastleUI(){
   const r = await fetch('/api/smb-ad-posture/import-pingcastle', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({xml_text})});
   const d = await r.json();
   document.getElementById('smbAdResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||d.error||r.status}</p>`;
+}
+
+async function genAiLabyrinthUI(){
+  const maze_prefix = (document.getElementById('labPrefix')||{}).value?.trim() || '/_archive-ref';
+  const page_count = parseInt((document.getElementById('labPages')||{}).value || '32', 10);
+  const tarpit_rate = (document.getElementById('labRate')||{}).value?.trim() || '2k';
+  const ban_duration = (document.getElementById('labBan')||{}).value?.trim() || '24h';
+  document.getElementById('labResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang sinh gói mê cung AI Labyrinth + Nginx Tarpit + CrowdSec Auto-Ban...</p>';
+  const r = await fetch('/api/ai-labyrinth/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({maze_prefix, page_count, tarpit_rate, ban_duration})});
+  const d = await r.json();
+  if(!r.ok){ document.getElementById('labResult').innerHTML = `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`; return; }
+  const dlBtn = `<p><a class="btn btn-primary" href="/api/ai-labyrinth/download/${encodeURIComponent(d.report_folder)}" style="text-decoration:none;display:inline-block">⬇️ Tải gói ai_labyrinth_pack.zip (${d.zip_kb} KB · ${d.files_packed} tệp)</a></p>`;
+  document.getElementById('labResult').innerHTML = dlBtn + (d.html || '');
 }
 
 async function runOpplanUI(){
@@ -4549,6 +4580,43 @@ async def api_smb_ad_posture_scan(request: Request):
     return res
 
 
+# =============================================================================
+# v7.11.0 APIs — AI Labyrinth (Active Cyber Deception for Nginx + CrowdSec)
+# =============================================================================
+
+@app.post("/api/ai-labyrinth/generate")
+async def api_ai_labyrinth_generate(request: Request):
+    """Generate a production-safe AI Labyrinth static HTML maze + Nginx tarpit + CrowdSec Zero-FP Auto-Ban pack."""
+    actor = require_auth(request)
+    body = await request.json()
+    maze_prefix = (body.get("maze_prefix") or "/_archive-ref").strip()
+    page_count = int(body.get("page_count") or 32)
+    tarpit_rate = (body.get("tarpit_rate") or "2k").strip()
+    ban_duration = (body.get("ban_duration") or "24h").strip()
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_ai_labyrinth_pack"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(
+        ai_labyrinth.generate_labyrinth_bundle,
+        out_d,
+        maze_prefix,
+        page_count,
+        tarpit_rate,
+        ban_duration,
+    )
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.11:{actor}")
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.get("/api/ai-labyrinth/download/{folder}")
+def api_ai_labyrinth_download(folder: str, request: Request):
+    require_auth(request)
+    zpath = (REPORTS_ROOT / folder / "ai_labyrinth_pack.zip").resolve()
+    if not str(zpath).startswith(str(REPORTS_ROOT.resolve())) or not zpath.exists():
+        raise HTTPException(404, "AI Labyrinth bundle not found")
+    return FileResponse(str(zpath), media_type="application/zip", filename="ai_labyrinth_pack.zip")
+
+
 @app.post("/api/smb-ad-posture/import-pingcastle")
 async def api_smb_ad_import_pingcastle(request: Request):
     actor = require_auth(request)
@@ -4564,3 +4632,40 @@ async def api_smb_ad_import_pingcastle(request: Request):
     evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.10:{actor}")
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     return res
+
+
+# =============================================================================
+# v7.11.0 APIs — AI Labyrinth (Active Cyber Deception for Nginx + CrowdSec)
+# =============================================================================
+
+@app.post("/api/ai-labyrinth/generate")
+async def api_ai_labyrinth_generate(request: Request):
+    """Generate a production-safe AI Labyrinth static HTML maze + Nginx tarpit + CrowdSec Zero-FP Auto-Ban pack."""
+    actor = require_auth(request)
+    body = await request.json()
+    maze_prefix = (body.get("maze_prefix") or "/_archive-ref").strip()
+    page_count = int(body.get("page_count") or 32)
+    tarpit_rate = (body.get("tarpit_rate") or "2k").strip()
+    ban_duration = (body.get("ban_duration") or "24h").strip()
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_ai_labyrinth_pack"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(
+        ai_labyrinth.generate_labyrinth_bundle,
+        out_d,
+        maze_prefix,
+        page_count,
+        tarpit_rate,
+        ban_duration,
+    )
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.11:{actor}")
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.get("/api/ai-labyrinth/download/{folder}")
+def api_ai_labyrinth_download(folder: str, request: Request):
+    require_auth(request)
+    zpath = (REPORTS_ROOT / folder / "ai_labyrinth_pack.zip").resolve()
+    if not str(zpath).startswith(str(REPORTS_ROOT.resolve())) or not zpath.exists():
+        raise HTTPException(404, "AI Labyrinth bundle not found")
+    return FileResponse(str(zpath), media_type="application/zip", filename="ai_labyrinth_pack.zip")

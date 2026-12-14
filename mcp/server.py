@@ -434,6 +434,22 @@ def aisec_smb_ad_posture_audit(target: str = "10.7.0.0/24") -> dict:
     return _api("POST", "/api/smb-ad-posture/scan", {"target": target}, timeout=150)
 
 
+@mcp.tool()
+def aisec_ai_labyrinth_generate(
+    maze_prefix: str = "/_archive-ref",
+    page_count: int = 32,
+    tarpit_rate: str = "2k",
+    ban_duration: str = "24h",
+) -> dict:
+    """Generate a production-safe AI Labyrinth Active Cyber Deception bundle (v7.11.0): static noindex HTML decoy maze + Nginx tarpit snippet + CrowdSec Zero-FP Auto-Ban scenario ZIP, signed with Ed25519."""
+    return _api("POST", "/api/ai-labyrinth/generate", {
+        "maze_prefix": maze_prefix,
+        "page_count": page_count,
+        "tarpit_rate": tarpit_rate,
+        "ban_duration": ban_duration,
+    }, timeout=60)
+
+
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
