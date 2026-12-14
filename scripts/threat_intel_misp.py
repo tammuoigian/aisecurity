@@ -14,9 +14,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-FEODO_IP_URL = "https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.txt"
-CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
-URLHAUS_RECENT_URL = "https://urlhaus.abuse.ch/downloads/text_online/"
+FEODO_IP_URL = "https://feodotracker.abuse.ch/downloads/ipblocklist.txt"
+IPSUM_THREAT_IP_URL = "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt"
+CISA_KEV_URLS = [
+    "https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json",
+    "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+]
 
 IPV4_RE = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
 CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.I)
@@ -115,41 +118,45 @@ def sync_threat_feeds(
     except Exception as e:
         feed_status["feodo_c2_ips"] = {"ok": False, "error": str(e)[:120]}
 
-    # 2. CISA KEV (Known Exploited Vulnerabilities)
-    try:
-        raw = json.loads(_fetch_text(CISA_KEV_URL, timeout=20))
-        vulns = raw.get("vulnerabilities") or []
-        cnt = 0
-        for v in vulns:
-            cid = (v.get("cveID") or "").strip().upper()
-            if cid:
-                lbl = f"{v.get('vendorProject', '')} {v.get('product', '')} — {v.get('vulnerabilityName', '')}"[:140]
-                rows.append(("cve", cid, "cisa/kev", lbl, now))
-                cnt += 1
-        feed_status["cisa_kev"] = {"ok": True, "count": cnt}
-    except Exception as e:
-        feed_status["cisa_kev"] = {"ok": False, "error": str(e)[:120]}
+    # 2. CISA KEV (Known Exploited Vulnerabilities — GitHub mirror + CISA direct fallback)
+    kev_ok = False
+    kev_err = ""
+    for kurl in CISA_KEV_URLS:
+        try:
+            raw = json.loads(_fetch_text(kurl, timeout=20))
+            vulns = raw.get("vulnerabilities") or []
+            cnt = 0
+            for v in vulns:
+                cid = (v.get("cveID") or "").strip().upper()
+                if cid:
+                    lbl = f"{v.get('vendorProject', '')} {v.get('product', '')} — {v.get('vulnerabilityName', '')}"[:140]
+                    rows.append(("cve", cid, "cisa/kev", lbl, now))
+                    cnt += 1
+            feed_status["cisa_kev"] = {"ok": True, "count": cnt}
+            kev_ok = True
+            break
+        except Exception as e:
+            kev_err = str(e)[:120]
+    if not kev_ok:
+        feed_status["cisa_kev"] = {"ok": False, "error": kev_err}
 
-    # 3. Abuse.ch URLhaus (top 1500 active malware hostnames/IPs to stay ultra-lightweight)
+    # 3. IPsum Level 3+ Threat Intel Feed (high-confidence multi-blacklist malicious IPs, top 2000)
     try:
-        txt = _fetch_text(URLHAUS_RECENT_URL, timeout=15)
-        seen_hosts = set()
+        txt = _fetch_text(IPSUM_THREAT_IP_URL, timeout=15)
+        cnt = 0
         for line in txt.splitlines():
             s = line.strip()
             if not s or s.startswith("#"):
                 continue
-            m = re.match(r"https?://([^/:]+)", s)
-            if m:
-                host = m.group(1).lower()
-                if host not in seen_hosts:
-                    seen_hosts.add(host)
-                    itype = "ip" if IPV4_RE.fullmatch(host) else "domain"
-                    rows.append((itype, host, "abuse.ch/urlhaus", "Active Malware Distribution", now))
-                    if len(seen_hosts) >= 1500:
-                        break
-        feed_status["urlhaus_hosts"] = {"ok": True, "count": len(seen_hosts)}
+            ip = s.split()[0]
+            if IPV4_RE.fullmatch(ip):
+                rows.append(("ip", ip, "threatintel/ipsum-l3", "Multi-Feed Malicious IP (3+ Blacklists)", now))
+                cnt += 1
+                if cnt >= 2000:
+                    break
+        feed_status["ipsum_threat_ips"] = {"ok": True, "count": cnt}
     except Exception as e:
-        feed_status["urlhaus_hosts"] = {"ok": False, "error": str(e)[:120]}
+        feed_status["ipsum_threat_ips"] = {"ok": False, "error": str(e)[:120]}
 
     # 4. Optional MISP REST API Connector
     if misp_url and misp_api_key:

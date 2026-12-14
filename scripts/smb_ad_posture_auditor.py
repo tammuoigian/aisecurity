@@ -24,9 +24,10 @@ def run_readonly_smb_ldap_posture(target: str, out_dir: Path) -> Dict[str, Any]:
     if not re.fullmatch(r"[0-9a-zA-Z._:/-]+", target):
         return {"ok": False, "error": "Target IP/CIDR không hợp lệ."}
 
+    pn_flag = "" if "/" in target else "-Pn "
     cmd = [
         "wsl", "bash", "-lc",
-        f"nmap -Pn -sT -p 139,389,445,636,3389 --open --script smb2-security-mode,smb-protocols --host-timeout 25s -T4 {target}",
+        f"nmap {pn_flag}-sT -p 139,389,445,636,3389 --open --script smb2-security-mode,smb-protocols --max-retries 1 --min-rate 300 --host-timeout 10s -T4 {target}",
     ]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
