@@ -390,6 +390,50 @@ def aisec_velociraptor_hunt(
     return _api("POST", "/api/velociraptor/hunt", {"pack_id": pack_id, "custom_vql": custom_vql, "target_os": target_os}, timeout=120)
 
 
+@mcp.tool()
+def aisec_threat_intel_sync_and_match(
+    action: str = "status",
+    folder: str = "",
+    misp_url: str = "",
+    misp_api_key: str = "",
+) -> dict:
+    """Manage lightweight MISP & Threat Intel IOC Feeds (Feodo C2, URLhaus, CISA KEV, optional MISP REST API) and match IOCs against a report folder (action=status|sync|match)."""
+    act = (action or "status").lower().strip()
+    if act == "sync":
+        return _api("POST", "/api/threat-intel/misp/sync", {"misp_url": misp_url, "misp_api_key": misp_api_key}, timeout=90)
+    if act == "match":
+        return _api("POST", "/api/threat-intel/misp/match", {"folder": folder}, timeout=90)
+    return _api("GET", "/api/threat-intel/misp/status")
+
+
+@mcp.tool()
+def aisec_ir_case_manage(
+    action: str = "list",
+    case_id: str = "",
+    title: str = "",
+    severity: str = "HIGH",
+    status: str = "",
+    report_folder: str = "",
+    note: str = "",
+    thehive_url: str = "",
+) -> dict:
+    """Manage lightweight SQLite Incident Response Cases & TheHive 5 Alert Webhook export (action=list|create|update|export_thehive)."""
+    act = (action or "list").lower().strip()
+    if act == "create":
+        return _api("POST", "/api/cases", {"title": title, "severity": severity, "report_folder": report_folder})
+    if act == "update":
+        return _api("PATCH", f"/api/cases/{urllib.parse.quote(case_id)}", {"status": status, "note": note})
+    if act == "export_thehive":
+        return _api("POST", f"/api/cases/{urllib.parse.quote(case_id)}/export-thehive", {"thehive_url": thehive_url})
+    return _api("GET", f"/api/cases?status={urllib.parse.quote(status)}")
+
+
+@mcp.tool()
+def aisec_smb_ad_posture_audit(target: str = "10.7.0.0/24") -> dict:
+    """Run 100% read-only SMBv1, SMB Signing (NTLM Relay), LDAP/LDAPS, and RDP posture audit on an authorized LAN target/CIDR (safe defensive alternative to NetExec, 0 brute-force)."""
+    return _api("POST", "/api/smb-ad-posture/scan", {"target": target}, timeout=150)
+
+
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")

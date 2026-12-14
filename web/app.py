@@ -50,6 +50,9 @@ import edge_cve_auditor
 import subnet_lan_auditor
 import llm_security_auditor
 import velociraptor_bridge
+import threat_intel_misp
+import ir_case_manager
+import smb_ad_posture_auditor
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -69,6 +72,9 @@ JOBS_DIR = WEB_DIR / "jobs"
 for _d in (KEYS_DIR, TARGETS_DIR, JOBS_DIR, REPORTS_ROOT, AUDIT_SKILLS_DIR, PLUGINS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 roe_att_store.init_db(DB_PATH)
+threat_intel_misp.init_ioc_db(DB_PATH)
+ir_case_manager.init_ir_db(DB_PATH)
+MISP_CFG_FILE = WEB_DIR / "misp_config.json"
 
 KEY_PRIV = KEYS_DIR / "ace_audit_ed25519"
 KEY_PUB = KEYS_DIR / "ace_audit_ed25519.pub"
@@ -458,7 +464,7 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.9.0")
+app = FastAPI(title="AI Security Audit Platform v7.10.0")
 
 LOGIN_HTML = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
@@ -585,7 +591,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.9.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">garak · Promptfoo · Velociraptor Go</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v7.10.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">garak · Promptfoo · Velociraptor · MISP · TheHive · SMB/AD</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1220,6 +1226,55 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <button class="btn btn-muted" onclick="genVeloOfflineCollectorUI('linux')">📦 Tạo Offline Collector (Linux)</button>
       </div>
       <div id="veloResult" class="md" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🌐 Threat Intelligence &amp; MISP IOC Connector (SQLite Nhẹ — v7.10.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Đồng bộ kho IOC quốc tế (<b>Abuse.ch Feodo C2</b>, <b>URLhaus</b>, <b>CISA KEV</b> + tùy chọn <b>MISP REST API</b>) vào SQLite (tốn 0MB RAM thêm) và đối chiếu tức thì với bất kỳ báo cáo nào trên <code>2810</code>. <span id="mispStatsBadge" style="color:#38bdf8"></span></p>
+      <div class="row" style="margin-top:8px">
+        <div><label>MISP Server URL (tùy chọn)</label><input id="mispUrl" placeholder="VD: https://misp.internal (để trống nếu chỉ dùng feed mở)"></div>
+        <div><label>MISP API Key (tùy chọn)</label><input id="mispKey" type="password" placeholder="Authorization Key của MISP"></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-primary" onclick="syncMispFeedsUI()">🔄 Đồng bộ Kho IOC (Feodo + URLhaus + KEV + MISP)</button>
+        <button class="btn btn-ai" onclick="matchMispReportUI()">🔍 Đối chiếu IOC trên Báo cáo đang chọn (OPPLAN)</button>
+      </div>
+      <div id="mispResult" class="md" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🐝 Quản Lý Sự Cố (IR Case Manager) &amp; TheHive 5 Webhook (v7.10.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Theo dõi vòng đời sự cố (<code>Open → Investigating → Contained → Closed</code>) ngay trên SQLite (không tốn 8–12GB RAM của cụm Cassandra/ES) và xuất chuẩn <b>TheHive 5 Alert Webhook</b> (<code>/api/v1/alert</code>) bất cứ lúc nào.</p>
+      <div class="row" style="margin-top:8px">
+        <div><label>Tiêu đề sự cố mới</label><input id="irTitle" placeholder="VD: Lệch cấu hình Virtual Patch trên 10.7.0.5"></div>
+        <div><label>Mức độ</label><select id="irSev"><option value="CRITICAL">CRITICAL</option><option value="HIGH" selected>HIGH</option><option value="MEDIUM">MEDIUM</option><option value="LOW">LOW</option></select></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label>Observables (IP / Domain / CVE cách nhau dấu phẩy)</label><input id="irObs" placeholder="VD: 10.7.0.5, 10.7.0.21, CVE-2026-142748"></div>
+        <div><label>TheHive 5 URL (tùy chọn khi xuất Webhook)</label><input id="thehiveUrl" placeholder="http://soc-thehive:9000 (để trống = xem JSON chuẩn)"></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ai" onclick="createIrCaseUI()">➕ Tạo IR Case mới</button>
+        <button class="btn btn-muted" onclick="loadIrCasesUI()">📋 Làm mới danh sách Case</button>
+      </div>
+      <div id="irCasesBox" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🏛️ Kiểm Toán Phòng Thủ SMB / LDAP / Active Directory Chỉ-Đọc (PingCastle — v7.10.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Thay thế an toàn 100% cho NetExec trên mạng Production: <b>0 brute-force, 0 khóa tài khoản AD</b> — kiểm tra chỉ-đọc SMBv1, SMB Signing (chống NTLM Relay), LDAP 389 vs LDAPS 636, RDP và nạp báo cáo XML từ <b>PingCastle</b>.</p>
+      <div class="row" style="margin-top:8px">
+        <div><label>IP hoặc dải mạng LAN cần kiểm tra SMB/LDAP chỉ-đọc</label><input id="smbTarget" value="10.7.0.0/24"></div>
+        <div style="display:flex;align-items:flex-end;gap:8px">
+          <button class="btn btn-primary" onclick="runSmbAdPostureUI()">🏛️ Quét SMB / LDAP / RDP Chỉ-Đọc</button>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label>Hoặc dán nội dung XML PingCastle (<code>ad_hc_*.xml</code>) để phân tích điểm rủi ro Active Directory</label>
+        <textarea id="pingcastleXml" rows="3" placeholder="<HealthcheckData>...</HealthcheckData>"></textarea>
+        <button class="btn btn-muted" style="margin-top:6px" onclick="importPingcastleUI()">🏰 Phân tích PingCastle XML</button>
+      </div>
+      <div id="smbAdResult" class="md" style="margin-top:12px"></div>
     </div>
   </div>
 
@@ -2102,6 +2157,8 @@ async function loadOpplanMeta(){
       document.getElementById('oppSkillsBox').innerHTML = sk.map(s=>`<label style="display:flex;align-items:center;gap:4px;font-size:12px;background:#1e293b;padding:4px 8px;border-radius:6px"><input type="checkbox" class="oppSkillCb" value="${s.id}" checked style="width:auto"> ${s.id}</label>`).join('');
     }
     loadV79ToolsStatus();
+    loadMispStatsUI();
+    loadIrCasesUI();
   } catch(e){}
 }
 
@@ -2147,6 +2204,92 @@ async function genVeloOfflineCollectorUI(target_os){
   const d = await r.json();
   if(!r.ok) return alert(d.detail || 'Lỗi tạo Offline Collector');
   document.getElementById('veloResult').innerHTML = `<div class="card"><h3>📦 Velociraptor Offline Collector — <code>${d.filename}</code></h3><p style="color:#94a3b8;font-size:13px">${d.note}</p><pre style="white-space:pre-wrap;font-size:12px">${d.script.replace(/</g,'&lt;')}</pre></div>`;
+}
+
+async function loadMispStatsUI(){
+  try {
+    const r = await fetch('/api/threat-intel/misp/status');
+    if(r.ok){
+      const d = await r.json();
+      const b = document.getElementById('mispStatsBadge');
+      if(b) b.innerHTML = `[Kho IOC: <b>${d.total_iocs||0}</b> · Sync gần nhất: ${d.last_sync||'chưa sync'}]`;
+    }
+  } catch(e){}
+}
+
+async function syncMispFeedsUI(){
+  const misp_url = (document.getElementById('mispUrl')||{}).value?.trim() || '';
+  const misp_api_key = (document.getElementById('mispKey')||{}).value?.trim() || '';
+  document.getElementById('mispResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang đồng bộ Feodo C2, URLhaus, CISA KEV &amp; MISP API...</p>';
+  const r = await fetch('/api/threat-intel/misp/sync', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({misp_url, misp_api_key})});
+  const d = await r.json();
+  document.getElementById('mispResult').innerHTML = r.ok ? `<p style="color:#4ade80">✅ Đã đồng bộ <b>${d.synced_rows}</b> IOC (Tổng kho: <b>${d.total_iocs}</b>). Chi tiết: <code>${JSON.stringify(d.feeds)}</code></p>` : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
+  loadMispStatsUI();
+}
+
+async function matchMispReportUI(){
+  const folder = (document.getElementById('oppFolder')||{}).value || (document.getElementById('repFolder')||{}).value;
+  if(!folder) return alert('Hãy chọn 1 thư mục báo cáo ở dropdown OPPLAN phía trên!');
+  document.getElementById('mispResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang đối chiếu IOC trên báo cáo '+folder+'...</p>';
+  const r = await fetch('/api/threat-intel/misp/match', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({folder})});
+  const d = await r.json();
+  document.getElementById('mispResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
+}
+
+async function loadIrCasesUI(){
+  try {
+    const r = await fetch('/api/cases');
+    if(!r.ok) return;
+    const d = await r.json();
+    const cases = d.cases || [];
+    const box = document.getElementById('irCasesBox');
+    if(!box) return;
+    if(!cases.length){ box.innerHTML = '<p style="color:#94a3b8;font-size:13px">Chưa có IR Case nào.</p>'; return; }
+    box.innerHTML = '<table><thead><tr><th>Case ID</th><th>Mức độ</th><th>Tiêu đề</th><th>Trạng thái</th><th>Hành động</th></tr></thead><tbody>' +
+      cases.slice(0,15).map(c => `<tr><td><code>${c.id}</code></td><td><b>${c.severity}</b></td><td>${c.title.replace(/</g,'&lt;')}</td><td><code>${c.status}</code></td><td><button class="btn btn-muted" style="padding:3px 8px;font-size:11px" onclick="advanceIrCaseUI('${c.id}','${c.status}')">⏩ Chuyển trạng thái</button> <button class="btn btn-primary" style="padding:3px 8px;font-size:11px" onclick="exportTheHiveUI('${c.id}')">🐝 TheHive JSON</button></td></tr>`).join('') +
+      '</tbody></table>';
+  } catch(e){}
+}
+
+async function createIrCaseUI(){
+  const title = (document.getElementById('irTitle')||{}).value?.trim();
+  if(!title) return alert('Nhập tiêu đề sự cố!');
+  const severity = (document.getElementById('irSev')||{}).value || 'HIGH';
+  const report_folder = (document.getElementById('oppFolder')||{}).value || '';
+  const obsRaw = (document.getElementById('irObs')||{}).value || '';
+  const observables = obsRaw.split(',').map(x=>x.trim()).filter(Boolean).map(x=>({dataType: /^\d+\.\d+\.\d+\.\d+$/.test(x)?'ip':'other', data:x}));
+  const r = await fetch('/api/cases', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title, severity, report_folder, observables})});
+  if(r.ok){ document.getElementById('irTitle').value=''; loadIrCasesUI(); }
+}
+
+async function advanceIrCaseUI(caseId, curStatus){
+  const order = ['Open','Investigating','Contained','Closed'];
+  const next = order[(order.indexOf(curStatus)+1) % order.length];
+  await fetch(`/api/cases/${encodeURIComponent(caseId)}`, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({status: next, note: 'Chuyển trạng thái sang '+next})});
+  loadIrCasesUI();
+}
+
+async function exportTheHiveUI(caseId){
+  const thehive_url = (document.getElementById('thehiveUrl')||{}).value?.trim() || '';
+  const r = await fetch(`/api/cases/${encodeURIComponent(caseId)}/export-thehive`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({thehive_url})});
+  const d = await r.json();
+  document.getElementById('irCasesBox').insertAdjacentHTML('beforeend', `<pre style="margin-top:8px;font-size:11px;max-height:220px;overflow:auto">${JSON.stringify(d, null, 2).replace(/</g,'&lt;')}</pre>`);
+}
+
+async function runSmbAdPostureUI(){
+  const target = (document.getElementById('smbTarget')||{}).value?.trim() || '10.7.0.0/24';
+  document.getElementById('smbAdResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang kiểm toán SMBv1, SMB Signing, LDAP/LDAPS &amp; RDP chỉ-đọc trên '+target+'...</p>';
+  const r = await fetch('/api/smb-ad-posture/scan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({target})});
+  const d = await r.json();
+  document.getElementById('smbAdResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||d.error||r.status}</p>`;
+}
+
+async function importPingcastleUI(){
+  const xml_text = (document.getElementById('pingcastleXml')||{}).value?.trim();
+  if(!xml_text) return alert('Dán nội dung XML từ PingCastle (ad_hc_*.xml) trước!');
+  const r = await fetch('/api/smb-ad-posture/import-pingcastle', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({xml_text})});
+  const d = await r.json();
+  document.getElementById('smbAdResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||d.error||r.status}</p>`;
 }
 
 async function runOpplanUI(){
@@ -4293,3 +4436,131 @@ async def api_velociraptor_offline_collector(request: Request):
     body = await request.json()
     target_os = (body.get("target_os") or "windows").strip()
     return velociraptor_bridge.generate_offline_collector_script(target_os, server_url="http://10.7.0.19:2810")
+
+
+# =============================================================================
+# v7.10.0 APIs — Phase 2 (MISP IOC + IR Case/TheHive) & Phase 3 (SMB/AD Posture)
+# =============================================================================
+
+@app.get("/api/threat-intel/misp/status")
+def api_misp_status(request: Request):
+    require_auth(request)
+    return threat_intel_misp.get_ioc_stats(DB_PATH, MISP_CFG_FILE)
+
+
+@app.post("/api/threat-intel/misp/sync")
+async def api_misp_sync(request: Request):
+    require_auth(request)
+    body = await request.json()
+    return await asyncio.to_thread(
+        threat_intel_misp.sync_threat_feeds,
+        DB_PATH,
+        (body.get("misp_url") or "").strip(),
+        (body.get("misp_api_key") or "").strip(),
+        MISP_CFG_FILE,
+    )
+
+
+@app.post("/api/threat-intel/misp/match")
+async def api_misp_match(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    folder = (body.get("folder") or "").strip()
+    d = (REPORTS_ROOT / folder).resolve()
+    if not folder or not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    res = await asyncio.to_thread(threat_intel_misp.match_report_folder_iocs, d, DB_PATH)
+    evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v7.10:{actor}")
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    if res.get("matches_count", 0) > 0:
+        send_telegram_msg(f"<b>[AI Security Audit v7.10 — MISP/IOC Match]</b>\n🚨 Phát hiện <b>{res['matches_count']}</b> IOC khớp trên <code>{folder}</code>!")
+    return res
+
+
+@app.get("/api/cases")
+def api_ir_cases_list(request: Request, status: str = ""):
+    require_auth(request)
+    return {"ok": True, "cases": ir_case_manager.list_cases(DB_PATH, status=status)}
+
+
+@app.post("/api/cases")
+async def api_ir_cases_create(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    title = (body.get("title") or "").strip()
+    if not title:
+        raise HTTPException(400, "Missing title")
+    case = ir_case_manager.create_case(
+        DB_PATH,
+        title=title,
+        severity=body.get("severity", "HIGH"),
+        owner=body.get("owner") or actor,
+        report_folder=body.get("report_folder", ""),
+        description=body.get("description", ""),
+        observables=body.get("observables") or [],
+        evidence_sha256=body.get("evidence_sha256", ""),
+    )
+    return {"ok": True, "case": case}
+
+
+@app.patch("/api/cases/{case_id}")
+async def api_ir_cases_update(case_id: str, request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    case = ir_case_manager.update_case(
+        DB_PATH,
+        case_id=case_id,
+        status=body.get("status", ""),
+        owner=body.get("owner", ""),
+        note=body.get("note", ""),
+        author=actor,
+    )
+    if not case:
+        raise HTTPException(404, "Case not found")
+    return {"ok": True, "case": case}
+
+
+@app.post("/api/cases/{case_id}/export-thehive")
+async def api_ir_cases_export_thehive(case_id: str, request: Request):
+    require_auth(request)
+    body = await request.json()
+    return await asyncio.to_thread(
+        ir_case_manager.export_case_to_thehive,
+        DB_PATH,
+        case_id,
+        (body.get("thehive_url") or "").strip(),
+        (body.get("thehive_api_key") or "").strip(),
+    )
+
+
+@app.post("/api/smb-ad-posture/scan")
+async def api_smb_ad_posture_scan(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    target = (body.get("target") or "10.7.0.0/24").strip()
+    enforce_roe_guard(target, "web_surface", actor, "smb_ad_posture_readonly")
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_smbad_{re.sub(r'[^0-9a-zA-Z]+', '_', target)[:28]}"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(smb_ad_posture_auditor.run_readonly_smb_ldap_posture, target, out_d)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "SMB/AD posture scan failed"))
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.10:{actor}")
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.post("/api/smb-ad-posture/import-pingcastle")
+async def api_smb_ad_import_pingcastle(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    xml_text = (body.get("xml_text") or "").strip()
+    if not xml_text:
+        raise HTTPException(400, "Missing PingCastle XML content")
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_pingcastle_ad"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(smb_ad_posture_auditor.parse_pingcastle_xml, xml_text, out_d)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "PingCastle XML parse failed"))
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.10:{actor}")
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
