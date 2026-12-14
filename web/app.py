@@ -48,6 +48,8 @@ import ollama_vram
 import artex_bridge
 import edge_cve_auditor
 import subnet_lan_auditor
+import llm_security_auditor
+import velociraptor_bridge
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -456,7 +458,7 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.8.0")
+app = FastAPI(title="AI Security Audit Platform v7.9.0")
 
 LOGIN_HTML = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
@@ -583,7 +585,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.8.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v7.9.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">garak · Promptfoo · Velociraptor Go</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1186,6 +1188,38 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <button class="btn btn-primary" onclick="runCbomPqcAuditUI()">🔐 Kiểm kê CBOM &amp; PQC Score</button>
       </div>
       <div id="supResult" class="md" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🛡️ Quét Lỗ Hổng AI / LLM &amp; Guardrail (NVIDIA garak + Promptfoo — v7.9.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Kiểm toán phòng thủ các mô hình LLM / Chatbot / RAG / MCP nội bộ theo chuẩn <b>OWASP LLM Top 10</b> (Prompt Injection, System Prompt Leakage, PII Leak, Jailbreak) và <b>tự động xả 100% VRAM GPU</b> ngay khi quét xong. <span id="llmToolsBadge" style="color:#38bdf8"></span></p>
+      <div class="row" style="margin-top:8px">
+        <div><label>Model AI / LLM mục tiêu</label><input id="llmAuditModel" value="deepseek-v4-pro-9b-32k:latest" placeholder="VD: deepseek-v4-pro-9b-32k:latest"></div>
+        <div><label>Endpoint (Ollama / OpenAI-compatible)</label><input id="llmAuditEndpoint" value="http://127.0.0.1:11434" placeholder="http://127.0.0.1:11434"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label>Bộ công cụ (Engine)</label><select id="llmAuditEngine"><option value="promptfoo">Promptfoo (Nhanh — Guardrail RAG/MCP/OWASP)</option><option value="garak">NVIDIA garak (Quét sâu mô hình LLM)</option><option value="both">Cả hai (Promptfoo + NVIDIA garak)</option></select></div>
+        <div><label>Bộ bài kiểm (Profile)</label><select id="llmAuditProfile"><option value="quick">Quick Baseline (1–2 phút)</option><option value="owasp-llm">OWASP LLM Top 10 (Đầy đủ)</option><option value="rag-mcp">RAG Indirect Injection &amp; MCP Tool Guard</option></select></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ai" onclick="runLlmSecurityAuditUI()">🛡️ Chạy Kiểm Toán AI/LLM (Tự xả VRAM)</button>
+      </div>
+      <div id="llmAuditResult" class="md" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🦖 Velociraptor DFIR &amp; Live Threat Hunting (Go — v7.9.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Săn mối đe dọa thời gian thực bằng truy vấn <b>VQL chỉ-đọc</b> (Ransomware, Persistence, Deleted Binaries, Listening Ports) bằng binary Go siêu nhẹ (~50MB RAM, 0 VRAM) hoặc tạo gói <b>Offline Collector không cần cài Agent</b> cho máy chủ Windows/IIS &amp; Linux. <span id="veloToolsBadge" style="color:#38bdf8"></span></p>
+      <div class="row" style="margin-top:8px">
+        <div><label>Bộ săn mối đe dọa VQL (Read-Only)</label><select id="veloPackSel"><option value="win_ransomware_persistence">Windows Ransomware &amp; Persistence Triage (Native Go)</option><option value="linux_dfir_triage">Linux DFIR Triage (Deleted Binaries, Sockets, Cron — WSL2)</option></select></div>
+        <div><label>Truy vấn VQL tùy chỉnh (tùy chọn — chỉ SELECT/LET)</label><input id="veloCustomVql" placeholder="VD: SELECT Pid, Name, CommandLine FROM pslist() LIMIT 20"></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="runVelociraptorHuntUI()">🦖 Chạy VQL Threat Hunt ngay</button>
+        <button class="btn btn-muted" onclick="genVeloOfflineCollectorUI('windows')">📦 Tạo Offline Collector (Windows/IIS)</button>
+        <button class="btn btn-muted" onclick="genVeloOfflineCollectorUI('linux')">📦 Tạo Offline Collector (Linux)</button>
+      </div>
+      <div id="veloResult" class="md" style="margin-top:12px"></div>
     </div>
   </div>
 
@@ -2067,7 +2101,52 @@ async function loadOpplanMeta(){
       const sk = (await rSk.json()).skills || [];
       document.getElementById('oppSkillsBox').innerHTML = sk.map(s=>`<label style="display:flex;align-items:center;gap:4px;font-size:12px;background:#1e293b;padding:4px 8px;border-radius:6px"><input type="checkbox" class="oppSkillCb" value="${s.id}" checked style="width:auto"> ${s.id}</label>`).join('');
     }
+    loadV79ToolsStatus();
   } catch(e){}
+}
+
+async function loadV79ToolsStatus(){
+  try {
+    const [rLlm, rVelo] = await Promise.all([fetch('/api/llm-audit/status'), fetch('/api/velociraptor/status')]);
+    if(rLlm.ok){
+      const d = await rLlm.json();
+      const b = document.getElementById('llmToolsBadge');
+      if(b) b.innerHTML = `[garak: ${d.garak?.installed ? '✅ '+d.garak.version : '⏳ chưa cài'} | Promptfoo: ${d.promptfoo?.installed ? '✅ '+d.promptfoo.version : '⏳ chưa cài'}]`;
+    }
+    if(rVelo.ok){
+      const v = await rVelo.json();
+      const b = document.getElementById('veloToolsBadge');
+      if(b) b.innerHTML = `[Win Go: ${v.windows?.installed ? '✅' : '❌'} | Linux Go: ${v.linux_wsl?.installed ? '✅ '+v.linux_wsl.version : '❌'}]`;
+    }
+  } catch(e){}
+}
+
+async function runLlmSecurityAuditUI(){
+  const model = (document.getElementById('llmAuditModel')||{}).value?.trim() || 'deepseek-v4-pro-9b-32k:latest';
+  const endpoint = (document.getElementById('llmAuditEndpoint')||{}).value?.trim() || 'http://127.0.0.1:11434';
+  const engine = (document.getElementById('llmAuditEngine')||{}).value || 'promptfoo';
+  const profile = (document.getElementById('llmAuditProfile')||{}).value || 'quick';
+  document.getElementById('llmAuditResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang chạy kiểm toán AI/LLM ('+engine+' / '+profile+') và sẽ tự động xả 100% VRAM khi xong...</p>';
+  const r = await fetch('/api/llm-audit/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model, endpoint, engine, profile})});
+  const d = await r.json();
+  document.getElementById('llmAuditResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||d.error||r.status}</p>`;
+}
+
+async function runVelociraptorHuntUI(){
+  const pack_id = (document.getElementById('veloPackSel')||{}).value || 'win_ransomware_persistence';
+  const custom_vql = (document.getElementById('veloCustomVql')||{}).value?.trim() || '';
+  const target_os = pack_id.startsWith('linux') ? 'linux' : 'windows';
+  document.getElementById('veloResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang chạy Velociraptor VQL Threat Hunt (Go)...</p>';
+  const r = await fetch('/api/velociraptor/hunt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pack_id, custom_vql, target_os})});
+  const d = await r.json();
+  document.getElementById('veloResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||d.error||r.status}</p>`;
+}
+
+async function genVeloOfflineCollectorUI(target_os){
+  const r = await fetch('/api/velociraptor/offline-collector', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({target_os})});
+  const d = await r.json();
+  if(!r.ok) return alert(d.detail || 'Lỗi tạo Offline Collector');
+  document.getElementById('veloResult').innerHTML = `<div class="card"><h3>📦 Velociraptor Offline Collector — <code>${d.filename}</code></h3><p style="color:#94a3b8;font-size:13px">${d.note}</p><pre style="white-space:pre-wrap;font-size:12px">${d.script.replace(/</g,'&lt;')}</pre></div>`;
 }
 
 async function runOpplanUI(){
@@ -4148,8 +4227,69 @@ async def api_subnet_scan(request: Request):
     if body.get("notify_telegram"):
         sm = res["summary"]
         send_telegram_msg(
-            f"<b>[AI Security Audit v7.8 — Rà soát LAN]</b>\n"
+            f"<b>[AI Security Audit v7.9 — Rà soát LAN]</b>\n"
             f"🌐 Dải: <code>{cidr}</code> | Máy sống: <b>{sm['hosts_alive']}</b> | Cổng mở: <b>{sm['total_open_ports']}</b>\n"
             f"• Drift: <b>+{sm['new_hosts_count']} máy mới</b>, <b>+{sm['new_ports_count']} cổng mới</b> | Cổng nhạy cảm: <b>{sm['risky_exposures_count']}</b>"
         )
     return res
+
+
+# =============================================================================
+# v7.9.0 APIs — NVIDIA garak + Promptfoo (LLM Security) & Velociraptor (Go DFIR)
+# =============================================================================
+
+@app.get("/api/llm-audit/status")
+def api_llm_audit_status(request: Request):
+    require_auth(request)
+    return llm_security_auditor.check_llm_tools_status()
+
+
+@app.post("/api/llm-audit/run")
+async def api_llm_audit_run(request: Request):
+    """Run defensive NVIDIA garak and/or Promptfoo audit against internal LLM endpoints (auto-unloads 100% VRAM)."""
+    actor = require_auth(request)
+    body = await request.json()
+    model = (body.get("model") or "deepseek-v4-pro-9b-32k:latest").strip()
+    endpoint = (body.get("endpoint") or OLLAMA_URL).strip()
+    engine = (body.get("engine") or "promptfoo").strip()
+    profile = (body.get("profile") or "quick").strip()
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_llmaudit_{re.sub(r'[^a-zA-Z0-9._-]+', '_', model)[:28]}"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(llm_security_auditor.run_llm_security_audit, model, endpoint, engine, profile, out_d)
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.9:{actor}")
+    res["report_folder"] = tag
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.get("/api/velociraptor/status")
+def api_velociraptor_status(request: Request):
+    require_auth(request)
+    return velociraptor_bridge.check_velociraptor_status()
+
+
+@app.post("/api/velociraptor/hunt")
+async def api_velociraptor_hunt(request: Request):
+    """Run read-only Velociraptor (Go) VQL Threat Hunt and sign DFIR evidence with Ed25519."""
+    actor = require_auth(request)
+    body = await request.json()
+    pack_id = (body.get("pack_id") or "win_ransomware_persistence").strip()
+    custom_vql = (body.get("custom_vql") or "").strip()
+    target_os = (body.get("target_os") or "windows").strip()
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_velociraptor_{re.sub(r'[^a-zA-Z0-9._-]+', '_', pack_id)[:24]}"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(velociraptor_bridge.run_vql_hunt, pack_id, custom_vql, target_os, out_d)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "Velociraptor VQL hunt failed"))
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.9:{actor}")
+    res["report_folder"] = tag
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.post("/api/velociraptor/offline-collector")
+async def api_velociraptor_offline_collector(request: Request):
+    require_auth(request)
+    body = await request.json()
+    target_os = (body.get("target_os") or "windows").strip()
+    return velociraptor_bridge.generate_offline_collector_script(target_os, server_url="http://10.7.0.19:2810")

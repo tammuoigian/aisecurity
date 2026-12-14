@@ -368,6 +368,28 @@ def aisec_scan_local_dir(
     except Exception as ex:
         return {"error": f"{type(ex).__name__}: {ex}"}
 
+
+@mcp.tool()
+def aisec_llm_security_audit(
+    model: str = "deepseek-v4-pro-9b-32k:latest",
+    endpoint: str = "http://127.0.0.1:11434",
+    engine: str = "promptfoo",
+    profile: str = "quick",
+) -> dict:
+    """Run defensive AI/LLM/RAG/MCP security audit using Promptfoo and/or NVIDIA garak (v7.9.0) against an internal LLM endpoint, with guaranteed 100% Ollama VRAM auto-unload and Ed25519 report signing."""
+    return _api("POST", "/api/llm-audit/run", {"model": model, "endpoint": endpoint, "engine": engine, "profile": profile}, timeout=300)
+
+
+@mcp.tool()
+def aisec_velociraptor_hunt(
+    pack_id: str = "win_ransomware_persistence",
+    custom_vql: str = "",
+    target_os: str = "windows",
+) -> dict:
+    """Run a read-only Velociraptor (Go) VQL DFIR & Threat Hunting pack (win_ransomware_persistence | linux_dfir_triage) or custom SELECT/LET VQL query (v7.9.0), with Ed25519 signed evidence."""
+    return _api("POST", "/api/velociraptor/hunt", {"pack_id": pack_id, "custom_vql": custom_vql, "target_os": target_os}, timeout=120)
+
+
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
