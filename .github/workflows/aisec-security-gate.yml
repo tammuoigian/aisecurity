@@ -1,0 +1,21 @@
+# AI Security Audit Platform v7.13.0 — Reusable CI/CD Security Pull-Request Gate
+# Copy this file to `.github/workflows/aisec-security-gate.yml` in any internal repository.
+name: AI Security Audit PR Gate (v7.13)
+
+on:
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+
+jobs:
+  aisec-defensive-gate:
+    runs-on: self-hosted  # Runner with LAN access to http://10.7.0.19:2810
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run On-Premise AI Security Audit & Enforce Quality Gate
+        env:
+          AISEC_URL: http://10.7.0.19:2810
+          AISEC_API_KEY: ${{ secrets.AISEC_API_KEY }}
+        run: |
+          python3 scripts/aisec_cli.py scan . --mode quick --max-critical 0 --max-high 5

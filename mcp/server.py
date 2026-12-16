@@ -481,6 +481,18 @@ def aisec_auto_route_skills(
     return _api("POST", "/api/skills/auto-route", {"project_id": project_id, "hint_text": hint_text, "max_skills": max_skills})
 
 
+@mcp.tool()
+def aisec_web_xray_audit(url: str, connect_ip: str = "") -> dict:
+    """Run passive Web X-Ray audit (v7.13.0, inspired by lissy93/web-check): TLS, HTTP Security Headers Scorecard (A+-F), Cookie flags, external script SRI, Mixed Content, DNS CAA/DNSSEC/SPF/DMARC, robots.txt & security.txt. Auto-ingests into The Stele & signs Ed25519."""
+    return _api("POST", "/api/web-xray", {"url": url, "connect_ip": connect_ip}, timeout=60)
+
+
+@mcp.tool()
+def aisec_generate_defensive_patches(folder: str) -> dict:
+    """Generate reviewable Unified Diff defensive remediation patches (v7.13.0, inspired by Strix auto-remediation) from verified findings in a 2810 report folder and sign with Ed25519."""
+    return _api("POST", f"/api/reports/{urllib.parse.quote(folder)}/defensive-patches", {}, timeout=60)
+
+
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")

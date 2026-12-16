@@ -56,6 +56,8 @@ import smb_ad_posture_auditor
 import ai_labyrinth
 import stele_memory
 import skill_router
+import web_xray_auditor
+import defensive_patch_generator
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -468,7 +470,7 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.12.0")
+app = FastAPI(title="AI Security Audit Platform v7.13.0")
 
 LOGIN_HTML = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
@@ -595,7 +597,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.12.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">The Stele · 12 Auto-Skills · garak · Promptfoo · Velociraptor · AI Labyrinth</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v7.13.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">Web X-Ray · Patch Diff · The Stele · 12 Auto-Skills · garak/Promptfoo · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1310,6 +1312,19 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         </div>
       </div>
       <div id="steleResult" class="md" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🩻 Web X-Ray Toàn Cảnh (<code>web-check</code>) &amp; 🩹 Sinh Bản Vá Phòng Thủ (<code>Strix</code> — v7.13.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Kiểm tra thụ động 3–5 giây toàn bộ bề mặt URL (TLS, Headers Grade A+→F, Cookies, SRI, Mixed Content, DNS CAA/DNSSEC/SPF/DMARC, <code>robots.txt</code>, <code>security.txt</code>) và tự động sinh <b>Unified Diff Bản Vá Phòng Thủ</b> sẵn sàng áp dụng.</p>
+      <div class="row" style="margin-top:8px">
+        <div><label>URL mục tiêu cần chụp X-Ray</label><input id="xrayUrl" value="https://pdf.acefoods.vn" placeholder="VD: https://pdf.acefoods.vn"></div>
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ai" onclick="runWebXrayUI()">🩻 Chụp Web X-Ray (3–5s)</button>
+          <button class="btn btn-primary" onclick="genDefensivePatchesUI()">🩹 Sinh Bản Vá Diff (từ Báo cáo đang chọn)</button>
+        </div>
+      </div>
+      <div id="xrayResult" class="md" style="margin-top:12px"></div>
     </div>
   </div>
 
@@ -2385,6 +2400,27 @@ async function autoRouteSkillsUI(){
   if(!r.ok) return alert(d.detail || 'Lỗi Auto-Route Skills');
   const rows = (d.selected_skills||[]).map(s=>`<li><b><code>${s.id}</code></b> (${s.title}) — điểm khớp: <b>${s.score}</b> · lý do: <code>${(s.reasons||[]).join(', ')||'default'}</code></li>`).join('');
   document.getElementById('steleResult').innerHTML = `<div class="card"><h3>🧠 Auto-Route Defensive Skills</h3><p style="color:#4ade80">${d.token_savings_note}</p><ul>${rows}</ul></div>`;
+}
+
+async function runWebXrayUI(){
+  const url = (document.getElementById('xrayUrl')||{}).value?.trim();
+  if(!url) return alert('Nhập URL mục tiêu!');
+  document.getElementById('xrayResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang chụp Web X-Ray (TLS, Headers, Cookies, SRI, DNS CAA/DNSSEC, security.txt)...</p>';
+  const r = await fetch('/api/web-xray', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url})});
+  const d = await r.json();
+  if(!r.ok){ document.getElementById('xrayResult').innerHTML = `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`; return; }
+  const patchBtn = `<p><button class="btn btn-primary" onclick="genDefensivePatchesUI('${d.report_folder}')">🩹 Sinh Bản Vá Phòng Thủ cho ${d.report_folder}</button></p>`;
+  document.getElementById('xrayResult').innerHTML = patchBtn + (d.html || '');
+  loadSteleUI();
+}
+
+async function genDefensivePatchesUI(explicitFolder){
+  const folder = explicitFolder || (document.getElementById('oppFolder')||{}).value || (document.getElementById('repFolder')||{}).value;
+  if(!folder) return alert('Chọn 1 thư mục báo cáo ở dropdown OPPLAN hoặc chạy Web X-Ray trước!');
+  document.getElementById('xrayResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang tổng hợp Unified Diff Bản Vá Phòng Thủ cho '+folder+'...</p>';
+  const r = await fetch(`/api/reports/${encodeURIComponent(folder)}/defensive-patches`, {method:'POST'});
+  const d = await r.json();
+  document.getElementById('xrayResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
 }
 
 async function runOpplanUI(){
@@ -4760,6 +4796,51 @@ async def api_skills_auto_route(request: Request):
     return await asyncio.to_thread(skill_router.auto_route_skills, AUDIT_SKILLS_DIR, target_path, hint, max_skills)
 
 
+# =============================================================================
+# v7.13.0 APIs — Web X-Ray (web-check) & Defensive Patch Diff Generator (Strix)
+# =============================================================================
+
+@app.post("/api/web-xray")
+async def api_web_xray(request: Request):
+    """Run fast passive Web X-Ray audit (TLS, Headers A+-F, Cookies, SRI, Mixed Content, DNS CAA/DNSSEC) + auto-ingest into The Stele."""
+    actor = require_auth(request)
+    body = await request.json()
+    url = (body.get("url") or "").strip()
+    connect_ip = (body.get("connect_ip") or "").strip()
+    if not url:
+        raise HTTPException(400, "Missing url")
+    host_slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", url.replace("https://", "").replace("http://", ""))[:32]
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_xray_{host_slug}"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(web_xray_auditor.run_web_xray_audit, url, out_d, connect_ip)
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.13:{actor}")
+    stele_memory.upsert_fact(
+        DB_PATH,
+        target=res.get("host") or url,
+        layer1_title=f"Web X-Ray Headers: {res.get('header_score')}/100 (Grade {res.get('header_grade')})",
+        layer2_summary=f"URL {url}: HTTP {res.get('http_status')}, thiếu {len(res.get('missing_headers') or [])} headers ({', '.join(res.get('missing_headers') or [])}), SRI thiếu={len(res.get('ext_scripts_no_sri') or [])}, CAA={bool((res.get('dns') or {}).get('caa'))}.",
+        layer3_evidence=f"{tag}/18_web_xray_report.md",
+        category="web_xray",
+        source_report=tag,
+        fact_key=f"web_xray_{res.get('host', host_slug)}",
+    )
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.post("/api/reports/{folder}/defensive-patches")
+async def api_report_defensive_patches(folder: str, request: Request):
+    """Generate reviewable Unified Diff defensive remediation patches from verified findings in `folder`."""
+    actor = require_auth(request)
+    d = (REPORTS_ROOT / folder).resolve()
+    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    res = await asyncio.to_thread(defensive_patch_generator.generate_defensive_patches, d)
+    evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v7.13:{actor}")
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
 @app.post("/api/smb-ad-posture/import-pingcastle")
 async def api_smb_ad_import_pingcastle(request: Request):
     actor = require_auth(request)
@@ -4891,3 +4972,48 @@ async def api_skills_auto_route(request: Request):
         if proj and proj.get("path"):
             target_path = Path(proj["path"])
     return await asyncio.to_thread(skill_router.auto_route_skills, AUDIT_SKILLS_DIR, target_path, hint, max_skills)
+
+
+# =============================================================================
+# v7.13.0 APIs — Web X-Ray (web-check) & Defensive Patch Diff Generator (Strix)
+# =============================================================================
+
+@app.post("/api/web-xray")
+async def api_web_xray(request: Request):
+    """Run fast passive Web X-Ray audit (TLS, Headers A+-F, Cookies, SRI, Mixed Content, DNS CAA/DNSSEC) + auto-ingest into The Stele."""
+    actor = require_auth(request)
+    body = await request.json()
+    url = (body.get("url") or "").strip()
+    connect_ip = (body.get("connect_ip") or "").strip()
+    if not url:
+        raise HTTPException(400, "Missing url")
+    host_slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", url.replace("https://", "").replace("http://", ""))[:32]
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_xray_{host_slug}"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(web_xray_auditor.run_web_xray_audit, url, out_d, connect_ip)
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.13:{actor}")
+    stele_memory.upsert_fact(
+        DB_PATH,
+        target=res.get("host") or url,
+        layer1_title=f"Web X-Ray Headers: {res.get('header_score')}/100 (Grade {res.get('header_grade')})",
+        layer2_summary=f"URL {url}: HTTP {res.get('http_status')}, thiếu {len(res.get('missing_headers') or [])} headers ({', '.join(res.get('missing_headers') or [])}), SRI thiếu={len(res.get('ext_scripts_no_sri') or [])}, CAA={bool((res.get('dns') or {}).get('caa'))}.",
+        layer3_evidence=f"{tag}/18_web_xray_report.md",
+        category="web_xray",
+        source_report=tag,
+        fact_key=f"web_xray_{res.get('host', host_slug)}",
+    )
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.post("/api/reports/{folder}/defensive-patches")
+async def api_report_defensive_patches(folder: str, request: Request):
+    """Generate reviewable Unified Diff defensive remediation patches from verified findings in `folder`."""
+    actor = require_auth(request)
+    d = (REPORTS_ROOT / folder).resolve()
+    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    res = await asyncio.to_thread(defensive_patch_generator.generate_defensive_patches, d)
+    evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v7.13:{actor}")
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
