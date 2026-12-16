@@ -450,6 +450,37 @@ def aisec_ai_labyrinth_generate(
     }, timeout=60)
 
 
+@mcp.tool()
+def aisec_stele_memory(
+    action: str = "recall",
+    target: str = "",
+    folder: str = "",
+    title: str = "",
+    summary: str = "",
+    priority: str = "P1",
+    status: str = "VERIFIED",
+) -> dict:
+    """Interact with 'The Stele' 3-Layer Fact-Intent Cross-Session Memory Graph (v7.12.0, inspired by nvwabase): recall L1/L2 memory, upsert_fact, upsert_intent, or auto-ingest from a report folder (action=recall|ingest|upsert_fact|upsert_intent)."""
+    act = (action or "recall").lower().strip()
+    if act == "ingest":
+        return _api("POST", "/api/stele/ingest", {"folder": folder})
+    if act == "upsert_fact":
+        return _api("POST", "/api/stele/fact", {"target": target, "layer1_title": title, "layer2_summary": summary, "status": status})
+    if act == "upsert_intent":
+        return _api("POST", "/api/stele/intent", {"target": target, "title": title, "priority": priority, "status": status})
+    return _api("GET", f"/api/stele/recall?target={urllib.parse.quote(target)}")
+
+
+@mcp.tool()
+def aisec_auto_route_skills(
+    project_id: str = "",
+    hint_text: str = "",
+    max_skills: int = 3,
+) -> dict:
+    """Progressive Defensive Skill Router (v7.12.0): automatically selects only the top 1-3 relevant defensive audit skills (out of 12) for a project or target hint to save 60-80% LLM context tokens."""
+    return _api("POST", "/api/skills/auto-route", {"project_id": project_id, "hint_text": hint_text, "max_skills": max_skills})
+
+
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")

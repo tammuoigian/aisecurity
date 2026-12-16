@@ -1,9 +1,9 @@
 ---
 name: ai-security-audit
-description: Defensive White-Box, Grey-Box, Passive HAR/Log, LAN Subnet Drift, AI/LLM Security (NVIDIA garak + Promptfoo), Velociraptor Go DFIR, MISP Threat Intel IOC, IR Case/TheHive 5 Webhook, Read-Only SMB/LDAP/AD PingCastle Posture, AI Labyrinth Active Deception (Nginx + CrowdSec), and On-Premise Infrastructure Security Audit skill powered by AI Security Audit Platform (v7.11.0) & mcp-aisecurityaudit (31 MCP Tools). Use when auditing any local source folder, servers, containers, web surfaces, HAR/Nginx logs, OpenAPI specs, git diffs, CVEs/SBOMs, CBOM/PQC, DFIR hunts, SMB/AD posture, or OWASP LLM/MCP systems with zero source-code leakage.
+description: Defensive White-Box, Grey-Box, Passive HAR/Log, LAN Subnet Drift, AI/LLM Security (NVIDIA garak + Promptfoo), Velociraptor Go DFIR, MISP Threat Intel IOC, IR Case/TheHive 5 Webhook, Read-Only SMB/LDAP/AD PingCastle Posture, AI Labyrinth Active Deception, The Stele 3-Layer Fact-Intent Memory & 12 Auto-Routing Defensive Skills powered by AI Security Audit Platform (v7.12.0) & mcp-aisecurityaudit (33 MCP Tools). Use when auditing any local source folder, servers, containers, web surfaces, HAR/Nginx logs, OpenAPI specs, git diffs, CVEs/SBOMs, CBOM/PQC, DFIR hunts, SMB/AD posture, or OWASP LLM/MCP systems with zero source-code leakage.
 ---
 
-# AI Security Audit Skill (v7.11.0 — 31 MCP Tools · garak/Promptfoo · Velociraptor · MISP/TheHive · AI Labyrinth)
+# AI Security Audit Skill (v7.12.0 — 33 MCP Tools · The Stele Memory · 12 Auto-Skills · garak/Promptfoo · Velociraptor · AI Labyrinth)
 
 Use this skill to perform **100% defensive, evidence-based security audits** across application source code, Linux/Windows servers, Docker containers, external web surfaces, production HTTP traffic (`.har` / Nginx JSON / OpenAPI), and AI/LLM/MCP systems — directly through the **`mcp-aisecurityaudit`** MCP server (20 tools) or via manual white-box methodology when offline.
 

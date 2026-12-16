@@ -54,6 +54,8 @@ import threat_intel_misp
 import ir_case_manager
 import smb_ad_posture_auditor
 import ai_labyrinth
+import stele_memory
+import skill_router
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -75,6 +77,7 @@ for _d in (KEYS_DIR, TARGETS_DIR, JOBS_DIR, REPORTS_ROOT, AUDIT_SKILLS_DIR, PLUG
 roe_att_store.init_db(DB_PATH)
 threat_intel_misp.init_ioc_db(DB_PATH)
 ir_case_manager.init_ir_db(DB_PATH)
+stele_memory.init_stele_db(DB_PATH)
 MISP_CFG_FILE = WEB_DIR / "misp_config.json"
 
 KEY_PRIV = KEYS_DIR / "ace_audit_ed25519"
@@ -465,7 +468,7 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.11.0")
+app = FastAPI(title="AI Security Audit Platform v7.12.0")
 
 LOGIN_HTML = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
@@ -592,7 +595,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.11.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">garak · Promptfoo · Velociraptor · MISP · TheHive · AI Labyrinth</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v7.12.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">The Stele · 12 Auto-Skills · garak · Promptfoo · Velociraptor · AI Labyrinth</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1293,6 +1296,20 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <button class="btn btn-ai" onclick="genAiLabyrinthUI()">🌀 Sinh Gói AI Labyrinth (Nginx + CrowdSec ZIP)</button>
       </div>
       <div id="labResult" class="md" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>🏛️ Bộ Nhớ Xuyên Phiên "The Stele" (Fact-Intent Graph) &amp; Auto-Route 12 Defensive Skills (v7.12.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Học tinh hoa kiến trúc 3 tầng (<code>Title → Summary → Evidence</code>) của <b>nvwabase</b> + cơ chế nạp kỹ năng tiến trình (<b>Progressive Skill Loading</b>): nhớ xuyên phiên mọi sự thật đã xác minh về từng máy chủ (tiết kiệm 60–80% token LLM trên GPU 8GB) và tự động chọn đúng 1–3 skill phòng thủ phù hợp nhất. <span id="steleStatsBadge" style="color:#38bdf8"></span></p>
+      <div class="row" style="margin-top:8px">
+        <div><label>Lọc ký ức theo máy chủ / mục tiêu (tùy chọn)</label><input id="steleTargetFilter" placeholder="VD: 10.7.0.5, 10.7.0.21, proxyha (để trống = tất cả)"></div>
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="loadSteleUI()">🔍 Đọc The Stele (L1/L2)</button>
+          <button class="btn btn-ai" onclick="ingestSteleReportUI()">🔄 Chắt lọc Facts từ Báo cáo đang chọn</button>
+          <button class="btn btn-muted" onclick="autoRouteSkillsUI()">🧠 Auto-Route Skills (Dự án đang chọn)</button>
+        </div>
+      </div>
+      <div id="steleResult" class="md" style="margin-top:12px"></div>
     </div>
   </div>
 
@@ -2177,6 +2194,7 @@ async function loadOpplanMeta(){
     loadV79ToolsStatus();
     loadMispStatsUI();
     loadIrCasesUI();
+    loadSteleUI();
   } catch(e){}
 }
 
@@ -2321,6 +2339,52 @@ async function genAiLabyrinthUI(){
   if(!r.ok){ document.getElementById('labResult').innerHTML = `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`; return; }
   const dlBtn = `<p><a class="btn btn-primary" href="/api/ai-labyrinth/download/${encodeURIComponent(d.report_folder)}" style="text-decoration:none;display:inline-block">⬇️ Tải gói ai_labyrinth_pack.zip (${d.zip_kb} KB · ${d.files_packed} tệp)</a></p>`;
   document.getElementById('labResult').innerHTML = dlBtn + (d.html || '');
+}
+
+async function loadSteleUI(){
+  try {
+    const t = (document.getElementById('steleTargetFilter')||{}).value?.trim() || '';
+    const r = await fetch('/api/stele/recall?target=' + encodeURIComponent(t));
+    if(!r.ok) return;
+    const d = await r.json();
+    const b = document.getElementById('steleStatsBadge');
+    if(b) b.innerHTML = `[Facts: <b>${d.total_facts||0}</b> · Intents: <b>${d.total_intents||0}</b> · Prompt L1/L2: ~<b>${d.estimated_tokens||0}</b> tokens]`;
+    const box = document.getElementById('steleResult');
+    if(!box) return;
+    let html = '<h4>📌 Facts đã xác minh (L1/L2)</h4>';
+    if(!(d.facts||[]).length){ html += '<p style="color:#94a3b8;font-size:13px">Chưa có Fact nào khớp.</p>'; }
+    else {
+      html += '<table><thead><tr><th>Target</th><th>Trạng thái</th><th>Layer 1 (Title)</th><th>Layer 2 (Summary)</th><th>Layer 3 (Evidence)</th></tr></thead><tbody>' +
+        d.facts.slice(0,20).map(f=>`<tr><td><code>${f.target}</code></td><td><b>${f.status}</b></td><td>${f.layer1_title.replace(/</g,'&lt;')}</td><td style="font-size:12px">${f.layer2_summary.replace(/</g,'&lt;')}</td><td style="font-size:11px"><code>${f.layer3_evidence||'-'}</code></td></tr>`).join('') +
+        '</tbody></table>';
+    }
+    if((d.intents||[]).length){
+      html += '<h4 style="margin-top:12px">🎯 Intents đang mở (Hạng mục cần vá / kiểm tra lại)</h4><table><thead><tr><th>Ưu tiên</th><th>Target</th><th>Hạng mục</th><th>Trạng thái</th></tr></thead><tbody>' +
+        d.intents.slice(0,15).map(it=>`<tr><td><b>${it.priority}</b></td><td><code>${it.target}</code></td><td>${it.title.replace(/</g,'&lt;')}</td><td><code>${it.status}</code></td></tr>`).join('') +
+        '</tbody></table>';
+    }
+    box.innerHTML = html;
+  } catch(e){}
+}
+
+async function ingestSteleReportUI(){
+  const folder = (document.getElementById('oppFolder')||{}).value || (document.getElementById('repFolder')||{}).value;
+  if(!folder) return alert('Chọn 1 thư mục báo cáo ở dropdown OPPLAN phía trên trước!');
+  const r = await fetch('/api/stele/ingest', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({folder})});
+  const d = await r.json();
+  if(!r.ok) return alert(d.detail || 'Lỗi chắt lọc Stele');
+  alert(`✅ Đã nạp vào The Stele từ ${folder}: +${d.ingested_facts} Facts, +${d.ingested_intents} Intents.`);
+  loadSteleUI();
+}
+
+async function autoRouteSkillsUI(){
+  const pid = (document.getElementById('supProjSel')||{}).value || '';
+  const hint = (document.getElementById('steleTargetFilter')||{}).value?.trim() || (document.getElementById('oppTarget')||{}).value?.trim() || '';
+  const r = await fetch('/api/skills/auto-route', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({project_id: pid, hint_text: hint})});
+  const d = await r.json();
+  if(!r.ok) return alert(d.detail || 'Lỗi Auto-Route Skills');
+  const rows = (d.selected_skills||[]).map(s=>`<li><b><code>${s.id}</code></b> (${s.title}) — điểm khớp: <b>${s.score}</b> · lý do: <code>${(s.reasons||[]).join(', ')||'default'}</code></li>`).join('');
+  document.getElementById('steleResult').innerHTML = `<div class="card"><h3>🧠 Auto-Route Defensive Skills</h3><p style="color:#4ade80">${d.token_savings_note}</p><ul>${rows}</ul></div>`;
 }
 
 async function runOpplanUI(){
@@ -4617,6 +4681,85 @@ def api_ai_labyrinth_download(folder: str, request: Request):
     return FileResponse(str(zpath), media_type="application/zip", filename="ai_labyrinth_pack.zip")
 
 
+# =============================================================================
+# v7.12.0 APIs — "The Stele" 3-Layer Fact-Intent Memory & Auto-Route Skills
+# =============================================================================
+
+@app.get("/api/stele/recall")
+def api_stele_recall(request: Request, target: str = "", max_facts: int = 40):
+    require_auth(request)
+    return stele_memory.recall_stele(DB_PATH, target=target, max_facts=max_facts)
+
+
+@app.post("/api/stele/fact")
+async def api_stele_upsert_fact(request: Request):
+    require_auth(request)
+    body = await request.json()
+    target = (body.get("target") or "").strip()
+    title = (body.get("layer1_title") or body.get("title") or "").strip()
+    summary = (body.get("layer2_summary") or body.get("summary") or "").strip()
+    if not target or not title:
+        raise HTTPException(400, "Missing target or layer1_title")
+    return stele_memory.upsert_fact(
+        DB_PATH,
+        target=target,
+        layer1_title=title,
+        layer2_summary=summary or title,
+        layer3_evidence=body.get("layer3_evidence", ""),
+        category=body.get("category", "infra"),
+        status=body.get("status", "VERIFIED"),
+        confidence=float(body.get("confidence", 0.95)),
+        source_report=body.get("source_report", ""),
+        fact_key=body.get("fact_key", ""),
+    )
+
+
+@app.post("/api/stele/intent")
+async def api_stele_upsert_intent(request: Request):
+    require_auth(request)
+    body = await request.json()
+    target = (body.get("target") or "").strip()
+    title = (body.get("title") or "").strip()
+    if not target or not title:
+        raise HTTPException(400, "Missing target or title")
+    return stele_memory.upsert_intent(
+        DB_PATH,
+        target=target,
+        title=title,
+        priority=body.get("priority", "P1"),
+        status=body.get("status", "OPEN"),
+        linked_fact_id=body.get("linked_fact_id", ""),
+        notes=body.get("notes", ""),
+        intent_key=body.get("intent_key", ""),
+    )
+
+
+@app.post("/api/stele/ingest")
+async def api_stele_ingest(request: Request):
+    require_auth(request)
+    body = await request.json()
+    folder = (body.get("folder") or "").strip()
+    d = (REPORTS_ROOT / folder).resolve()
+    if not folder or not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    return await asyncio.to_thread(stele_memory.auto_ingest_report_folder, DB_PATH, d)
+
+
+@app.post("/api/skills/auto-route")
+async def api_skills_auto_route(request: Request):
+    require_auth(request)
+    body = await request.json()
+    pid = (body.get("project_id") or "").strip()
+    hint = (body.get("hint_text") or "").strip()
+    max_skills = int(body.get("max_skills") or 3)
+    target_path = None
+    if pid:
+        proj = next((p for p in load_projects() if p["id"] == pid), None)
+        if proj and proj.get("path"):
+            target_path = Path(proj["path"])
+    return await asyncio.to_thread(skill_router.auto_route_skills, AUDIT_SKILLS_DIR, target_path, hint, max_skills)
+
+
 @app.post("/api/smb-ad-posture/import-pingcastle")
 async def api_smb_ad_import_pingcastle(request: Request):
     actor = require_auth(request)
@@ -4669,3 +4812,82 @@ def api_ai_labyrinth_download(folder: str, request: Request):
     if not str(zpath).startswith(str(REPORTS_ROOT.resolve())) or not zpath.exists():
         raise HTTPException(404, "AI Labyrinth bundle not found")
     return FileResponse(str(zpath), media_type="application/zip", filename="ai_labyrinth_pack.zip")
+
+
+# =============================================================================
+# v7.12.0 APIs — "The Stele" 3-Layer Fact-Intent Memory & Auto-Route Skills
+# =============================================================================
+
+@app.get("/api/stele/recall")
+def api_stele_recall(request: Request, target: str = "", max_facts: int = 40):
+    require_auth(request)
+    return stele_memory.recall_stele(DB_PATH, target=target, max_facts=max_facts)
+
+
+@app.post("/api/stele/fact")
+async def api_stele_upsert_fact(request: Request):
+    require_auth(request)
+    body = await request.json()
+    target = (body.get("target") or "").strip()
+    title = (body.get("layer1_title") or body.get("title") or "").strip()
+    summary = (body.get("layer2_summary") or body.get("summary") or "").strip()
+    if not target or not title:
+        raise HTTPException(400, "Missing target or layer1_title")
+    return stele_memory.upsert_fact(
+        DB_PATH,
+        target=target,
+        layer1_title=title,
+        layer2_summary=summary or title,
+        layer3_evidence=body.get("layer3_evidence", ""),
+        category=body.get("category", "infra"),
+        status=body.get("status", "VERIFIED"),
+        confidence=float(body.get("confidence", 0.95)),
+        source_report=body.get("source_report", ""),
+        fact_key=body.get("fact_key", ""),
+    )
+
+
+@app.post("/api/stele/intent")
+async def api_stele_upsert_intent(request: Request):
+    require_auth(request)
+    body = await request.json()
+    target = (body.get("target") or "").strip()
+    title = (body.get("title") or "").strip()
+    if not target or not title:
+        raise HTTPException(400, "Missing target or title")
+    return stele_memory.upsert_intent(
+        DB_PATH,
+        target=target,
+        title=title,
+        priority=body.get("priority", "P1"),
+        status=body.get("status", "OPEN"),
+        linked_fact_id=body.get("linked_fact_id", ""),
+        notes=body.get("notes", ""),
+        intent_key=body.get("intent_key", ""),
+    )
+
+
+@app.post("/api/stele/ingest")
+async def api_stele_ingest(request: Request):
+    require_auth(request)
+    body = await request.json()
+    folder = (body.get("folder") or "").strip()
+    d = (REPORTS_ROOT / folder).resolve()
+    if not folder or not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
+        raise HTTPException(404, "Report folder not found")
+    return await asyncio.to_thread(stele_memory.auto_ingest_report_folder, DB_PATH, d)
+
+
+@app.post("/api/skills/auto-route")
+async def api_skills_auto_route(request: Request):
+    require_auth(request)
+    body = await request.json()
+    pid = (body.get("project_id") or "").strip()
+    hint = (body.get("hint_text") or "").strip()
+    max_skills = int(body.get("max_skills") or 3)
+    target_path = None
+    if pid:
+        proj = next((p for p in load_projects() if p["id"] == pid), None)
+        if proj and proj.get("path"):
+            target_path = Path(proj["path"])
+    return await asyncio.to_thread(skill_router.auto_route_skills, AUDIT_SKILLS_DIR, target_path, hint, max_skills)
