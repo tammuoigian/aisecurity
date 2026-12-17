@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { width: 320px; font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 14px; }
+    h3 { margin: 0 0 8px 0; font-size: 14px; color: #38bdf8; }
+    label { display: block; font-size: 11px; color: #94a3b8; margin-top: 8px; }
+    input { width: 100%; box-sizing: border-box; padding: 6px 8px; margin-top: 3px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 12px; }
+    button { width: 100%; margin-top: 10px; padding: 8px; border: none; border-radius: 6px; background: #0284c7; color: #fff; font-weight: 600; cursor: pointer; font-size: 12px; }
+    button:hover { background: #0369a1; }
+    #out { margin-top: 10px; font-size: 11px; white-space: pre-wrap; color: #4ade80; }
+  </style>
+</head>
+<body>
+  <h3>🛡️ AI Security Audit (2810)</h3>
+  <label>Máy chủ kiểm toán</label>
+  <input id="srv" value="http://10.7.0.19:2810">
+  <label>API Key (X-API-Key — tùy chọn nếu đã đăng nhập trên trình duyệt)</label>
+  <input id="key" type="password" placeholder="Dán X-API-Key của 2810">
+  <button id="btnXray">🩻 Chụp Web X-Ray Tab hiện tại (3–5s)</button>
+  <div id="out"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "AI Security Audit — 1-Click Passive Capture (2810)",
+  "version": "7.14.0",
+  "description": "Gửi URL & bề mặt thụ động của tab đang mở về AI Security Audit Platform (http://10.7.0.19:2810) để chụp Web X-Ray / Passive Audit với 0% tải lên Production.",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["http://10.7.0.19:2810/*", "http://127.0.0.1:2810/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AI Security Audit (2810)"
+  }
+}

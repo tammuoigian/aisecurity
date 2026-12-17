@@ -58,6 +58,8 @@ import stele_memory
 import skill_router
 import web_xray_auditor
 import defensive_patch_generator
+import netalert_lan_inventory
+import remote_gpu_switcher
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -80,7 +82,9 @@ roe_att_store.init_db(DB_PATH)
 threat_intel_misp.init_ioc_db(DB_PATH)
 ir_case_manager.init_ir_db(DB_PATH)
 stele_memory.init_stele_db(DB_PATH)
+netalert_lan_inventory.init_lan_inventory_db(DB_PATH)
 MISP_CFG_FILE = WEB_DIR / "misp_config.json"
+GPU_CFG_FILE = WEB_DIR / "gpu_provider.json"
 
 KEY_PRIV = KEYS_DIR / "ace_audit_ed25519"
 KEY_PUB = KEYS_DIR / "ace_audit_ed25519.pub"
@@ -470,7 +474,7 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.13.0")
+app = FastAPI(title="AI Security Audit Platform v7.14.0")
 
 LOGIN_HTML = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
@@ -597,7 +601,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.13.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">Web X-Ray · Patch Diff · The Stele · 12 Auto-Skills · garak/Promptfoo · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v7.14.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1325,6 +1329,37 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         </div>
       </div>
       <div id="xrayResult" class="md" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>📡 Giám Sát Mạng Nội Bộ &amp; Thiết Bị Lạ (NetAlertX-Style MAC/ARP/Topology — v7.14.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Học tinh hoa <b>NetAlertX</b> trên SQLite (0MB RAM Docker thêm): nhận diện <b>MAC + Hãng OUI</b>, báo động tức thì <b>Thiết bị lạ (Rogue MAC)</b>, <b>Đổi MAC / ARP Spoofing</b>, <b>Máy chủ trọng yếu mất kết nối (DOWN)</b> và vẽ sơ đồ mạng Mermaid.</p>
+      <div class="row" style="margin-top:8px">
+        <div><label>Dải mạng LAN cần giám sát MAC/ARP</label><input id="naCidr" value="10.7.0.0/24"></div>
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ai" onclick="runNetAlertScanUI()">📡 Quét MAC/ARP &amp; Vẽ Sơ Đồ Mạng</button>
+          <button class="btn btn-muted" onclick="loadNetAlertAssetsUI()">📋 Xem Danh Bạ Thiết Bị</button>
+        </div>
+      </div>
+      <div id="naResult" class="md" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>⚡ Chuyển Đổi 1-Click GPU: Local RTX 3050 ↔ Google Colab Pro+ (Auto-Failover — v7.14.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Chuyển mạch linh hoạt giữa <b>RTX 3050 8GB nội bộ (0đ)</b> và <b>Google Colab Pro+ GPU (L4 24GB / A100 40–80GB)</b> qua HTTPS + Bearer Token. Tự động chuyển về RTX 3050 nội bộ nếu Colab hết phiên. <span id="gpuProvBadge" style="color:#38bdf8"></span></p>
+      <div class="row" style="margin-top:8px">
+        <div><label>Chế độ GPU đang kích hoạt</label><select id="gpuMode"><option value="local">Local RTX 3050 8GB (0đ — Quét hàng ngày)</option><option value="colab_pro_plus">Remote Google Colab Pro+ (L4 / A100 — Quét sâu 32B–70B)</option></select></div>
+        <div><label>Model trên Remote Colab Pro+</label><input id="gpuRemoteModel" value="qwen2.5-coder:32b"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label>Colab Cloudflare Tunnel URL (HTTPS)</label><input id="gpuRemoteUrl" placeholder="https://xxxx-yyyy.trycloudflare.com"></div>
+        <div><label>Bearer Token bảo vệ</label><input id="gpuRemoteTok" type="password" placeholder="Dán BEARER TOKEN từ Notebook Colab"></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="saveGpuProviderUI()">💾 Lưu &amp; Kiểm Tra Kết Nối GPU (Auto-Failover)</button>
+        <button class="btn btn-muted" onclick="loadGpuProviderUI()">🔄 Kiểm tra Trạng thái GPU</button>
+      </div>
+      <div id="gpuProvResult" class="md" style="margin-top:10px"></div>
     </div>
   </div>
 
@@ -2210,6 +2245,8 @@ async function loadOpplanMeta(){
     loadMispStatsUI();
     loadIrCasesUI();
     loadSteleUI();
+    loadNetAlertAssetsUI();
+    loadGpuProviderUI();
   } catch(e){}
 }
 
@@ -2421,6 +2458,73 @@ async function genDefensivePatchesUI(explicitFolder){
   const r = await fetch(`/api/reports/${encodeURIComponent(folder)}/defensive-patches`, {method:'POST'});
   const d = await r.json();
   document.getElementById('xrayResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
+}
+
+async function runNetAlertScanUI(){
+  const cidr = (document.getElementById('naCidr')||{}).value?.trim() || '10.7.0.0/24';
+  document.getElementById('naResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang quét MAC/ARP, kiểm tra Rogue Device &amp; vẽ sơ đồ mạng '+cidr+'...</p>';
+  const r = await fetch('/api/netalert/scan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({cidr, notify_telegram: true})});
+  const d = await r.json();
+  document.getElementById('naResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
+}
+
+async function loadNetAlertAssetsUI(){
+  try {
+    const r = await fetch('/api/netalert/assets');
+    if(!r.ok) return;
+    const d = await r.json();
+    const assets = d.assets || [];
+    const box = document.getElementById('naResult');
+    if(!box || !assets.length) return;
+    box.innerHTML = '<table><thead><tr><th>IP</th><th>MAC</th><th>Hãng OUI</th><th>Nhãn</th><th>Online</th><th>Phân loại</th><th>Hành động</th></tr></thead><tbody>' +
+      assets.slice(0,25).map(a=>`<tr><td><code>${a.ip}</code></td><td style="font-size:11px"><code>${a.mac}</code></td><td>${a.vendor||'-'}</td><td>${a.label||a.hostname||'-'}</td><td><b>${a.online_status}</b></td><td>${a.trust_status==='NEW_ROGUE'?'🚨 ROGUE':(a.is_critical?'🛡️ CRITICAL':'✅ TRUSTED')}</td><td><button class="btn btn-muted" style="padding:2px 6px;font-size:11px" onclick="toggleCriticalAssetUI('${a.mac}',${!a.is_critical})">${a.is_critical?'Bỏ lõi':'⭐ Gắn lõi'}</button> <button class="btn btn-primary" style="padding:2px 6px;font-size:11px" onclick="trustAssetUI('${a.mac}')">✅ Trust</button></td></tr>`).join('') +
+      '</tbody></table>';
+  } catch(e){}
+}
+
+async function toggleCriticalAssetUI(mac, is_critical){
+  await fetch('/api/netalert/assets', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mac, is_critical})});
+  loadNetAlertAssetsUI();
+}
+
+async function trustAssetUI(mac){
+  await fetch('/api/netalert/assets', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mac, trust_status:'TRUSTED'})});
+  loadNetAlertAssetsUI();
+}
+
+async function loadGpuProviderUI(){
+  try {
+    const r = await fetch('/api/gpu-provider/status');
+    if(!r.ok) return;
+    const d = await r.json();
+    const b = document.getElementById('gpuProvBadge');
+    if(b) b.innerHTML = `[Đang dùng: <b>${d.effective_mode}</b> · Endpoint: <code>${d.endpoint||'-'}</code> · Models: ${(d.models||[]).length}]`;
+    if(d.config){
+      const m = document.getElementById('gpuMode'); if(m) m.value = d.config.active_mode || 'local';
+      const u = document.getElementById('gpuRemoteUrl'); if(u && d.config.remote_url) u.value = d.config.remote_url;
+      const rm = document.getElementById('gpuRemoteModel'); if(rm && d.config.remote_model) rm.value = d.config.remote_model;
+    }
+    if(d.failover_triggered){
+      document.getElementById('gpuProvResult').innerHTML = `<p style="color:#fbbf24">⚠️ ${d.failover_reason}</p>`;
+    }
+  } catch(e){}
+}
+
+async function saveGpuProviderUI(){
+  const payload = {
+    active_mode: (document.getElementById('gpuMode')||{}).value || 'local',
+    remote_url: (document.getElementById('gpuRemoteUrl')||{}).value?.trim() || '',
+    remote_model: (document.getElementById('gpuRemoteModel')||{}).value?.trim() || 'qwen2.5-coder:32b',
+    auto_failover: true,
+  };
+  const tok = (document.getElementById('gpuRemoteTok')||{}).value?.trim();
+  if(tok) payload.remote_bearer_token = tok;
+  const r = await fetch('/api/gpu-provider/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+  const d = await r.json();
+  document.getElementById('gpuProvResult').innerHTML = r.ok
+    ? `<p style="color:#4ade80">✅ Đã lưu! Chế độ hiệu lực: <b>${d.effective_mode}</b> (${d.endpoint||'-'})${d.failover_triggered ? ' — ' + d.failover_reason : ''}</p>`
+    : `<p style="color:#f87171">❌ ${d.detail||r.status}</p>`;
+  loadGpuProviderUI();
 }
 
 async function runOpplanUI(){
@@ -4841,6 +4945,67 @@ async def api_report_defensive_patches(folder: str, request: Request):
     return res
 
 
+# =============================================================================
+# v7.14.0 APIs — NetAlertX LAN MAC/ARP Inventory & Colab Pro+ GPU Switcher
+# =============================================================================
+
+@app.get("/api/netalert/assets")
+def api_netalert_assets(request: Request, subnet: str = ""):
+    require_auth(request)
+    return netalert_lan_inventory.list_assets(DB_PATH, subnet=subnet)
+
+
+@app.post("/api/netalert/scan")
+async def api_netalert_scan(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    cidr = (body.get("cidr") or "10.7.0.0/24").strip()
+    enforce_roe_guard(cidr, "web_surface", actor, "netalert_lan_scan")
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_netalert_{re.sub(r'[^0-9a-zA-Z]+', '_', cidr)}"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(netalert_lan_inventory.scan_subnet_inventory, DB_PATH, cidr, out_d)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "NetAlert scan failed"))
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.14:{actor}")
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    if body.get("notify_telegram") and res.get("alerts"):
+        lines = [f"<b>[AI Security Audit v7.14 — NetAlertX LAN Alert]</b>", f"📡 Dải: <code>{cidr}</code>"]
+        for al in res["alerts"][:5]:
+            lines.append(f"• <b>[{al['severity']}]</b> {al['detail']}")
+        send_telegram_msg("\n".join(lines))
+    return res
+
+
+@app.patch("/api/netalert/assets")
+async def api_netalert_update_asset(request: Request):
+    require_auth(request)
+    body = await request.json()
+    mac = (body.get("mac") or "").strip()
+    if not mac:
+        raise HTTPException(400, "Missing mac")
+    return netalert_lan_inventory.update_asset_policy(
+        DB_PATH,
+        mac=mac,
+        trust_status=body.get("trust_status", ""),
+        is_critical=body.get("is_critical"),
+        label=body.get("label", ""),
+    )
+
+
+@app.get("/api/gpu-provider/status")
+async def api_gpu_provider_status(request: Request):
+    require_auth(request)
+    return await asyncio.to_thread(remote_gpu_switcher.resolve_effective_gpu, GPU_CFG_FILE)
+
+
+@app.post("/api/gpu-provider/config")
+async def api_gpu_provider_config(request: Request):
+    require_auth(request)
+    body = await request.json()
+    remote_gpu_switcher.save_gpu_config(GPU_CFG_FILE, body)
+    return await asyncio.to_thread(remote_gpu_switcher.resolve_effective_gpu, GPU_CFG_FILE)
+
+
 @app.post("/api/smb-ad-posture/import-pingcastle")
 async def api_smb_ad_import_pingcastle(request: Request):
     actor = require_auth(request)
@@ -5017,3 +5182,64 @@ async def api_report_defensive_patches(folder: str, request: Request):
     evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v7.13:{actor}")
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     return res
+
+
+# =============================================================================
+# v7.14.0 APIs — NetAlertX LAN MAC/ARP Inventory & Colab Pro+ GPU Switcher
+# =============================================================================
+
+@app.get("/api/netalert/assets")
+def api_netalert_assets(request: Request, subnet: str = ""):
+    require_auth(request)
+    return netalert_lan_inventory.list_assets(DB_PATH, subnet=subnet)
+
+
+@app.post("/api/netalert/scan")
+async def api_netalert_scan(request: Request):
+    actor = require_auth(request)
+    body = await request.json()
+    cidr = (body.get("cidr") or "10.7.0.0/24").strip()
+    enforce_roe_guard(cidr, "web_surface", actor, "netalert_lan_scan")
+    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_netalert_{re.sub(r'[^0-9a-zA-Z]+', '_', cidr)}"
+    out_d = REPORTS_ROOT / tag
+    res = await asyncio.to_thread(netalert_lan_inventory.scan_subnet_inventory, DB_PATH, cidr, out_d)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "NetAlert scan failed"))
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.14:{actor}")
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    if body.get("notify_telegram") and res.get("alerts"):
+        lines = [f"<b>[AI Security Audit v7.14 — NetAlertX LAN Alert]</b>", f"📡 Dải: <code>{cidr}</code>"]
+        for al in res["alerts"][:5]:
+            lines.append(f"• <b>[{al['severity']}]</b> {al['detail']}")
+        send_telegram_msg("\n".join(lines))
+    return res
+
+
+@app.patch("/api/netalert/assets")
+async def api_netalert_update_asset(request: Request):
+    require_auth(request)
+    body = await request.json()
+    mac = (body.get("mac") or "").strip()
+    if not mac:
+        raise HTTPException(400, "Missing mac")
+    return netalert_lan_inventory.update_asset_policy(
+        DB_PATH,
+        mac=mac,
+        trust_status=body.get("trust_status", ""),
+        is_critical=body.get("is_critical"),
+        label=body.get("label", ""),
+    )
+
+
+@app.get("/api/gpu-provider/status")
+async def api_gpu_provider_status(request: Request):
+    require_auth(request)
+    return await asyncio.to_thread(remote_gpu_switcher.resolve_effective_gpu, GPU_CFG_FILE)
+
+
+@app.post("/api/gpu-provider/config")
+async def api_gpu_provider_config(request: Request):
+    require_auth(request)
+    body = await request.json()
+    remote_gpu_switcher.save_gpu_config(GPU_CFG_FILE, body)
+    return await asyncio.to_thread(remote_gpu_switcher.resolve_effective_gpu, GPU_CFG_FILE)

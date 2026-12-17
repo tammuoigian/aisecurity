@@ -493,6 +493,29 @@ def aisec_generate_defensive_patches(folder: str) -> dict:
     return _api("POST", f"/api/reports/{urllib.parse.quote(folder)}/defensive-patches", {}, timeout=60)
 
 
+@mcp.tool()
+def aisec_netalert_lan_scan(cidr: str = "10.7.0.0/24", notify_telegram: bool = True) -> dict:
+    """Run NetAlertX-style read-only LAN MAC/OUI asset discovery, Rogue MAC detection, ARP Spoofing (IP-MAC drift) check, Critical Asset Down monitoring, and Mermaid topology map (v7.14.0)."""
+    return _api("POST", "/api/netalert/scan", {"cidr": cidr, "notify_telegram": notify_telegram}, timeout=90)
+
+
+@mcp.tool()
+def aisec_gpu_provider_switch(
+    action: str = "status",
+    active_mode: str = "local",
+    remote_url: str = "",
+    remote_bearer_token: str = "",
+    remote_model: str = "qwen2.5-coder:32b",
+) -> dict:
+    """Check or switch active GPU provider between Local RTX 3050 (0 VND) and Remote Google Colab Pro+ (L4/A100) with automatic failover back to Local (action=status|configure)."""
+    if (action or "status").lower().strip() == "configure":
+        body = {"active_mode": active_mode, "remote_url": remote_url, "remote_model": remote_model, "auto_failover": True}
+        if remote_bearer_token:
+            body["remote_bearer_token"] = remote_bearer_token
+        return _api("POST", "/api/gpu-provider/config", body, timeout=20)
+    return _api("GET", "/api/gpu-provider/status", timeout=20)
+
+
 def main():
     ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")

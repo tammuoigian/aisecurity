@@ -1,9 +1,9 @@
 ---
 name: ai-security-audit
-description: Defensive White-Box, Grey-Box, Passive HAR/Log, LAN Subnet Drift, Web X-Ray (web-check), Defensive Patch Diff & CI/CD CLI Gate (Strix), AI/LLM Security (NVIDIA garak + Promptfoo), Velociraptor Go DFIR, MISP Threat Intel IOC, IR Case/TheHive 5 Webhook, Read-Only SMB/LDAP/AD PingCastle Posture, AI Labyrinth Active Deception, The Stele 3-Layer Fact-Intent Memory & 12 Auto-Routing Defensive Skills powered by AI Security Audit Platform (v7.13.0) & mcp-aisecurityaudit (35 MCP Tools). Use when auditing any local source folder, servers, containers, web surfaces, HAR/Nginx logs, OpenAPI specs, git diffs, CVEs/SBOMs, CBOM/PQC, DFIR hunts, SMB/AD posture, or OWASP LLM/MCP systems with zero source-code leakage.
+description: Defensive White-Box, Grey-Box, Passive HAR/Log, NetAlertX LAN MAC/ARP Rogue Device & Topology Monitor, Local/Colab Pro+ GPU Auto-Failover Switcher, Web X-Ray (web-check), Defensive Patch Diff & CI/CD CLI Gate (Strix), AI/LLM Security (NVIDIA garak + Promptfoo), Velociraptor Go DFIR, MISP Threat Intel IOC, IR Case/TheHive 5 Webhook, Read-Only SMB/LDAP/AD PingCastle Posture, AI Labyrinth Active Deception, The Stele 3-Layer Fact-Intent Memory & 12 Auto-Routing Defensive Skills powered by AI Security Audit Platform (v7.14.0) & mcp-aisecurityaudit (37 MCP Tools). Use when auditing any local source folder, servers, containers, web surfaces, HAR/Nginx logs, OpenAPI specs, git diffs, CVEs/SBOMs, CBOM/PQC, DFIR hunts, SMB/AD posture, or OWASP LLM/MCP systems with zero source-code leakage.
 ---
 
-# AI Security Audit Skill (v7.13.0 — 35 MCP Tools · Web X-Ray · Patch Diff · Headless CLI · The Stele · 12 Auto-Skills)
+# AI Security Audit Skill (v7.14.0 — 37 MCP Tools · NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · 12 Auto-Skills)
 
 Use this skill to perform **100% defensive, evidence-based security audits** across application source code, Linux/Windows servers, Docker containers, external web surfaces, production HTTP traffic (`.har` / Nginx JSON / OpenAPI), and AI/LLM/MCP systems — directly through the **`mcp-aisecurityaudit`** MCP server (20 tools) or via manual white-box methodology when offline.
 
