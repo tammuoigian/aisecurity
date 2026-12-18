@@ -60,6 +60,10 @@ import web_xray_auditor
 import defensive_patch_generator
 import netalert_lan_inventory
 import remote_gpu_switcher
+import noc_monitor_v8
+import gpu_router_v8
+import secops_agents_v8
+import purple_orchestrator
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -89,7 +93,7 @@ GPU_CFG_FILE = WEB_DIR / "gpu_provider.json"
 KEY_PRIV = KEYS_DIR / "ace_audit_ed25519"
 KEY_PUB = KEYS_DIR / "ace_audit_ed25519.pub"
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
-WIN_PY = r"F:\ERP-Audit-Lab\web-venv\Scripts\python.exe"
+WIN_PY = _sys.executable
 
 ALL_STACKS = [
     "owasp", "api", "golang", "python", "react", "typescript", "sqlite", "windows-app", "powershell",
@@ -107,6 +111,18 @@ def ensure_ssh_key():
 PUB_KEY_STR = ensure_ssh_key()
 
 def load_auth():
+    if not AUTH_FILE.exists():
+        salt = secrets.token_hex(16)
+        default_pw = os.environ.get("AISEC_ADMIN_PASS", "Acefoods@2026#")
+        dk = hashlib.pbkdf2_hmac("sha256", default_pw.encode("utf-8"), bytes.fromhex(salt), 120000).hex()
+        AUTH_FILE.write_text(json.dumps({
+            "username": "admin",
+            "salt": salt,
+            "password_hash": dk,
+            "session_secret": secrets.token_hex(32),
+            "collector_token": secrets.token_hex(20),
+            "mcp_api_key": "aisec_" + secrets.token_hex(24),
+        }, indent=2), encoding="utf-8")
     cfg = json.loads(AUTH_FILE.read_text(encoding="utf-8"))
     changed = False
     if "collector_token" not in cfg:
@@ -177,7 +193,7 @@ def load_projects():
             "id": "default-local-repo",
             "name": "Default Local Repository",
             "mode": "local",
-            "path": r"F:\ERP-Audit-Lab\repo",
+            "path": str(LAB_ROOT / "repo"),
             "stacks": ["owasp", "api", "dotnet", "mssql", "nginx", "ubuntu"],
             "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
         }]
@@ -398,7 +414,7 @@ def _build_scan_steps_for_project(proj: dict, mode: str, audit_model: str = "qwe
             "local_path": proj["path"],
         }
         cfg_file.write_text(json.dumps(cfg_data), encoding="utf-8")
-        steps.append((f"Agentless SSH Sync ({proj['ssh_user']}@{proj['ssh_host']})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\agentless_collector.py", "--config-json", str(cfg_file)]))
+        steps.append((f"Agentless SSH Sync ({proj['ssh_user']}@{proj['ssh_host']})", [WIN_PY, str(LAB_ROOT / "scripts" / "agentless_collector.py"), "--config-json", str(cfg_file)]))
     bash_sast = (
         f"mkdir -p '{wsl_rep}' && "
         f"([ -f '{wsl_src}/live_system_audit.md' ] && cp '{wsl_src}/live_system_audit.md' '{wsl_rep}/00_live_system_audit.md' || true) && "
@@ -412,7 +428,7 @@ def _build_scan_steps_for_project(proj: dict, mode: str, audit_model: str = "qwe
     )
     steps.append(("SAST + Secret + SCA + OS CVE", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
     if mode == "full":
-        steps.append(("AI Deep Audit (14 Playbooks + 7-Q Gate)", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\ai_auditor.py", "--mode", "full", "--repo", proj["path"], "--reports", rf"F:\ERP-Audit-Lab\reports\{tag}", "--audit-model", audit_model, "--critic-model", critic_model]))
+        steps.append(("AI Deep Audit (14 Playbooks + 7-Q Gate)", [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", proj["path"], "--reports", str(REPORTS_ROOT / tag), "--audit-model", audit_model, "--critic-model", critic_model]))
     return tag, steps
 
 def _scheduler_loop():
@@ -463,7 +479,7 @@ def _scheduler_loop():
                 proj = projs.get(sc.get("project_id"))
                 if proj:
                     tag, steps = _build_scan_steps_for_project(proj, sc.get("mode", "quick"), sc.get("audit_model", "qwen3-vl:8b"))
-                    steps.append(("Edge CVE, Ransomware, Redis & MSSQL Audit", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\edge_cve_auditor.py", "--dir", rf"F:\ERP-Audit-Lab\reports\{tag}"]))
+                    steps.append(("Edge CVE, Ransomware, Redis & MSSQL Audit", [WIN_PY, str(LAB_ROOT / "scripts" / "edge_cve_auditor.py"), "--dir", str(REPORTS_ROOT / tag)]))
                     start_job(f"[Lịch 23h T3/T7] {proj['name']}", steps, report_tag=tag)
                     sc["last_run"] = today
                     changed = True
@@ -601,7 +617,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.14.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v8.0 Purple Edition <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -615,6 +631,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
   <button onclick="showTab('passive',this)">8. Passive HAR &amp; OPPLAN</button>
   <button onclick="showTab('plugins',this)">9. Plugin Store</button>
   <button onclick="showTab('guide',this)">10. Hướng dẫn</button>
+    <button onclick="showTab('noc',this)">11. NOC Monitor</button>
+    <button onclick="showTab('purple',this)">12. Purple Team</button>
 </div>
 <div class="wrap">
   <div id="tab-projects">
@@ -1008,7 +1026,79 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div id="repIntelBox" class="card hidden" style="border-color:#0284c7"></div>
     <div class="card"><div id="repContent" class="md">Chọn đợt báo cáo và file ở trên để xem chi tiết...</div></div>
   </div>
-  <div id="tab-guide" class="hidden">
+  <div id="tab-noc" class="hidden">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3>📊 Trung tâm Giám sát NOC 24/7 (7 Máy chủ · 9 Domain/SSL · 6 Dịch vụ SOC · 0 CU)</h3>
+      <button class="btn" onclick="v8LoadNoc(true)">↻ Quét trực tiếp ngay</button>
+    </div>
+    <div id="v8-noc-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;"></div>
+    <div id="v8-noc-alerts" style="margin-bottom:12px;"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;">
+      <div class="card"><h4>🖥️ Máy chủ LAN/VPN (10.7.0.0/24)</h4><div id="v8-noc-srv">Đang tải...</div></div>
+      <div class="card"><h4>🌐 9/9 Domain Production &amp; Chứng chỉ SSL</h4><div id="v8-noc-dom">Đang tải...</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;margin-top:12px;">
+      <div class="card"><h4>🐝 Dịch vụ Lõi SOC trên 10.7.0.3</h4><div id="v8-noc-soc">Đang tải...</div></div>
+      <div class="card">
+        <h4>🧠 Hybrid GPU Auto-Failover (Colab Pro+ Qwen4-35B-A3B ↔ Local 10.7.0.19)</h4>
+        <div id="v8-gpu-status" style="margin-bottom:8px;font-size:13px;">Đang tải...</div>
+        <input id="v8-colab-url" placeholder="COLAB_OLLAMA_URL (https://xxxx.trycloudflare.com)" style="width:100%;margin-bottom:6px;">
+        <input id="v8-colab-tok" placeholder="ACEFOODS_COLAB_TOKEN (acefoods_...)" style="width:100%;margin-bottom:6px;">
+        <input id="v8-colab-mod" placeholder="Model Colab (mặc định: hf.co/unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS)" style="width:100%;margin-bottom:8px;">
+        <div style="display:flex;gap:8px;">
+          <button class="btn" onclick="v8SaveGpu()">💾 Lưu cấu hình GPU</button>
+          <button class="btn" onclick="v8TestGpu()">⚡ Test AI Ping</button>
+        </div>
+        <pre id="v8-gpu-out" style="margin-top:8px;display:none;white-space:pre-wrap;font-size:12px;"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-purple" class="hidden">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+      <div>
+        <h3>🟣 PURPLE TEAM ORCHESTRATOR (6 Agents: 3 Red + 3 Blue · Safe-Simulation RoE · Lịch 2:00 AM)</h3>
+        <div style="font-size:12px;opacity:.8;">Điều phối luồng kiểm thử phòng thủ an toàn 7 lớp &amp; đối chiếu Detection Coverage % + sinh bản vá Unified Diff + TheHive 5</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="v8-btn-purple" onclick="v8RunPurple()">🚀 Chạy Purple Exercise ngay (Safe-Sim)</button>
+        <button class="btn" onclick="v8LoadPurpleRuns()">↻ Lịch sử</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;margin-bottom:14px;">
+      <div class="card" style="border-left:3px solid #ef4444;">
+        <h4>🔴 RED TEAM AGENT CLUSTER (Safe-Simulation 2:00 AM)</h4>
+        <ul style="font-size:13px;line-height:1.8;margin:6px 0;">
+          <li><b>1. Edge &amp; WAAP Evasion Agent:</b> Test ProxyHA, ModSecurity, Virtual Patch v2, AI Labyrinth, CrowdSec (rate-limit an toàn).</li>
+          <li><b>2. App, SAST &amp; Internal Recon Agent:</b> Quét APP-SSE, API, đối chiếu báo cáo SAST v7.14.0 &amp; ARTEX (:8787).</li>
+          <li><b>3. Core Data &amp; Canary Bypass Agent:</b> Xác minh bẫy OpenCanary v3, chính sách SQL DLP 33205 &amp; TrueNAS ZFS Hold (Read-Only).</li>
+        </ul>
+      </div>
+      <div class="card" style="border-left:3px solid #38bdf8;">
+        <h4>🔵 BLUE TEAM AGENT CLUSTER (Telemetry &amp; Response)</h4>
+        <ul style="font-size:13px;line-height:1.8;margin:6px 0;">
+          <li><b>4. SOC Triage &amp; Alert Agent:</b> Đọc log Wazuh SIEM, OpenCanary, AdGuard DNS C2, NetAlertX &amp; NOC.</li>
+          <li><b>5. DFIR &amp; Threat Hunting Agent:</b> Kiểm tra Velociraptor (:8889), MISP (:8443) &amp; truy vấn VQL tiền-Ransomware.</li>
+          <li><b>6. SOAR &amp; Hardening Agent:</b> Chấm Detection Coverage %, sinh Unified Diff ModSec/ASR/IIS &amp; mở Case TheHive 5.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:12px;">
+      <h4>📋 Kết quả Purple Orchestrator &amp; Morning Brief</h4>
+      <div id="v8-purple-meta" style="font-size:12px;opacity:.8;margin-bottom:6px;"></div>
+      <pre id="v8-purple-out" style="white-space:pre-wrap;font-size:13px;max-height:480px;overflow:auto;">Bấm "Chạy Purple Exercise ngay" để thực thi đủ 6 Agents Red/Blue và xem Detection Coverage %...</pre>
+    </div>
+    <div class="card">
+      <h4>📜 Lịch sử các phiên Purple Team</h4>
+      <div id="v8-purple-list" style="font-size:13px;">Đang tải...</div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-guide" class="hidden">
     <div class="notion-hint" data-hint-id="tab10">
       <div class="notion-hint-ico">🧭</div>
       <div class="notion-hint-body">
@@ -1413,6 +1503,81 @@ function fallbackCopy(txt){
   try { document.execCommand('copy'); alert('Đã copy!'); } catch(e) { prompt('Copy thủ công (Ctrl+C):', txt); }
   document.body.removeChild(ta);
 }
+
+async function v8LoadNoc(refresh=false){
+  try{
+    const r = await fetch('/api/monitor?refresh='+refresh);
+    const d = await r.json();
+    const s = d.summary||{}, h = d.siem_host||{};
+    document.getElementById('v8-noc-kpis').innerHTML = `
+      <div class="card"><div style="font-size:11px;opacity:.7">MÁY CHỦ LAN</div><div style="font-size:22px;font-weight:700">${s.servers_up||0}/${s.servers_total||0} UP</div></div>
+      <div class="card"><div style="font-size:11px;opacity:.7">DOMAIN PROD</div><div style="font-size:22px;font-weight:700">${s.domains_ok||0}/${s.domains_total||0} OK</div></div>
+      <div class="card"><div style="font-size:11px;opacity:.7">DỊCH VỤ SOC</div><div style="font-size:22px;font-weight:700">${s.soc_up||0}/${s.soc_total||0} UP</div></div>
+      <div class="card"><div style="font-size:11px;opacity:.7">SIEM 10.7.0.3</div><div style="font-size:14px;font-weight:700">RAM ${h.ram_pct||0}% · Disk ${h.disk_pct||0}% (${h.disk_free_gb||0}G trống)</div></div>`;
+    document.getElementById('v8-noc-alerts').innerHTML = (d.alerts&&d.alerts.length)
+      ? `<div class="card" style="border:1px solid #f59e0b">⚠️ Cảnh báo NOC: ${d.alerts.join(' | ')}</div>` : '';
+    document.getElementById('v8-noc-srv').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.servers||[]).map(x=>`<tr><td>${x.name}</td><td>${x.ip}</td><td><b>${x.status}</b></td><td>${(x.open_ports||[]).join(',')}</td><td>${x.latency_ms??'-'}ms</td></tr>`).join('')+'</table>';
+    document.getElementById('v8-noc-dom').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.domains||[]).map(x=>`<tr><td>${x.name}</td><td>HTTP ${x.status}</td><td>${x.latency_ms}ms</td><td>SSL ${x.ssl_days??'-'}d</td><td><b>${x.health}</b></td></tr>`).join('')+'</table>';
+    document.getElementById('v8-noc-soc').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.soc_services||[]).map(x=>`<tr><td>${x.name}</td><td>:${x.port}</td><td><b>${x.status}</b></td></tr>`).join('')+'</table>';
+  }catch(e){ console.error(e); }
+  v8LoadGpu();
+}
+async function v8LoadGpu(){
+  try{
+    const r = await fetch('/api/gpu/status');
+    const d = await r.json();
+    const c = d.config||{};
+    document.getElementById('v8-colab-url').value = c.colab_url||'';
+    document.getElementById('v8-colab-tok').value = c.colab_token||'';
+    document.getElementById('v8-colab-mod').value = c.colab_model||'';
+    document.getElementById('v8-gpu-status').innerHTML = `Active: <b>${(d.active_provider||'none').toUpperCase()}</b> | Colab: ${d.colab.online?'🟢 ONLINE':'🔴 OFFLINE'} | Local 10.7.0.19: ${d.local.online?'🟢 ONLINE':'🔴 OFFLINE'}`;
+  }catch(e){}
+}
+async function v8SaveGpu(){
+  await fetch('/api/gpu/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    colab_url:document.getElementById('v8-colab-url').value,
+    colab_token:document.getElementById('v8-colab-tok').value,
+    colab_model:document.getElementById('v8-colab-mod').value
+  })});
+  await v8LoadGpu();
+  alert('Đã lưu cấu hình Hybrid GPU Auto-Failover!');
+}
+async function v8TestGpu(){
+  const box = document.getElementById('v8-gpu-out');
+  box.style.display='block'; box.textContent='Đang kiểm tra GPU...';
+  const r = await fetch('/api/gpu/test',{method:'POST'});
+  const d = await r.json();
+  box.textContent = `[${d.meta.provider} | ${d.meta.model} | ${d.meta.elapsed_sec}s]\n`+d.reply;
+}
+async function v8RunPurple(){
+  const btn = document.getElementById('v8-btn-purple');
+  btn.disabled=true;
+  document.getElementById('v8-purple-out').textContent='⏳ Đang chạy đủ 6 Agents Red/Blue (Safe-Simulation) & đối chiếu Detection Coverage %...';
+  try{
+    const r = await fetch('/api/purple/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope_note:'Manual 7-Layer Purple Exercise'})});
+    const d = await r.json();
+    document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id} | Edge Block Rate: ${d.edge_block_rate_pct}% | GPU: ${d.ai_meta?.provider} (${d.ai_meta?.model}) | ${d.elapsed_sec}s`;
+    document.getElementById('v8-purple-out').textContent = d.report || JSON.stringify(d,null,2);
+    v8LoadPurpleRuns();
+  }catch(e){ document.getElementById('v8-purple-out').textContent='Lỗi: '+e; }
+  btn.disabled=false;
+}
+async function v8LoadPurpleRuns(){
+  try{
+    const r = await fetch('/api/purple/runs');
+    const d = await r.json();
+    document.getElementById('v8-purple-list').innerHTML = (d.runs||[]).map(x=>
+      `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;"><span><b>${x.id}</b> · ${x.created_at} · Edge Block: <b>${x.edge_block_rate_pct}%</b> · ${x.provider} (${x.elapsed_sec}s)</span><button class="btn" onclick="v8ViewPurple('${x.id}')">Xem</button></div>`
+    ).join('') || 'Chưa có phiên chạy nào.';
+  }catch(e){}
+}
+async function v8ViewPurple(id){
+  const r = await fetch('/api/purple/runs/'+id);
+  const d = await r.json();
+  document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id} | Edge Block Rate: ${d.edge_block_rate_pct}% | ${d.created_at}`;
+  document.getElementById('v8-purple-out').textContent = d.report||'';
+}
+
 function showTab(name, btn){
   document.querySelectorAll('[id^="tab-"]').forEach(el=>el.classList.add('hidden'));
   document.getElementById('tab-'+name).classList.remove('hidden');
@@ -3123,14 +3288,14 @@ async def api_push_source(request: Request, token: str = "", name: str = "local-
     )
     steps = [
         ("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]),
-        ("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\yara_hunter.py", "--dir", str(dest), "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]),
-        ("Agentless DFIR Super-Timeline", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\dfir_timeline.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]),
-        ("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\storyline_graph.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]),
+        ("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, str(LAB_ROOT / "scripts" / "yara_hunter.py"), "--dir", str(dest), "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]),
+        ("Agentless DFIR Super-Timeline", [WIN_PY, str(LAB_ROOT / "scripts" / "dfir_timeline.py"), "--folder", str(REPORTS_ROOT / tag)]),
+        ("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(REPORTS_ROOT / tag)]),
     ]
     if mode == "full":
         steps.append((
             "AI 3-Agent Deep Audit (Ollama Local)",
-            [WIN_PY, r"F:\ERP-Audit-Lab\scripts\ai_auditor.py", "--mode", "full", "--repo", str(dest), "--reports", rf"F:\ERP-Audit-Lab\reports\{tag}", "--audit-model", "qwen3-vl:8b", "--critic-model", "deepseek-r1:14b"]
+            [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", str(dest), "--reports", str(REPORTS_ROOT / tag), "--audit-model", "qwen3-vl:8b", "--critic-model", "deepseek-r1:14b"]
         ))
     jid = start_job(f"1-Line Source Push ({mode}): {clean_name}", steps, report_tag=tag)
     return {"ok": True, "project_id": pid, "saved_files": saved, "detected_stacks": detected, "job_id": jid, "report_tag": tag}
@@ -3366,7 +3531,7 @@ async def api_collector_upload(request: Request, token: str = "", host: str = "u
     )
     jid = start_job(f"1-Line Push Audit: {host}", [
         ("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_cmd]),
-        ("AI System Security Audit (qwen3-vl:8b)", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\ai_auditor.py", "--mode", "system", "--repo", str(dest), "--reports", rf"F:\ERP-Audit-Lab\reports\{tag}", "--audit-model", "qwen3-vl:8b"]),
+        ("AI System Security Audit (qwen3-vl:8b)", [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "system", "--repo", str(dest), "--reports", str(REPORTS_ROOT / tag), "--audit-model", "qwen3-vl:8b"]),
     ])
     return {"ok": True, "project_id": pid, "job_id": jid, "report_tag": tag}
 
@@ -3645,7 +3810,7 @@ async def api_scan(request: Request):
         cfg_file.write_text(json.dumps(cfg_data), encoding="utf-8")
         steps.append((
             f"Agentless SSH Sync ({proj['ssh_user']}@{proj['ssh_host']})",
-            [WIN_PY, r"F:\ERP-Audit-Lab\scripts\agentless_collector.py", "--config-json", str(cfg_file)]
+            [WIN_PY, str(LAB_ROOT / "scripts" / "agentless_collector.py"), "--config-json", str(cfg_file)]
         ))
 
     bash_sast = (
@@ -3660,13 +3825,13 @@ async def api_scan(request: Request):
         f"echo 'SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     steps.append(("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
-    steps.append(("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\yara_hunter.py", "--dir", proj["path"], "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]))
-    steps.append(("Agentless DFIR Super-Timeline", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\dfir_timeline.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]))
-    steps.append(("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\storyline_graph.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]))
+    steps.append(("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, str(LAB_ROOT / "scripts" / "yara_hunter.py"), "--dir", proj["path"], "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]))
+    steps.append(("Agentless DFIR Super-Timeline", [WIN_PY, str(LAB_ROOT / "scripts" / "dfir_timeline.py"), "--folder", str(REPORTS_ROOT / tag)]))
+    steps.append(("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(REPORTS_ROOT / tag)]))
     if mode == "full":
         steps.append((
             "AI 3-Agent Deep Audit (Ollama Local)",
-            [WIN_PY, r"F:\ERP-Audit-Lab\scripts\ai_auditor.py", "--mode", "full", "--repo", proj["path"], "--reports", rf"F:\ERP-Audit-Lab\reports\{tag}", "--audit-model", body.get("audit_model", "qwen3-vl:8b"), "--critic-model", body.get("critic_model", "deepseek-r1:14b")]
+            [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", proj["path"], "--reports", str(REPORTS_ROOT / tag), "--audit-model", body.get("audit_model", "qwen3-vl:8b"), "--critic-model", body.get("critic_model", "deepseek-r1:14b")]
         ))
         jid = start_job(f"Full AI Audit: {proj['name']}", steps, report_tag=tag)
     else:
@@ -3942,15 +4107,15 @@ async def api_katana_scan(request: Request):
     )
     steps = [
         (f"Katana + httpx + Nuclei + Nmap + Subfinder ({url})", ["wsl", "-u", "root", "bash", "-c", bash_cmd]),
-        (f"Proof-Based Safe DAST Verification ({url})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\dast_verifier.py", "--url", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07b_proof_based_dast.md"]),
-        (f"Passive OSINT · SPF/DMARC · TLS Android ({url})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\osint_recon.py", "--target", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07c_osint_domain_tls_hygiene.md"]),
-        (f"SentinelOne Storyline + ARTEX Dual-Graph ({url})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\storyline_graph.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]),
+        (f"Proof-Based Safe DAST Verification ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "dast_verifier.py"), "--url", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07b_proof_based_dast.md"]),
+        (f"Passive OSINT · SPF/DMARC · TLS Android ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "osint_recon.py"), "--target", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07c_osint_domain_tls_hygiene.md"]),
+        (f"SentinelOne Storyline + ARTEX Dual-Graph ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(REPORTS_ROOT / tag)]),
     ]
     if with_ai:
         k_model = re.sub(r"[^a-zA-Z0-9_.:-]+", "", body.get("audit_model", "qwen3-vl:8b")) or "qwen3-vl:8b"
         py_ai = (
             f"import json, re, urllib.request; from pathlib import Path; "
-            f"rep = Path(r'F:\\ERP-Audit-Lab\\reports\\{tag}'); "
+            f"rep = Path(str(REPORTS_ROOT / tag)); "
             f"surf = (rep / '07_web_surface_katana.md').read_text(encoding='utf-8', errors='ignore'); "
             f"payload = {{'model':'{k_model}','stream':False,'keep_alive':0,'options':{{'temperature':0.1,'num_ctx':16384}},'messages':["
             f"{{'role':'system','content':'Ban la Chuyen gia AppSec. Phan tich danh sach endpoint & fingerprint tu Katana/httpx de chi ra Shadow API, duong dan quan tri/nhay cam lo ra ngoai, thieu security header, va de xuat hardening/ModSecurity rule bang tieng Viet.'}},"
@@ -5243,3 +5408,108 @@ async def api_gpu_provider_config(request: Request):
     body = await request.json()
     remote_gpu_switcher.save_gpu_config(GPU_CFG_FILE, body)
     return await asyncio.to_thread(remote_gpu_switcher.resolve_effective_gpu, GPU_CFG_FILE)
+
+
+# =============================================================================
+# v8.0 PURPLE EDITION — NOC MONITOR 24/7 + HYBRID GPU + PURPLE ORCHESTRATOR
+# =============================================================================
+_v8_bg_started = False
+
+async def _v8_background_worker():
+    last_purple_day = ""
+    while True:
+        try:
+            await noc_monitor_v8.run_monitor_cycle()
+        except Exception:
+            pass
+        try:
+            pcfg = purple_orchestrator.load_purple_config()
+            now = datetime.now()
+            day_key = now.strftime("%Y-%m-%d")
+            if pcfg.get("enabled") and now.hour == int(pcfg.get("schedule_hour", 2)) and now.minute < 5 and last_purple_day != day_key:
+                last_purple_day = day_key
+                await purple_orchestrator.run_purple_cycle(REPORTS_ROOT, scope_note="Scheduled 02:00 AM Nightly Purple Exercise")
+        except Exception:
+            pass
+        await asyncio.sleep(60)
+
+@app.on_event("startup")
+async def _v8_startup():
+    global _v8_bg_started
+    if not _v8_bg_started:
+        _v8_bg_started = True
+        asyncio.create_task(_v8_background_worker())
+
+@app.get("/api/health")
+async def v8_api_health():
+    mon = noc_monitor_v8.get_cached_monitor()
+    gpu = await gpu_router_v8.get_gpu_status()
+    return {
+        "ok": True,
+        "version": "8.0.0-purple",
+        "tabs": 12,
+        "monitor_summary": mon.get("summary", {}),
+        "active_gpu": gpu.get("active_provider"),
+    }
+
+@app.get("/api/monitor")
+async def v8_api_monitor(refresh: bool = False):
+    if refresh or not noc_monitor_v8.get_cached_monitor().get("updated_at"):
+        return await noc_monitor_v8.run_monitor_cycle()
+    return noc_monitor_v8.get_cached_monitor()
+
+@app.get("/api/gpu/status")
+async def v8_api_gpu_status():
+    return await gpu_router_v8.get_gpu_status()
+
+@app.post("/api/gpu/config")
+async def v8_api_gpu_config(request: Request):
+    body = await request.json()
+    tok = body.get("colab_token", "")
+    if tok == "" or "..." in str(tok) or tok == "***":
+        body.pop("colab_token", None)
+    gpu_router_v8.save_gpu_config(body)
+    return await gpu_router_v8.get_gpu_status()
+
+@app.post("/api/gpu/test")
+async def v8_api_gpu_test():
+    reply, meta = await gpu_router_v8.generate_ai(
+        "Xin chào, hãy trả lời ngắn gọn 1 câu tiếng Việt xác nhận bạn đang sẵn sàng hỗ trợ SOC & Purple Team ACEFOODS.",
+        prefer_colab=True,
+    )
+    return {"reply": reply, "meta": meta}
+
+@app.post("/api/agents/soc-triage")
+async def v8_api_soc_triage(request: Request):
+    body = await request.json()
+    return await secops_agents_v8.run_soc_triage(int(body.get("hours", 24)), str(body.get("extra_logs", "")))
+
+@app.post("/api/agents/dfir-hunt")
+async def v8_api_dfir_hunt(request: Request):
+    body = await request.json()
+    return await secops_agents_v8.run_dfir_hunt(str(body.get("scope", "10.7.0.0/24")), str(body.get("indicators", "")))
+
+@app.get("/api/purple/config")
+async def v8_purple_get_cfg():
+    return purple_orchestrator.load_purple_config()
+
+@app.post("/api/purple/config")
+async def v8_purple_set_cfg(request: Request):
+    body = await request.json()
+    return purple_orchestrator.save_purple_config(body)
+
+@app.post("/api/purple/run")
+async def v8_purple_run(request: Request):
+    body = await request.json()
+    return await purple_orchestrator.run_purple_cycle(REPORTS_ROOT, scope_note=str(body.get("scope_note", "Manual Purple Exercise")))
+
+@app.get("/api/purple/runs")
+async def v8_purple_runs():
+    return {"runs": purple_orchestrator.list_purple_runs(30)}
+
+@app.get("/api/purple/runs/{run_id}")
+async def v8_purple_run_detail(run_id: str):
+    rep = purple_orchestrator.get_purple_run(run_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="Not found")
+    return rep
