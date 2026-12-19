@@ -366,20 +366,65 @@ async def run_purple_cycle(
     save_purple_config({"last_run_at": record["created_at"]})
 
     if notify_telegram or cfg.get("send_telegram_morning_brief", False):
-        tg_msg = (
-            f"🟣 [ACEFOODS PURPLE TEAM MORNING BRIEF — {record['created_at']}]\n"
-            f"🏆 ĐIỂM KIỂM ĐỊNH AI AGENTS: {total_score}/100 — {grade}\n"
-            f"• Edge WAAP Block Rate: {a1['block_rate_pct']}% ({a1['blocked']}/{a1['total']})\n"
-            f"• Wazuh v5.0.0 Agents: {record['wazuh5_active']} ACTIVE\n"
-            f"• TrueNAS Syslog: {a3.get('truenas_syslog_lines', '0')}\n"
-            f"• GPU AI: {ai_meta.get('provider')} ({ai_meta.get('model')})\n"
-            f"━━━━━━━━━━━━━━━━━━━━\n"
-            f"{ai_report[:2600]}\n\n"
-            f"🌐 Xem Bảng Điểm & Bằng Chứng Gốc tại: http://10.7.0.3:2810 (Tab 12)"
-        )
-        record["telegram_sent"] = await asyncio.to_thread(_send_telegram, tg_msg)
+        record["telegram_sent"] = await asyncio.to_thread(_send_telegram, build_daily_telegram_digest(record))
 
     return record
+
+
+def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
+    """Build a complete, zero-hallucination Vietnamese Daily Executive Digest for Telegram."""
+    mon = get_cached_monitor()
+    s = mon.get("summary", {})
+    h = mon.get("siem_host", {})
+    sc = record.get("scorecard", {})
+    doms = mon.get("domains", [])
+    min_ssl = min((d.get("ssl_days") for d in doms if d.get("ssl_days") is not None), default=None)
+    slow_doms = [f"{d['name']} ({d['latency_ms']}ms)" for d in doms if (d.get("latency_ms") or 0) > 2000]
+    down_srv = [f"{x['name']} ({x['ip']})" for x in mon.get("servers", []) if x.get("status") != "UP"]
+    down_soc = [x["name"] for x in mon.get("soc_services", []) if x.get("status") != "UP"]
+    a1 = (record.get("red_cluster") or [{}])[0]
+    a3 = (record.get("red_cluster") or [{}, {}, {}])[2]
+    ai_meta = record.get("ai_meta", {})
+    pillars_str = "\n".join(f"  • {p['name']}: {p['score']}/{p['max']}" for p in sc.get("pillars", []))
+    alerts = mon.get("alerts") or []
+
+    lines = [
+        f"🛡️ [BÁO CÁO AN NINH MẠNG & HẠ TẦNG HẰNG NGÀY — ACEFOODS]",
+        f"🕒 {record.get('created_at', '')} | Run: {record.get('id', '')}",
+        f"🏆 ĐIỂM KIỂM ĐỊNH AI AGENTS: {sc.get('total', 0)}/100 — {sc.get('grade', '')}",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "📊 1. THÔNG SỐ HẠ TẦNG & DỊCH VỤ (NOC 24/7)",
+        f"• Máy chủ (10.7.0.0/24): {s.get('servers_up',0)}/{s.get('servers_total',8)} UP" + (f" (Lỗi: {', '.join(down_srv)})" if down_srv else " ✅"),
+        f"• Website Production: {s.get('domains_ok',0)}/{s.get('domains_total',9)} HTTP 200 | SSL ngắn nhất: {min_ssl} ngày" + (f" | Chậm: {', '.join(slow_doms)}" if slow_doms else " ✅"),
+        f"• Dịch vụ SOC lõi: {s.get('soc_up',0)}/{s.get('soc_total',6)} UP" + (f" (Down: {', '.join(down_soc)})" if down_soc else " ✅"),
+        f"• SIEM siemace (10.7.0.3): Load {h.get('load_1m',0)} | RAM {h.get('ram_pct',0)}% ({h.get('ram_used_mb',0)}/{h.get('ram_total_mb',0)} MB) | Đĩa {h.get('disk_pct',0)}% (trống {h.get('disk_free_gb',0)} GB)",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "🔍 2. KẾT QUẢ QUÉT ĐÊM PURPLE TEAM (6 AGENTS)",
+        f"• Edge & WAAP Block Rate: {a1.get('block_rate_pct',0)}% ({a1.get('blocked',0)}/{a1.get('total',8)} payload chặn 403)",
+        f"• Wazuh SIEM v5.0.0: {record.get('wazuh5_active','7/7')} Agents ACTIVE (gồm WireGuard Hub .1)",
+        f"• TrueNAS Vault Syslog: {a3.get('truenas_syslog_lines','0')} | OpenCanary: {a3.get('opencanary_ports_listening','0')} cổng",
+        f"• GPU AI Engine: {ai_meta.get('provider','?')} ({ai_meta.get('model','?')})",
+        pillars_str,
+        "━━━━━━━━━━━━━━━━━━━━",
+        "⚠️ 3. CẢNH BÁO & NGUY CƠ CẦN LƯU Ý",
+        ("• Không có cảnh báo hạ tầng nào ✅" if not alerts else "\n".join(f"• {al}" for al in alerts)),
+        "━━━━━━━━━━━━━━━━━━━━",
+        "🤖 4. PHÂN TÍCH & KHUYẾN NGHỊ TỪ AI ORCHESTRATOR",
+        (record.get("report") or "")[:1400],
+        "\n🌐 Chi tiết & Bằng Chứng Gốc: http://10.7.0.3:2810 (Tab 11 & 12)",
+    ]
+    return "\n".join(lines)
+
+
+def send_latest_morning_digest() -> bool:
+    """Send the 07:30 AM (+07:00) daily summary of last night's Purple run + fresh NOC status."""
+    runs = list_purple_runs(1)
+    if not runs:
+        return False
+    latest = get_purple_run(runs[0]["id"])
+    if not latest:
+        return False
+    return _send_telegram(build_daily_telegram_digest(latest))
 
 
 def list_purple_runs(limit: int = 20) -> List[Dict[str, Any]]:

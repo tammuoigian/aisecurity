@@ -5569,6 +5569,7 @@ _v8_bg_started = False
 
 async def _v8_background_worker():
     last_purple_day = ""
+    last_digest_day = ""
     while True:
         try:
             await noc_monitor_v8.run_monitor_cycle()
@@ -5581,6 +5582,9 @@ async def _v8_background_worker():
             if pcfg.get("enabled") and now.hour == int(pcfg.get("schedule_hour", 1)) and int(pcfg.get("schedule_minute", 45)) <= now.minute < int(pcfg.get("schedule_minute", 45)) + 5 and last_purple_day != day_key:
                 last_purple_day = day_key
                 await purple_orchestrator.run_purple_cycle(REPORTS_ROOT, scope_note="Scheduled 01:45 AM (+07:00) Nightly Purple Exercise (Pre-TrueNAS Pull)", notify_telegram=True)
+            if pcfg.get("send_telegram_morning_brief", True) and now.hour == 7 and 30 <= now.minute < 35 and last_digest_day != day_key:
+                last_digest_day = day_key
+                await asyncio.to_thread(purple_orchestrator.send_latest_morning_digest)
         except Exception:
             pass
         await asyncio.sleep(60)
