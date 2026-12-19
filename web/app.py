@@ -113,7 +113,7 @@ PUB_KEY_STR = ensure_ssh_key()
 def load_auth():
     if not AUTH_FILE.exists():
         salt = secrets.token_hex(16)
-        default_pw = os.environ.get("AISEC_ADMIN_PASS", "Acefoods@2026#")
+        default_pw = os.environ.get("AISEC_ADMIN_PASS", "ChangeMe!2026")
         dk = hashlib.pbkdf2_hmac("sha256", default_pw.encode("utf-8"), bytes.fromhex(salt), 120000).hex()
         AUTH_FILE.write_text(json.dumps({
             "username": "admin",
@@ -1029,7 +1029,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
   <div id="tab-noc" class="hidden">
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h3>📊 Trung tâm Giám sát NOC 24/7 (8 Máy chủ · 9 Domain/SSL · 6 Dịch vụ SOC · 0 CU)</h3>
+      <h3>📊 Trung tâm Giám sát NOC 24/7 (9 Máy chủ · 10 Domain/SSL · 6 Dịch vụ SOC · 0 CU)</h3>
       <button class="btn" onclick="v8LoadNoc(true)">↻ Quét trực tiếp ngay</button>
     </div>
     <div id="v8-noc-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;"></div>
@@ -1040,7 +1040,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div id="v8-noc-alerts" style="margin-bottom:12px;"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;">
       <div class="card"><h4>🖥️ Máy chủ LAN/VPN (10.7.0.0/24)</h4><div id="v8-noc-srv">Đang tải...</div></div>
-      <div class="card"><h4>🌐 9/9 Domain Production &amp; Chứng chỉ SSL</h4><div id="v8-noc-dom">Đang tải...</div></div>
+      <div class="card"><h4>🌐 10/10 Domain Production &amp; Chứng chỉ SSL</h4><div id="v8-noc-dom">Đang tải...</div></div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;margin-top:12px;">
       <div class="card"><h4>🐝 Dịch vụ Lõi SOC trên 10.7.0.3</h4><div id="v8-noc-soc">Đang tải...</div></div>
@@ -1597,10 +1597,10 @@ function v8RenderTopoSvg(d){
     <!-- SOC Central -->
     <rect x="450" y="16" width="178" height="106" rx="10" fill="#0f172a" stroke="#22c55e" stroke-width="1.5"/>
     <text x="462" y="36" fill="#4ade80" font-size="11" font-weight="700">LỚP 5–7: SOC (10.7.0.3)</text>
-    <circle cx="466" cy="56" r="5" fill="${col('10.7.0.3')}"/><text x="478" y="60" fill="#e2e8f0" font-size="11">Wazuh v5.0.0 (7/7 Active)</text>
+    <circle cx="466" cy="56" r="5" fill="${col('10.7.0.3')}"/><text x="478" y="60" fill="#e2e8f0" font-size="11">Wazuh v5.0.0 (8/8 Active)</text>
     <circle cx="466" cy="76" r="5" fill="${col('10.7.0.1')}"/><text x="478" y="80" fill="#e2e8f0" font-size="10.5">VPN-Monitor (.1 · WG+Zabbix)</text>
-    <text x="462" y="96" fill="#94a3b8" font-size="10.5">• TheHive · MISP · Velo · Canary</text>
-    <text x="462" y="112" fill="#94a3b8" font-size="10.5">• TrueNAS UDP 514 · DNS HA</text>
+    <circle cx="466" cy="96" r="5" fill="${col('10.7.0.17')}"/><text x="478" y="100" fill="#e2e8f0" font-size="10.5">Web-Marketing (.17 · demo/qr)</text>
+    <text x="462" y="114" fill="#94a3b8" font-size="10">• TheHive·MISP·Velo·TrueNAS 514</text>
     <!-- AI GPU Layer -->
     <rect x="12" y="142" width="616" height="66" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
     <text x="26" y="164" fill="#fbbf24" font-size="11.5" font-weight="700">🟣 PURPLE TEAM ORCHESTRATOR (6 AGENTS) &amp; 🧠 HYBRID GPU AUTO-FAILOVER</text>

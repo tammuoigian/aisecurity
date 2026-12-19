@@ -43,6 +43,7 @@ DOMAINS: List[Dict[str, str]] = [
     {"name": "HRM SSE", "url": "https://thienvuong-hrm.sse.net.vn/", "host": "thienvuong-hrm.sse.net.vn"},
     {"name": "Cloud SSE", "url": "https://thienvuong-cloud.sse.net.vn/", "host": "thienvuong-cloud.sse.net.vn"},
     {"name": "Web Demo", "url": "https://demo.acefoods.vn/", "host": "demo.acefoods.vn"},
+    {"name": "QR ACEFOODS", "url": "https://qr.acefoods.vn/", "host": "qr.acefoods.vn"},
     {"name": "Mailcow", "url": "https://mail.acefoods.vn/", "host": "mail.acefoods.vn"},
 ]
 
