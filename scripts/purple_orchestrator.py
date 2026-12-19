@@ -234,7 +234,7 @@ async def _agent4_blue_soc_triage(wazuh5: Dict[str, Any]) -> Dict[str, Any]:
     siem_h = mon.get("siem_host", {})
     ram_pct = float(siem_h.get("ram_pct", 0) or 0)
     ram_watchdog = "WARN_HIGH_RAM_>85%" if ram_pct >= 85.0 else f"OK ({ram_pct}%)"
-    all_ok = wazuh5.get("ok") and wazuh5.get("active", 0) >= 7 and mon.get("summary", {}).get("alert_count", 0) == 0 and ram_pct < 85.0
+    all_ok = wazuh5.get("ok") and wazuh5.get("active", 0) >= 8 and mon.get("summary", {}).get("alert_count", 0) == 0 and ram_pct < 85.0
     return {
         "agent": "4. SOC Triage & RAM 16GB Watchdog Agent",
         "status": "PASS" if all_ok else "WARN",
@@ -317,8 +317,8 @@ async def run_purple_cycle(
     # 100-Point Deterministic AI Agent Assurance Scorecard (5 Pillars x 20 pts — Zero Hallucination)
     p1_edge = round((a1["block_rate_pct"] / 100.0) * 20.0, 1)
     w_act = int(wazuh5.get("active", 0))
-    w_tot = max(1, int(wazuh5.get("total", 7)))
-    p2_endp = round(min(20.0, (w_act / max(7, w_tot)) * 20.0), 1)
+    w_tot = max(1, int(wazuh5.get("total", 8)))
+    p2_endp = round(min(20.0, (w_act / max(8, w_tot)) * 20.0), 1)
     tn_cnt = int(str(a3.get("truenas_syslog_lines", "0")).split()[0]) if str(a3.get("truenas_syslog_lines", "0")).split()[0].isdigit() else 0
     can_cnt = int(str(a3.get("opencanary_ports_listening", "0")).split()[0]) if str(a3.get("opencanary_ports_listening", "0")).split()[0].isdigit() else 0
     p3_data = round((10.0 if tn_cnt > 0 else 0.0) + (5.0 if can_cnt >= 3 else 0.0) + (5.0 if a3.get("status") == "PASS" else 0.0), 1)

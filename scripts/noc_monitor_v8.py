@@ -30,7 +30,8 @@ SERVERS: List[Dict[str, Any]] = [
     {"name": "API-ACEFOODS (IIS API)", "ip": "10.7.0.6", "ports": [80]},
     {"name": "APP-SSE (IIS ERP/HRM)", "ip": "10.7.0.7", "ports": [80]},
     {"name": "DB-SSE (SQL Server)", "ip": "10.7.0.8", "ports": []},
-    {"name": "AI-Node (Lab/ARTEX/GPU)", "ip": "10.7.0.19", "ports": [22, 2810, 8787, 11434]},
+    {"name": "Web-Marketing (demo/acefoods)", "ip": "10.7.0.17", "ports": [22, 80, 443]},
+    {"name": "AI-Node (ARTEX Only)", "ip": "10.7.0.19", "ports": [22, 8787]},
 ]
 
 DOMAINS: List[Dict[str, str]] = [
