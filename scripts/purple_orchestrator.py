@@ -457,6 +457,48 @@ async def run_purple_cycle(
     (PURPLE_HISTORY_DIR / f"{run_id}.json").write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
     save_purple_config({"last_run_at": record["created_at"]})
 
+    # Export full Audit Report Bundle into Tab 6 (REPORTS_ROOT) so user can view/export PDF & Excel!
+    try:
+        rep_dir = reports_root / f"{run_id}_ACEFOODS_Full_Audit"
+        rep_dir.mkdir(parents=True, exist_ok=True)
+        easm_data = get_latest_easm()
+        md_lines = [
+            f"# BÁO CÁO KIỂM TOÁN AN NINH MẠNG & AI PURPLE TEAM — ACEFOODS (v11)",
+            f"- **Mã phiên:** `{run_id}` | **Thời gian:** `{record['created_at']}` | **Thời lượng:** `{record['elapsed_sec']}s`",
+            f"- **AI Engine:** `{ai_meta.get('provider','?').upper()}` · Model: `{ai_meta.get('model','?')}`",
+            f"- **Điểm Kiểm định AI Agents (Scorecard):** **{total_score} / 100** — *{grade}*",
+            f"- **Infra-Invariants Live:** **{invariants['passed']} / {invariants['total']} PASS**",
+            f"- **Sổ cái Audit Ledger (SHA-256 + Ed25519):** **{ledger_status.get('intact',0)} / {ledger_status.get('total',0)} sự kiện nguyên vẹn** (`fp:{ledger_status.get('key_fingerprint','-')}`)",
+            "",
+            "## 1. Phân tích Chuyên sâu từ AI Orchestrator (Colab Pro+ / Local)",
+            ai_report or "(Không có nhận định)",
+            "",
+            "## 2. Kết quả 5 Trụ cột Scorecard (100 điểm)",
+            *[f"- **{p['name']}:** {p['score']}/{p['max']}" for p in scorecard["pillars"]],
+            "",
+            "## 3. Kiểm thử Tường lửa Biên (8 CVE Regression + 4 Biến thể mới)",
+            f"- **Regression:** `{a1['blocked']}/{a1['total']}` ({a1['block_rate_pct']}%)",
+            f"- **Dynamic Mutation (Biến thể mới):** `{a1.get('dynamic_mutation_blocked',0)}/{a1.get('dynamic_mutation_total',4)}` ({a1.get('dynamic_mutation_pct',0)}%)",
+            *[f"  - `{x['test']}` (`{x['path']}`) → HTTP `{x['http_code']}` ({'BLOCKED' if x['blocked'] else 'OPEN'})" for x in (a1.get("details") or []) + (a1.get("mutation_details") or [])],
+            "",
+            "## 4. Bề mặt Tấn công Bên ngoài (OASM EASM — `*.acefoods.vn`)",
+            f"- **Subdomains phát hiện:** `{easm_data.get('subdomains_total', 0)}` (Live HTTP: `{easm_data.get('live_assets_count', 0)}`)",
+            f"- **Shadow IT mới:** `{len(easm_data.get('new_subdomains_shadow_it') or [])}`",
+            f"- **Katana crawl `demo.acefoods.vn`:** `{easm_data.get('katana_demo_endpoints_count', 0)}` endpoints",
+            f"- **Nuclei Critical/High CVEs:** `{easm_data.get('nuclei_high_crit_count', 0)}`",
+            "",
+            "## 5. Chi tiết 25 Luật Bất biến Hạ tầng (Infra-Invariants)",
+            *[f"- [{'PASS' if c['ok'] else 'FAIL'}] **{c['id']}** ({c['group']}): {c['name']} — `{c['evidence']}`" for c in invariants["checks"]],
+        ]
+        (rep_dir / "00_Bao_Cao_Tong_Hop_AI_SecOps_v11.md").write_text("\n".join(md_lines), encoding="utf-8")
+        (rep_dir / "01_Raw_Evidence_6_Agents.json").write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+        (rep_dir / "02_Infra_Invariants_25.json").write_text(json.dumps(invariants, indent=2, ensure_ascii=False), encoding="utf-8")
+        if easm_data:
+            (rep_dir / "03_OASM_EASM_Surface.json").write_text(json.dumps(easm_data, indent=2, ensure_ascii=False), encoding="utf-8")
+        record["tab6_report_folder"] = rep_dir.name
+    except Exception:
+        pass
+
     if notify_telegram or cfg.get("send_telegram_morning_brief", False):
         record["telegram_sent"] = await asyncio.to_thread(_send_telegram, build_daily_telegram_digest(record))
 
