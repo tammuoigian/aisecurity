@@ -617,7 +617,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v9.0 Purple Edition <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v10.0 Zero-Trust Purple <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1703,7 +1703,9 @@ async function v8LoadPurpleRuns(){
 function v8RenderPurpleDetail(d){
   const sc = d.scorecard || null;
   const scTxt = sc ? ` | 🏆 ĐIỂM: ${sc.total}/${sc.max} (${sc.grade})` : '';
-  document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id}${scTxt} | Edge Block: ${d.edge_block_rate_pct}% | Wazuh 5.0: ${d.wazuh5_active||'-'} | GPU: ${d.ai_meta?.provider||'?'} (${d.ai_meta?.model||'?'}) | ${d.elapsed_sec||0}s`;
+  const invTxt = d.invariants ? ` | ✅ Invariants: ${d.invariants.passed}/${d.invariants.total}` : '';
+  const ledTxt = d.ledger ? ` | ⛓️ Ledger Ed25519: ${d.ledger.intact}/${d.ledger.total} (${d.ledger.ok?'INTACT':'TAMPERED'})` : '';
+  document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id}${scTxt}${invTxt}${ledTxt} | Edge Block: ${d.edge_block_rate_pct}% | Wazuh 5.0: ${d.wazuh5_active||'-'} | GPU: ${d.ai_meta?.provider||'?'} (${d.ai_meta?.model||'?'}) | ${d.elapsed_sec||0}s`;
   document.getElementById('v8-purple-out').textContent = d.report||'';
   const allA = [...(d.red_cluster||[]), ...(d.blue_cluster||[])];
   const pills = document.getElementById('v8-purple-pills');
@@ -5670,3 +5672,9 @@ async def v8_purple_run_detail(run_id: str):
     if not rep:
         raise HTTPException(status_code=404, detail="Not found")
     return rep
+
+
+@app.get("/api/ledger/verify")
+async def v10_ledger_verify():
+    import agent_audit_ledger
+    return agent_audit_ledger.verify_ledger(limit_recent=20)

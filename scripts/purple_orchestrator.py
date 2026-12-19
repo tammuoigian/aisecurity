@@ -27,7 +27,9 @@ from typing import Any, Dict, List
 
 import httpx
 
+from agent_audit_ledger import append_audit_event, verify_ledger
 from gpu_router_v8 import generate_ai
+from infra_invariants_v10 import run_infra_invariants
 from noc_monitor_v8 import get_cached_monitor, run_monitor_cycle
 
 DATA_DIR = Path(os.environ.get("AISEC_DATA_DIR", "/opt/acefoods-ai-secops/data"))
@@ -322,10 +324,19 @@ async def run_purple_cycle(
         _agent5_blue_dfir_hunting(),
     )
 
+    # Phase C: Live 25 Infra-Invariants Gate (Zero-Hallucination)
+    mon_live = get_cached_monitor()
+    invariants = await run_infra_invariants(mon_live, wazuh5, a1, a3)
+
     bundle = {
         "scope": scope_note,
         "red_cluster": [a1, a2, a3],
         "blue_cluster": [a4, a5],
+        "infra_invariants": {
+            "passed": invariants["passed"],
+            "total": invariants["total"],
+            "failed": invariants["failed"],
+        },
     }
     prompt = (
         "Bạn là PURPLE ORCHESTRATOR AGENT & AGENT 6 (SOAR & HARDENING) của ACEFOODS.\n"
@@ -377,6 +388,21 @@ async def run_purple_cycle(
         "model": ai_meta.get("model"),
         "thehive_url": cfg.get("thehive_url"),
     }
+    # Append tamper-evident SHA-256 + Ed25519 Audit Ledger entry & verify chain live
+    append_audit_event(
+        actor="purple_orchestrator",
+        action="purple_cycle_completed",
+        target=run_id,
+        outcome="PASS" if total_score >= 90 and invariants["failed_count"] == 0 else "WARN",
+        details={
+            "score": total_score,
+            "wazuh5": f"{wazuh5.get('active',0)}/{wazuh5.get('total',0)}",
+            "invariants": f"{invariants['passed']}/{invariants['total']}",
+            "edge_block_pct": a1["block_rate_pct"],
+        },
+    )
+    ledger_status = verify_ledger(limit_recent=8)
+
     record = {
         "id": run_id,
         "created_at": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z"),
@@ -384,6 +410,8 @@ async def run_purple_cycle(
         "edge_block_rate_pct": a1["block_rate_pct"],
         "wazuh5_active": f"{wazuh5.get('active',0)}/{wazuh5.get('total',0)}",
         "scorecard": scorecard,
+        "invariants": invariants,
+        "ledger": ledger_status,
         "red_cluster": [a1, a2, a3],
         "blue_cluster": [a4, a5, a6],
         "ai_meta": ai_meta,
@@ -451,8 +479,13 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
     gpu_prov = str(ai_meta.get("provider", "local"))
     gpu_note = "☁️ Colab Pro+ L4" if "colab" in gpu_prov.lower() else "🖥️ Local RTX 3050 (Fallback 0đ)"
 
+    inv = record.get("invariants") or {}
+    led = record.get("ledger") or verify_ledger(limit_recent=3)
+    inv_str = f"<b>{inv.get('passed',0)}/{inv.get('total',25)} PASS</b>" + (" ✅" if inv.get("failed_count", 0) == 0 else f" ⚠️ ({inv.get('failed_count')} lỗi)")
+    led_str = f"<b>{led.get('intact',0)}/{led.get('total',0)} sự kiện nguyên vẹn</b>" + (" ✅" if led.get("ok") else " ❌ TAMPERED!")
+
     lines = [
-        "🛡️ <b>BÁO CÁO AN NINH MẠNG &amp; HẠ TẦNG HẰNG NGÀY — ACEFOODS (v9)</b>",
+        "🛡️ <b>BÁO CÁO AN NINH MẠNG &amp; ZERO-TRUST AI SOC — ACEFOODS (v10)</b>",
         f"🕒 <code>{html_lib.escape(str(record.get('created_at', '')))}</code>  |  ⏱️ <code>{record.get('elapsed_sec', 0)}s</code>",
         f"🏆 <b>ĐIỂM KIỂM ĐỊNH AI AGENTS: {sc.get('total', 0)}/100</b> — <i>{html_lib.escape(str(sc.get('grade', '')))}</i>",
         "━━━━━━━━━━━━━━━━━━━━━━",
@@ -467,21 +500,26 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
         pillars_str,
         f"• ⚡ AI Engine: {gpu_note} (<code>{html_lib.escape(str(ai_meta.get('model','?')))}</code>)",
         "━━━━━━━━━━━━━━━━━━━━━━",
-        "🧾 <b>3. BẰNG CHỨNG THỰC TẾ (RAW EVIDENCE — 0% ẢO GIÁC)</b>",
-        f"• 🛡️ Edge WAAP Probe: chặn <b>{edge_blocked_all}</b> (<code>{a1.get('block_rate_pct',0)}%</code>) · HTTP codes: <code>[{edge_codes}]</code>",
+        "🧾 <b>3. BẰNG CHỨNG THỰC TẾ &amp; ZERO-TRUST (0% ẢO GIÁC)</b>",
+        f"• 🛡️ Edge WAAP Probe: chặn <b>{edge_blocked_all}</b> (<code>{a1.get('block_rate_pct',0)}%</code>) · HTTP: <code>[{edge_codes}]</code>",
         f"• 👁️ Wazuh SIEM v5.0.0: <b>{html_lib.escape(str(record.get('wazuh5_active','8/8')))} ACTIVE</b>",
         f"  └ <code>{w_names or 'N/A'}</code>",
         f"• 🗄️ TrueNAS Syslog (UDP 514): <b>{tn_fmt} dòng log</b> thật tại <code>/var/log/truenas-syslog.log</code>",
         f"• 🍯 OpenCanary v3: <b>{can_cnt} cổng LISTEN thật</b> (<code>{can_detail}</code>)",
         f"• 🔬 DFIR &amp; CTI: Velociraptor <code>HTTP {a5.get('velociraptor_http',0)}</code> | MISP <code>HTTP {a5.get('misp_http',0)}</code>",
+        f"• ✅ Infra-Invariants Live: {inv_str}",
+        f"• ⛓️ Audit Ledger (SHA-256 + Ed25519): {led_str} (<code>fp:{html_lib.escape(str(led.get('key_fingerprint','-')))}</code>)",
         "━━━━━━━━━━━━━━━━━━━━━━",
         "⚠️ <b>4. CẢNH BÁO &amp; RỦI RO CẦN LƯU Ý</b>",
-        ("• ✅ Không có cảnh báo hạ tầng hay Detection Gap nào." if not alerts else "\n".join(f"• 🔸 {html_lib.escape(str(al))}" for al in alerts)),
+        ("• ✅ Không có cảnh báo hạ tầng hay Detection Gap nào." if not alerts and not inv.get("failed") else "\n".join(
+            [f"• 🔸 {html_lib.escape(str(al))}" for al in alerts]
+            + [f"• 🔸 Invariant {html_lib.escape(f['id'])}: {html_lib.escape(f['name'])} ({html_lib.escape(f['evidence'])})" for f in (inv.get("failed") or [])]
+        )),
         "━━━━━━━━━━━━━━━━━━━━━━",
         "🤖 <b>5. NHẬN ĐỊNH NGẮN TỪ AI ORCHESTRATOR</b>",
         _clean_ai_text(record.get("report") or ""),
         "",
-        "🔗 <b>Chi tiết &amp; Raw JSON:</b> http://10.7.0.3:2810 (Tab 11 &amp; Tab 12)",
+        "🔗 <b>Chi tiết &amp; Audit Ledger:</b> http://10.7.0.3:2810 (Tab 11 &amp; Tab 12)",
     ]
     return "\n".join(lines)
 
