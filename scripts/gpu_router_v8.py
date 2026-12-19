@@ -153,9 +153,10 @@ async def generate_ai(
         payload: Dict[str, Any] = {
             "model": model,
             "stream": False,
+            "think": False,
             "keep_alive": "60s" if name == "local" else "15m",
             "options": {
-                "num_ctx": int(cfg.get("num_ctx", 16384)) if name == "colab" else 8192,
+                "num_ctx": 8192,
                 "temperature": 0.2,
             },
             "messages": [
