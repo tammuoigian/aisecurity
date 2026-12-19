@@ -16,6 +16,7 @@ import base64
 import html as html_lib
 import json
 import os
+import random
 import re
 import ssl
 import subprocess
@@ -28,6 +29,7 @@ from typing import Any, Dict, List
 import httpx
 
 from agent_audit_ledger import append_audit_event, verify_ledger
+from easm_oasm_scanner import get_latest_easm
 from gpu_router_v8 import generate_ai
 from infra_invariants_v10 import run_infra_invariants
 from noc_monitor_v8 import get_cached_monitor, run_monitor_cycle
@@ -48,6 +50,18 @@ SAFE_EDGE_PROBES = [
     ("CVE-2026-145705 Win8.3", "/WEB~1.CON", {}),
     ("Hardening .aws", "/.aws/credentials", {}),
     ("OWASP CRS XSS Probe", "/Main/Login.aspx?x=<script>alert(1)</script>", {}),
+]
+
+# Dynamic Mutated Payload Pool (Safe read-only GET probes testing CRS 4.28 Anomaly Scoring on unseen/mutated syntax)
+DYNAMIC_MUTATION_POOL = [
+    ("Mut-DoubleEnc Traversal", "/Main/%252e%252e/%252e%252e/etc/passwd", {}),
+    ("Mut-SQLi Comment Obfusc", "/Main/Login.aspx?id=1/**/UNION/**/SELECT/**/1,version()--", {}),
+    ("Mut-XSS SVG Onload", "/Main/Login.aspx?q=%3Csvg/onload=prompt(1)%3E", {}),
+    ("Mut-JNDI Header Probe", "/Main/Login.aspx", {"X-Api-Version": "${jndi:ldap://127.0.0.1/a}"}),
+    ("Mut-CmdInj Backtick", "/Main/Login.aspx?f=test;cat%20/etc/passwd", {}),
+    ("Mut-SSTI Jinja/EL", "/Main/Login.aspx?t={{7*7}}${7*7}", {}),
+    ("Mut-PHP Wrapper LFI", "/Main/Login.aspx?p=php://filter/convert.base64-encode/resource=index.php", {}),
+    ("Mut-SQLi Boolean Blind", "/Main/Login.aspx?u=admin%27%20OR%20%271%27=%271%27--", {}),
 ]
 
 
@@ -159,9 +173,12 @@ def _send_telegram(text: str, parse_mode: str = "HTML") -> bool:
 
 
 async def _agent1_edge_waap(base_url: str) -> Dict[str, Any]:
-    """Red Agent 1: LIVE Safe Edge & WAAP Evasion Verification."""
+    """Red Agent 1: LIVE Safe Edge Regression (8) + Dynamic Mutated Payload Probes (4)."""
     results = []
     blocked = 0
+    mut_results = []
+    mut_blocked = 0
+    sampled_muts = random.sample(DYNAMIC_MUTATION_POOL, k=4)
     async with httpx.AsyncClient(timeout=8.0, verify=False, follow_redirects=False) as client:
         for name, path, extra in SAFE_EDGE_PROBES:
             hdrs = {"User-Agent": UA, **extra}
@@ -177,15 +194,34 @@ async def _agent1_edge_waap(base_url: str) -> Dict[str, Any]:
                 blocked += 1
             results.append({"test": name, "path": path, "http_code": code, "ms": ms, "blocked": is_blocked})
             await asyncio.sleep(0.2)
+        for name, path, extra in sampled_muts:
+            hdrs = {"User-Agent": UA, **extra}
+            t0 = time.monotonic()
+            try:
+                r = await client.get(base_url.rstrip("/") + path, headers=hdrs)
+                code = r.status_code
+            except Exception:
+                code = 0
+            ms = round((time.monotonic() - t0) * 1000, 1)
+            is_blocked = code in (403, 405, 400, 444)
+            if is_blocked:
+                mut_blocked += 1
+            mut_results.append({"test": name, "path": path, "http_code": code, "ms": ms, "blocked": is_blocked})
+            await asyncio.sleep(0.2)
     pct = round(blocked / max(1, len(SAFE_EDGE_PROBES)) * 100, 1)
+    mut_pct = round(mut_blocked / max(1, len(sampled_muts)) * 100, 1)
     return {
-        "agent": "1. Edge & WAAP Evasion Agent",
+        "agent": "1. Edge & WAAP Evasion Agent (+ Dynamic Mutation)",
         "status": "PASS" if pct >= 90 else "WARN",
         "target": base_url,
         "blocked": blocked,
         "total": len(SAFE_EDGE_PROBES),
         "block_rate_pct": pct,
+        "dynamic_mutation_blocked": mut_blocked,
+        "dynamic_mutation_total": len(sampled_muts),
+        "dynamic_mutation_pct": mut_pct,
         "details": results,
+        "mutation_details": mut_results,
     }
 
 
@@ -481,11 +517,17 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
 
     inv = record.get("invariants") or {}
     led = record.get("ledger") or verify_ledger(limit_recent=3)
+    easm = get_latest_easm()
     inv_str = f"<b>{inv.get('passed',0)}/{inv.get('total',25)} PASS</b>" + (" ✅" if inv.get("failed_count", 0) == 0 else f" ⚠️ ({inv.get('failed_count')} lỗi)")
     led_str = f"<b>{led.get('intact',0)}/{led.get('total',0)} sự kiện nguyên vẹn</b>" + (" ✅" if led.get("ok") else " ❌ TAMPERED!")
+    mut_str = f"<b>{a1.get('dynamic_mutation_blocked',0)}/{a1.get('dynamic_mutation_total',4)}</b> (<code>{a1.get('dynamic_mutation_pct',0)}%</code>)"
+    easm_str = (
+        f"<b>{easm.get('subdomains_total',0)}</b> subdomain · Shadow IT mới: <b>{len(easm.get('new_subdomains_shadow_it') or [])}</b> · Nuclei High/Crit: <b>{easm.get('nuclei_high_crit_count',0)}</b>"
+        if easm else "Chưa chạy (gõ <code>/easm</code>)"
+    )
 
     lines = [
-        "🛡️ <b>BÁO CÁO AN NINH MẠNG &amp; ZERO-TRUST AI SOC — ACEFOODS (v10)</b>",
+        "🛡️ <b>BÁO CÁO AN NINH MẠNG &amp; ZERO-TRUST AI SOC — ACEFOODS (v11)</b>",
         f"🕒 <code>{html_lib.escape(str(record.get('created_at', '')))}</code>  |  ⏱️ <code>{record.get('elapsed_sec', 0)}s</code>",
         f"🏆 <b>ĐIỂM KIỂM ĐỊNH AI AGENTS: {sc.get('total', 0)}/100</b> — <i>{html_lib.escape(str(sc.get('grade', '')))}</i>",
         "━━━━━━━━━━━━━━━━━━━━━━",
@@ -501,7 +543,8 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
         f"• ⚡ AI Engine: {gpu_note} (<code>{html_lib.escape(str(ai_meta.get('model','?')))}</code>)",
         "━━━━━━━━━━━━━━━━━━━━━━",
         "🧾 <b>3. BẰNG CHỨNG THỰC TẾ &amp; ZERO-TRUST (0% ẢO GIÁC)</b>",
-        f"• 🛡️ Edge WAAP Probe: chặn <b>{edge_blocked_all}</b> (<code>{a1.get('block_rate_pct',0)}%</code>) · HTTP: <code>[{edge_codes}]</code>",
+        f"• 🛡️ Edge WAAP: Regression <b>{edge_blocked_all}</b> (<code>[{edge_codes}]</code>) | Biến thể mới: {mut_str}",
+        f"• 🌍 OASM EASM: {easm_str}",
         f"• 👁️ Wazuh SIEM v5.0.0: <b>{html_lib.escape(str(record.get('wazuh5_active','8/8')))} ACTIVE</b>",
         f"  └ <code>{w_names or 'N/A'}</code>",
         f"• 🗄️ TrueNAS Syslog (UDP 514): <b>{tn_fmt} dòng log</b> thật tại <code>/var/log/truenas-syslog.log</code>",

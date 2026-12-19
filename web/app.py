@@ -617,7 +617,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v10.0 Zero-Trust Purple <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v11.0 Zero-Trust &amp; OASM EASM <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -5678,3 +5678,24 @@ async def v8_purple_run_detail(run_id: str):
 async def v10_ledger_verify():
     import agent_audit_ledger
     return agent_audit_ledger.verify_ledger(limit_recent=20)
+
+
+@app.get("/api/easm/latest")
+async def v11_easm_latest():
+    import easm_oasm_scanner
+    return easm_oasm_scanner.get_latest_easm()
+
+
+@app.post("/api/easm/run")
+async def v11_easm_run(request: Request):
+    import easm_oasm_scanner
+    body = {}
+    try:
+        body = await request.json()
+    except Exception:
+        pass
+    return await easm_oasm_scanner.run_easm_pipeline(
+        root_domain=str(body.get("root_domain", "acefoods.vn")),
+        run_nuclei=bool(body.get("run_nuclei", True)),
+        crawl_demo=bool(body.get("crawl_demo", True)),
+    )
