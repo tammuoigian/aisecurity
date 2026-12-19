@@ -1045,7 +1045,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;margin-top:12px;">
       <div class="card"><h4>🐝 Dịch vụ Lõi SOC trên 10.7.0.3</h4><div id="v8-noc-soc">Đang tải...</div></div>
       <div class="card">
-        <h4>🧠 Hybrid GPU Auto-Failover (Colab Pro+ Qwen4-35B-A3B ↔ Local 10.7.0.19)</h4>
+        <h4>🧠 Hybrid GPU Auto-Failover (Colab Pro+ L4/A100 ↔ Local 10.7.0.19)</h4>
         <div id="v8-gpu-status" style="margin-bottom:8px;font-size:13px;">Đang tải...</div>
         <input id="v8-colab-url" placeholder="COLAB_OLLAMA_URL (https://xxxx.trycloudflare.com)" style="width:100%;margin-bottom:6px;">
         <input id="v8-colab-tok" placeholder="ACEFOODS_COLAB_TOKEN (acefoods_...)" style="width:100%;margin-bottom:6px;">
