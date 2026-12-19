@@ -23,6 +23,7 @@ STATE_FILE = DATA_DIR / "monitor_state.json"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ACEFOODS-NOC/8.0"
 
 SERVERS: List[Dict[str, Any]] = [
+    {"name": "VPN-Monitor (WG/Zabbix)", "ip": "10.7.0.1", "ports": [22, 80, 10051]},
     {"name": "siemace (SIEM/SOC)", "ip": "10.7.0.3", "ports": [22, 443, 9000, 8443, 8889, 20211]},
     {"name": "ProxyHA-01 (Edge WAF)", "ip": "10.7.0.5", "ports": [22, 80, 443]},
     {"name": "ProxyHA-02 (Edge WAF HA)", "ip": "10.7.0.21", "ports": [22, 80, 443]},
