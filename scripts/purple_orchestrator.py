@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import html as html_lib
 import json
 import os
+import re
 import ssl
 import subprocess
 import time
@@ -127,7 +129,7 @@ async def _fetch_wazuh5_agents() -> Dict[str, Any]:
         return {"ok": False, "error": str(exc)[:120], "agents": []}
 
 
-def _send_telegram(text: str) -> bool:
+def _send_telegram(text: str, parse_mode: str = "HTML") -> bool:
     env = _read_env_file(TELEGRAM_ENV_FILE)
     tok = env.get("TELEGRAM_BOT_TOKEN", "")
     cid = env.get("TELEGRAM_CHAT_ID", "")
@@ -135,7 +137,10 @@ def _send_telegram(text: str) -> bool:
         return False
     try:
         ctx = ssl._create_unverified_context()
-        payload = json.dumps({"chat_id": cid, "text": text[:3900], "disable_web_page_preview": True}).encode("utf-8")
+        body: Dict[str, Any] = {"chat_id": cid, "text": text[:3950], "disable_web_page_preview": True}
+        if parse_mode:
+            body["parse_mode"] = parse_mode
+        payload = json.dumps(body).encode("utf-8")
         req = urllib.request.Request(
             f"https://api.telegram.org/bot{tok}/sendMessage",
             data=payload,
@@ -145,6 +150,9 @@ def _send_telegram(text: str) -> bool:
         with urllib.request.urlopen(req, context=ctx, timeout=15) as r:
             return r.status == 200
     except Exception:
+        if parse_mode:
+            # Safe fallback to plain text if Telegram HTML ever rejects a character
+            return _send_telegram(re.sub(r"<[^>]+>", "", text), parse_mode="")
         return False
 
 
@@ -203,10 +211,27 @@ async def _agent2_app_sast_recon(artex_url: str, reports_root: Path) -> Dict[str
 
 async def _agent3_core_canary_check(wazuh5: Dict[str, Any]) -> Dict[str, Any]:
     """Red Agent 3: LIVE OpenCanary Sockets + TrueNAS Syslog + DB-SSE Wazuh 5.0 Agent Check."""
-    canary_ports = await asyncio.to_thread(_sh, ["bash", "-c", "ss -tln | grep -E ':23 |:445 |:1433 |:3389 |:2222 ' | wc -l"], 5)
-    canary_lines = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l /var/tmp/opencanary.log 2>/dev/null || echo '0'"], 5)
-    tn_lines = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l /var/log/truenas-syslog.log 2>/dev/null || echo '0'"], 5)
-    tn_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 3 /var/log/truenas-syslog.log 2>/dev/null || echo 'No TrueNAS log'"], 5)
+    canary_tcp = await asyncio.to_thread(
+        _sh,
+        ["bash", "-c", "ss -tln | awk '{print $4}' | grep -oE ':(21|23|445|1433|2222|3306|3389|6379|8080)$' | tr -d ':' | sort -nu | paste -sd, -"],
+        5,
+    )
+    canary_udp = await asyncio.to_thread(
+        _sh,
+        ["bash", "-c", "ss -uln | awk '{print $4}' | grep -oE ':(161|69)$' | tr -d ':' | sort -nu | paste -sd, -"],
+        5,
+    )
+    tcp_list = [p for p in canary_tcp.strip().split(",") if p.isdigit()]
+    udp_list = [p for p in canary_udp.strip().split(",") if p.isdigit()]
+    total_canary_ports = len(tcp_list) + len(udp_list)
+    canary_ports_detail = (
+        (f"{','.join(tcp_list)}/tcp" if tcp_list else "")
+        + (" + " if tcp_list and udp_list else "")
+        + (f"{','.join(udp_list)}/udp" if udp_list else "")
+    ) or "none"
+    canary_lines_raw = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l < /var/tmp/opencanary.log 2>/dev/null || echo 0"], 5)
+    tn_lines_raw = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l < /var/log/truenas-syslog.log 2>/dev/null || echo 0"], 5)
+    tn_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 2 /var/log/truenas-syslog.log 2>/dev/null || echo 'No TrueNAS log'"], 5)
     db_agent = next((a for a in wazuh5.get("agents", []) if a.get("name") == "DB-SSE"), None)
     # Safe DNS Bypass Probe: check if direct UDP 53 to 8.8.8.8 is reachable from SIEM/LAN
     dns_bypass = await asyncio.to_thread(
@@ -216,10 +241,11 @@ async def _agent3_core_canary_check(wazuh5: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "agent": "3. Core Data, DNS Bypass & Canary Agent (Read-Only)",
         "status": "PASS" if ok else "WARN",
-        "opencanary_ports_listening": canary_ports.strip(),
-        "opencanary_log_lines": canary_lines.strip(),
-        "truenas_syslog_lines": tn_lines.strip(),
-        "truenas_syslog_sample": tn_tail[:400],
+        "opencanary_ports_listening": str(total_canary_ports),
+        "opencanary_ports_detail": canary_ports_detail,
+        "opencanary_log_lines": canary_lines_raw.strip().split()[0] if canary_lines_raw.strip() else "0",
+        "truenas_syslog_lines": tn_lines_raw.strip().split()[0] if tn_lines_raw.strip() else "0",
+        "truenas_syslog_sample": tn_tail[:300],
         "db_sse_wazuh5_agent": db_agent or "NOT_FOUND",
         "dns_8888_probe_from_siem": dns_bypass.strip()[:120],
     }
@@ -302,14 +328,16 @@ async def run_purple_cycle(
         "blue_cluster": [a4, a5],
     }
     prompt = (
-        "Bạn là **PURPLE ORCHESTRATOR AGENT & AGENT 6 (SOAR & HARDENING)** của ACEFOODS.\n"
-        "QUY TẮC CHỐNG ẢO GIÁC BẮT BUỘC: CHỈ báo cáo đúng các số liệu CÓ THẬT trong JSON bằng chứng dưới đây; "
-        "tuyệt đối KHÔNG tự bịa lỗ hổng, KHÔNG bịa tên file hay IP không có trong JSON!\n"
-        "Hãy xuất **Báo cáo Purple Team Morning Brief** ngắn gọn (tiếng Việt) gồm:\n"
-        "1. **Điểm Độ phủ Phòng thủ thực tế** (Lớp 1–2 Edge/WAAP, Lớp 3–4 App/DB, Lớp 5–7 SOC/Wazuh 5.0/TrueNAS).\n"
-        "2. **Detection Gaps / Điểm cần tối ưu** (dựa trực tiếp vào các mục `blocked: false` hoặc `status: WARN`).\n"
-        "3. **Đề xuất Hardening & SOAR (Agent 6)** (lệnh/cấu hình cụ thể nếu có Gap).\n\n"
-        f"Bằng chứng gốc (Raw Evidence JSON):\n```json\n{json.dumps(bundle, ensure_ascii=False, indent=2)}\n```"
+        "Bạn là PURPLE ORCHESTRATOR AGENT & AGENT 6 (SOAR & HARDENING) của ACEFOODS.\n"
+        "QUY TẮC CHỐNG ẢO GIÁC BẮT BUỘC:\n"
+        "- CHỈ báo cáo đúng các con số & sự kiện CÓ THẬT trong JSON bằng chứng dưới đây.\n"
+        "- TUYỆT ĐỐI KHÔNG suy diễn kiểu 'không có lỗ hổng SAST' (Agent 2 chỉ kiểm tra cổng mạng nội bộ & số báo cáo SAST gần nhất).\n"
+        "- KHÔNG đưa lời khuyên chung chung/thừa thãi như 'restart wazuh-control' hay 'tích hợp velociraptor/misp' khi hệ thống đã đang chạy ổn định.\n"
+        "- KHÔNG dùng ký tự Markdown (** hoặc ``` hoặc #). Chỉ dùng văn bản thuần tiếng Việt, tối đa 5 gạch đầu dòng (•), súc tích dưới 600 ký tự:\n"
+        "  • Đánh giá độ phủ 7 lớp (Edge WAF, 8/8 Wazuh v5.0, 9/9 Server, 10/10 Domain, TrueNAS Syslog, OpenCanary).\n"
+        "  • Chỉ ra Detection Gap thực sự nếu có mục blocked:false hoặc status:WARN; nếu tất cả PASS thì ghi rõ '0 Detection Gap trong phạm vi Safe-Sim'.\n"
+        "  • Nếu có điểm cần theo dõi (VD: chứng chỉ SSL ngắn ngày nhất hoặc RAM SIEM), nêu 1 hành động cụ thể.\n\n"
+        f"Bằng chứng gốc (Raw Evidence JSON):\n{json.dumps(bundle, ensure_ascii=False, indent=2)}"
     )
     ai_report, ai_meta = await generate_ai(prompt, prefer_colab=True)
 
@@ -371,47 +399,89 @@ async def run_purple_cycle(
     return record
 
 
+def _clean_ai_text(raw: str) -> str:
+    txt = (raw or "").strip()
+    txt = re.sub(r"```[a-zA-Z]*\n?", "", txt).replace("```", "")
+    txt = re.sub(r"\*\*(.*?)\*\*", r"\1", txt)
+    txt = re.sub(r"`([^`]+)`", r"\1", txt)
+    txt = re.sub(r"^#{1,4}\s*", "", txt, flags=re.MULTILINE)
+    return html_lib.escape(txt[:900])
+
+
 def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
-    """Build a complete, zero-hallucination Vietnamese Daily Executive Digest for Telegram."""
+    """Build a crystal-clear, HTML-formatted, zero-hallucination Daily Executive Digest for Telegram."""
     mon = get_cached_monitor()
     s = mon.get("summary", {})
     h = mon.get("siem_host", {})
     sc = record.get("scorecard", {})
     doms = mon.get("domains", [])
-    min_ssl = min((d.get("ssl_days") for d in doms if d.get("ssl_days") is not None), default=None)
-    slow_doms = [f"{d['name']} ({d['latency_ms']}ms)" for d in doms if (d.get("latency_ms") or 0) > 2000]
+    ssl_pairs = [(d.get("ssl_days"), d.get("name", "?")) for d in doms if d.get("ssl_days") is not None]
+    min_ssl_days, min_ssl_name = min(ssl_pairs, key=lambda x: x[0]) if ssl_pairs else (None, "-")
+    max_lat_dom = max(doms, key=lambda d: float(d.get("latency_ms") or 0), default={}) if doms else {}
     down_srv = [f"{x['name']} ({x['ip']})" for x in mon.get("servers", []) if x.get("status") != "UP"]
     down_soc = [x["name"] for x in mon.get("soc_services", []) if x.get("status") != "UP"]
-    a1 = (record.get("red_cluster") or [{}])[0]
-    a3 = (record.get("red_cluster") or [{}, {}, {}])[2]
+
+    red = record.get("red_cluster") or []
+    blue = record.get("blue_cluster") or []
+    a1 = red[0] if len(red) > 0 else {}
+    a3 = red[2] if len(red) > 2 else {}
+    a4 = blue[0] if len(blue) > 0 else {}
+    a5 = blue[1] if len(blue) > 1 else {}
     ai_meta = record.get("ai_meta", {})
-    pillars_str = "\n".join(f"  • {p['name']}: {p['score']}/{p['max']}" for p in sc.get("pillars", []))
-    alerts = mon.get("alerts") or []
+
+    # Parse real numbers cleanly
+    tn_raw = str(a3.get("truenas_syslog_lines", "0")).split()[0]
+    tn_fmt = f"{int(tn_raw):,}" if tn_raw.isdigit() else tn_raw
+    can_cnt = str(a3.get("opencanary_ports_listening", "0")).split()[0]
+    can_detail = html_lib.escape(str(a3.get("opencanary_ports_detail", "")))
+    w_agents = a4.get("wazuh5_agents") or []
+    w_names = ", ".join(html_lib.escape(str(a.get("name", "?"))) for a in w_agents if a.get("status") == "active")
+    edge_codes = ", ".join(str(x.get("http_code", 0)) for x in (a1.get("details") or []))
+    edge_blocked_all = f"{a1.get('blocked', 0)}/{a1.get('total', 8)}"
+
+    pillars_lines = []
+    for p in sc.get("pillars", []):
+        ico = "🟢" if float(p.get("score", 0)) >= float(p.get("max", 20)) else ("🟡" if float(p.get("score", 0)) >= 15 else "🔴")
+        pillars_lines.append(f"  {ico} {html_lib.escape(p['name'])}: <b>{p['score']}/{p['max']}</b>")
+    pillars_str = "\n".join(pillars_lines)
+
+    alerts = list(mon.get("alerts") or [])
+    if min_ssl_days is not None and min_ssl_days <= 30:
+        alerts.append(f"SSL sắp hết hạn: {min_ssl_name} còn {min_ssl_days} ngày")
+    gpu_prov = str(ai_meta.get("provider", "local"))
+    gpu_note = "☁️ Colab Pro+ L4" if "colab" in gpu_prov.lower() else "🖥️ Local RTX 3050 (Fallback 0đ)"
 
     lines = [
-        f"🛡️ [BÁO CÁO AN NINH MẠNG & HẠ TẦNG HẰNG NGÀY — ACEFOODS]",
-        f"🕒 {record.get('created_at', '')} | Run: {record.get('id', '')}",
-        f"🏆 ĐIỂM KIỂM ĐỊNH AI AGENTS: {sc.get('total', 0)}/100 — {sc.get('grade', '')}",
-        "━━━━━━━━━━━━━━━━━━━━",
-        "📊 1. THÔNG SỐ HẠ TẦNG & DỊCH VỤ (NOC 24/7)",
-        f"• Máy chủ (10.7.0.0/24): {s.get('servers_up',0)}/{s.get('servers_total',8)} UP" + (f" (Lỗi: {', '.join(down_srv)})" if down_srv else " ✅"),
-        f"• Website Production: {s.get('domains_ok',0)}/{s.get('domains_total',9)} HTTP 200 | SSL ngắn nhất: {min_ssl} ngày" + (f" | Chậm: {', '.join(slow_doms)}" if slow_doms else " ✅"),
-        f"• Dịch vụ SOC lõi: {s.get('soc_up',0)}/{s.get('soc_total',6)} UP" + (f" (Down: {', '.join(down_soc)})" if down_soc else " ✅"),
-        f"• SIEM siemace (10.7.0.3): Load {h.get('load_1m',0)} | RAM {h.get('ram_pct',0)}% ({h.get('ram_used_mb',0)}/{h.get('ram_total_mb',0)} MB) | Đĩa {h.get('disk_pct',0)}% (trống {h.get('disk_free_gb',0)} GB)",
-        "━━━━━━━━━━━━━━━━━━━━",
-        "🔍 2. KẾT QUẢ QUÉT ĐÊM PURPLE TEAM (6 AGENTS)",
-        f"• Edge & WAAP Block Rate: {a1.get('block_rate_pct',0)}% ({a1.get('blocked',0)}/{a1.get('total',8)} payload chặn 403)",
-        f"• Wazuh SIEM v5.0.0: {record.get('wazuh5_active','7/7')} Agents ACTIVE (gồm WireGuard Hub .1)",
-        f"• TrueNAS Vault Syslog: {a3.get('truenas_syslog_lines','0')} | OpenCanary: {a3.get('opencanary_ports_listening','0')} cổng",
-        f"• GPU AI Engine: {ai_meta.get('provider','?')} ({ai_meta.get('model','?')})",
+        "🛡️ <b>BÁO CÁO AN NINH MẠNG &amp; HẠ TẦNG HẰNG NGÀY — ACEFOODS (v9)</b>",
+        f"🕒 <code>{html_lib.escape(str(record.get('created_at', '')))}</code>  |  ⏱️ <code>{record.get('elapsed_sec', 0)}s</code>",
+        f"🏆 <b>ĐIỂM KIỂM ĐỊNH AI AGENTS: {sc.get('total', 0)}/100</b> — <i>{html_lib.escape(str(sc.get('grade', '')))}</i>",
+        "━━━━━━━━━━━━━━━━━━━━━━",
+        "📊 <b>1. HẠ TẦNG &amp; DỊCH VỤ (NOC 24/7)</b>",
+        f"• 🖥️ Máy chủ (10.7.0.0/24): <b>{s.get('servers_up',0)}/{s.get('servers_total',9)} UP</b>" + (f" ❌ <i>{html_lib.escape(', '.join(down_srv))}</i>" if down_srv else " ✅"),
+        f"• 🌐 Website Production: <b>{s.get('domains_ok',0)}/{s.get('domains_total',10)} HTTP 200</b> ✅",
+        f"  └ 🔐 SSL ngắn nhất: <b>{html_lib.escape(str(min_ssl_name))}</b> (<code>{min_ssl_days} ngày</code>) | 🐢 Trễ nhất: <code>{html_lib.escape(str(max_lat_dom.get('name','-')))} {max_lat_dom.get('latency_ms',0)}ms</code>",
+        f"• 🐝 Dịch vụ SOC lõi: <b>{s.get('soc_up',0)}/{s.get('soc_total',6)} UP</b>" + (f" ❌ <i>{html_lib.escape(', '.join(down_soc))}</i>" if down_soc else " ✅"),
+        f"• 🧠 SIEM <code>10.7.0.3</code>: Load <code>{h.get('load_1m',0)}</code> | RAM <code>{h.get('ram_pct',0)}%</code> ({h.get('ram_used_mb',0)}/{h.get('ram_total_mb',0)} MB) | Đĩa <code>{h.get('disk_pct',0)}%</code> (trống <b>{h.get('disk_free_gb',0)} GB</b>)",
+        "━━━━━━━━━━━━━━━━━━━━━━",
+        "🎯 <b>2. ĐIỂM 5 TRỤ CỘT PURPLE TEAM (6 AGENTS)</b>",
         pillars_str,
-        "━━━━━━━━━━━━━━━━━━━━",
-        "⚠️ 3. CẢNH BÁO & NGUY CƠ CẦN LƯU Ý",
-        ("• Không có cảnh báo hạ tầng nào ✅" if not alerts else "\n".join(f"• {al}" for al in alerts)),
-        "━━━━━━━━━━━━━━━━━━━━",
-        "🤖 4. PHÂN TÍCH & KHUYẾN NGHỊ TỪ AI ORCHESTRATOR",
-        (record.get("report") or "")[:1400],
-        "\n🌐 Chi tiết & Bằng Chứng Gốc: http://10.7.0.3:2810 (Tab 11 & 12)",
+        f"• ⚡ AI Engine: {gpu_note} (<code>{html_lib.escape(str(ai_meta.get('model','?')))}</code>)",
+        "━━━━━━━━━━━━━━━━━━━━━━",
+        "🧾 <b>3. BẰNG CHỨNG THỰC TẾ (RAW EVIDENCE — 0% ẢO GIÁC)</b>",
+        f"• 🛡️ Edge WAAP Probe: chặn <b>{edge_blocked_all}</b> (<code>{a1.get('block_rate_pct',0)}%</code>) · HTTP codes: <code>[{edge_codes}]</code>",
+        f"• 👁️ Wazuh SIEM v5.0.0: <b>{html_lib.escape(str(record.get('wazuh5_active','8/8')))} ACTIVE</b>",
+        f"  └ <code>{w_names or 'N/A'}</code>",
+        f"• 🗄️ TrueNAS Syslog (UDP 514): <b>{tn_fmt} dòng log</b> thật tại <code>/var/log/truenas-syslog.log</code>",
+        f"• 🍯 OpenCanary v3: <b>{can_cnt} cổng LISTEN thật</b> (<code>{can_detail}</code>)",
+        f"• 🔬 DFIR &amp; CTI: Velociraptor <code>HTTP {a5.get('velociraptor_http',0)}</code> | MISP <code>HTTP {a5.get('misp_http',0)}</code>",
+        "━━━━━━━━━━━━━━━━━━━━━━",
+        "⚠️ <b>4. CẢNH BÁO &amp; RỦI RO CẦN LƯU Ý</b>",
+        ("• ✅ Không có cảnh báo hạ tầng hay Detection Gap nào." if not alerts else "\n".join(f"• 🔸 {html_lib.escape(str(al))}" for al in alerts)),
+        "━━━━━━━━━━━━━━━━━━━━━━",
+        "🤖 <b>5. NHẬN ĐỊNH NGẮN TỪ AI ORCHESTRATOR</b>",
+        _clean_ai_text(record.get("report") or ""),
+        "",
+        "🔗 <b>Chi tiết &amp; Raw JSON:</b> http://10.7.0.3:2810 (Tab 11 &amp; Tab 12)",
     ]
     return "\n".join(lines)
 

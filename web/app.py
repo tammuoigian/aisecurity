@@ -617,7 +617,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v8.0 Purple Edition <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v9.0 Purple Edition <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1035,7 +1035,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div id="v8-noc-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;margin-bottom:12px;">
       <div class="card"><h4>🗺️ Sơ đồ Kiến trúc 7 Lớp Trực tiếp (Đèn LED Trạng thái Thật)</h4><div id="v8-noc-svg-map" style="overflow-x:auto;">Đang vẽ sơ đồ...</div></div>
-      <div class="card"><h4>📈 Biểu đồ Tài nguyên SIEM &amp; Độ trễ 9 Domain Production</h4><div id="v8-noc-charts">Đang vẽ biểu đồ...</div></div>
+      <div class="card"><h4>📈 Biểu đồ Tài nguyên SIEM &amp; Độ trễ 10 Domain Production</h4><div id="v8-noc-charts">Đang vẽ biểu đồ...</div></div>
     </div>
     <div id="v8-noc-alerts" style="margin-bottom:12px;"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;">
@@ -1064,7 +1064,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
       <div>
-        <h3>🟣 PURPLE TEAM ORCHESTRATOR (6 Agents: 3 Red + 3 Blue · Safe-Simulation RoE · Lịch 2:00 AM)</h3>
+        <h3>🟣 PURPLE TEAM ORCHESTRATOR (6 Agents: 3 Red + 3 Blue · Safe-Simulation RoE · Lịch 01:45 AM +07:00)</h3>
         <div style="font-size:12px;opacity:.8;">Điều phối luồng kiểm thử phòng thủ an toàn 7 lớp &amp; đối chiếu Detection Coverage % + sinh bản vá Unified Diff + TheHive 5</div>
       </div>
       <div style="display:flex;gap:8px;">
@@ -1074,7 +1074,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;margin-bottom:14px;">
       <div class="card" style="border-left:3px solid #ef4444;">
-        <h4>🔴 RED TEAM AGENT CLUSTER (Safe-Simulation 2:00 AM)</h4>
+        <h4>🔴 RED TEAM AGENT CLUSTER (Safe-Simulation 01:45 AM +07:00)</h4>
         <ul style="font-size:13px;line-height:1.8;margin:6px 0;">
           <li><b>1. Edge &amp; WAAP Evasion Agent:</b> Test ProxyHA, ModSecurity, Virtual Patch v2, AI Labyrinth, CrowdSec (rate-limit an toàn).</li>
           <li><b>2. App, SAST &amp; Internal Recon Agent:</b> Quét APP-SSE, API, đối chiếu báo cáo SAST v7.14.0 &amp; ARTEX (:8787).</li>
@@ -1109,7 +1109,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 
 <div id="tab-guide" class="hidden">
   <div class="card" style="border-color:#38bdf8;margin-bottom:14px;">
-    <h3 style="margin-top:0;color:#38bdf8;">🏛️ SƠ ĐỒ KIẾN TRÚC TỔNG QUAN &amp; QUY TRÌNH VẬN HÀNH AI SECURITY SECOPS (ACEFOODS v8.0 PURPLE EDITION)</h3>
+    <h3 style="margin-top:0;color:#38bdf8;">🏛️ SƠ ĐỒ KIẾN TRÚC TỔNG QUAN &amp; QUY TRÌNH VẬN HÀNH AI SECURITY SECOPS (ACEFOODS v9.0 PURPLE EDITION)</h3>
     <pre style="background:#020617;border:1px solid #1e293b;border-radius:8px;padding:12px;font-size:12px;line-height:1.45;overflow:auto;color:#cbd5e1;">
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
 │  👤 SECURITY ENGINEER / BAN LÃNH ĐẠO  ──► Telegram Bots (/monitor, /triage, /dfir, /gpu_mode)   │
@@ -1121,7 +1121,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 │     • Chính (Nặng): Google Colab Pro+ L4 24GB (Qwen4-35B-A3B / 32B–70B, Bearer Auth + PII Mask) │
 │     • Dự phòng 24/7 (0đ): Local Ollama 10.7.0.19 RTX 3050 (deepseek-v4-pro-9b, keep_alive=60s)  │
 ├──────────────────────────────────────────────┬──────────────────────────────────────────────────┤
-│  🔴 RED TEAM CLUSTER (Safe-Sim 2:00 AM)      │  🔵 BLUE TEAM CLUSTER (24/7 Telemetry & SOAR)    │
+│  🔴 RED TEAM CLUSTER (Safe-Sim 01:45 AM)     │  🔵 BLUE TEAM CLUSTER (24/7 Telemetry & SOAR)    │
 │  1. Edge &amp; WAAP Evasion (ProxyHA/ModSec)     │  4. SOC Triage (Wazuh v5.0.0, Canary, DNS C2)   │
 │  2. App, SAST &amp; Recon (v7.14 + ARTEX :8787)  │  5. DFIR Hunt (Velociraptor :8889, MISP :8443)   │
 │  3. Core Data &amp; Canary (DLP 33205, ZFS RO)   │  6. SOAR &amp; Hardening (Diff, TheHive :9000)       │
@@ -1132,7 +1132,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 │  • Lớp 1–2 (Edge/WAAP): TPCloud LB → ProxyHA-01 (.5) &amp; ProxyHA-02 (.21) [Nginx 1.30.7 +         │
 │    ModSecurity 3.0.17 + CRS 4.28 + Virtual Patch v2 + 4 iron-waf + AI Labyrinth + CrowdSec]     │
 │  • Lớp 3–4 (App &amp; DB): APP-SSE (.7, KB5143580) · API-ACEFOODS (.6, KB5143580) · DB-SSE (.8,     │
-│    SQL DLP 33205) · Mailcow (.22) · Lab Code &amp; ARTEX (.19) — 6/6 Wazuh Agent v5.0.0 ACTIVE      │
+│    SQL DLP 33205) · Mailcow (.22) · Web-Marketing (.17) · VPN-Monitor (.1) — 8/8 Wazuh v5.0     │
+│    Isolated Pentest Box: 10.7.0.19 (Chỉ chạy riêng ARTEX :8787)                                 │
 │  • Lớp 5–7 (SOC &amp; Vault): Wazuh v5.0.0 (.3:443) · TheHive 5 (.3:9000) · MISP (.3:8443) ·        │
 │    Velociraptor (.3:8889) · NetAlertX (.3:20211) · OpenCanary v3 · AdGuard DNS ·                │
 │    TrueNAS ZFS Hold 30 ngày (20.0.0.134 ──► UDP 514 Syslog về 20.0.0.108)                       │
@@ -1140,8 +1141,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:10px;font-size:12.5px;line-height:1.6;">
       <div class="card">
         <b>📅 1. Quy trình Vận hành Hàng ngày (5 phút buổi sáng)</b><br>
-        • Mở <b>Tab 11 (NOC Monitor)</b> hoặc gõ <code>/monitor</code> trên Telegram → xác nhận 7/7 Server UP, 9/9 Domain HTTP 200, hạn SSL &gt;14 ngày, 6/6 SOC UP.<br>
-        • Mở <b>Tab 12 (Purple Team)</b> xem kết quả phiên quét đêm <b>02:00 AM</b> (Edge Block Rate %, Detection Gaps).<br>
+        • Mở <b>Tab 11 (NOC Monitor)</b> hoặc gõ <code>/monitor</code> trên Telegram → xác nhận 9/9 Server UP, 10/10 Domain HTTP 200, hạn SSL &gt;14 ngày, 6/6 SOC UP.<br>
+        • Mở <b>Tab 12 (Purple Team)</b> xem kết quả phiên quét đêm <b>01:45 AM (+07:00)</b> (Scorecard 100đ, Raw Evidence, Detection Gaps).<br>
         • Gõ <code>/triage</code> trên Telegram nếu có cảnh báo bất thường để AI tổng hợp 1 bản tin duy nhất.
       </div>
       <div class="card">
