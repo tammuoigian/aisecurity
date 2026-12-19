@@ -150,12 +150,11 @@ async def generate_ai(
         send_prompt = redact_text(prompt) if (name == "colab" and cfg.get("redact_pii", True)) else prompt
         send_system = redact_text(system) if (name == "colab" and cfg.get("redact_pii", True)) else system
         if "qwen3" in model.lower() or "qwen4" in model.lower():
-            send_system = send_system + "\n/no_think"
+            send_prompt = send_prompt + "\n/no_think"
 
         payload: Dict[str, Any] = {
             "model": model,
             "stream": False,
-            "think": False,
             "keep_alive": "60s" if name == "local" else "15m",
             "options": {
                 "num_ctx": 8192,
@@ -181,8 +180,11 @@ async def generate_ai(
                 r.raise_for_status()
                 data = r.json()
                 raw_content = data.get("message", {}).get("content", "")
-                # Strip <think>...</think> reasoning traces cleanly so Telegram & reports are 100% pure Vietnamese
-                content = re.sub(r"<think>[\s\S]*?</think>", "", raw_content, flags=re.IGNORECASE).strip()
+                # Handle both <think>...</think> and orphan ...</think> (when opening tag is in prompt template)
+                if "</think>" in raw_content:
+                    content = raw_content.rsplit("</think>", 1)[-1].strip()
+                else:
+                    content = re.sub(r"<think>[\s\S]*?</think>", "", raw_content, flags=re.IGNORECASE).strip()
                 if not content:
                     content = raw_content.strip()
                 elapsed = round(time.monotonic() - t0, 2)
