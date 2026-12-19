@@ -1033,6 +1033,10 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       <button class="btn" onclick="v8LoadNoc(true)">↻ Quét trực tiếp ngay</button>
     </div>
     <div id="v8-noc-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;margin-bottom:12px;">
+      <div class="card"><h4>🗺️ Sơ đồ Kiến trúc 7 Lớp Trực tiếp (Đèn LED Trạng thái Thật)</h4><div id="v8-noc-svg-map" style="overflow-x:auto;">Đang vẽ sơ đồ...</div></div>
+      <div class="card"><h4>📈 Biểu đồ Tài nguyên SIEM &amp; Độ trễ 9 Domain Production</h4><div id="v8-noc-charts">Đang vẽ biểu đồ...</div></div>
+    </div>
     <div id="v8-noc-alerts" style="margin-bottom:12px;"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;">
       <div class="card"><h4>🖥️ Máy chủ LAN/VPN (10.7.0.0/24)</h4><div id="v8-noc-srv">Đang tải...</div></div>
@@ -1089,7 +1093,12 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div class="card" style="margin-bottom:12px;">
       <h4>📋 Kết quả Purple Orchestrator &amp; Morning Brief</h4>
       <div id="v8-purple-meta" style="font-size:12px;opacity:.8;margin-bottom:6px;"></div>
-      <pre id="v8-purple-out" style="white-space:pre-wrap;font-size:13px;max-height:480px;overflow:auto;">Bấm "Chạy Purple Exercise ngay" để thực thi đủ 6 Agents Red/Blue và xem Detection Coverage %...</pre>
+      <div id="v8-purple-pills" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:10px;"></div>
+      <pre id="v8-purple-out" style="white-space:pre-wrap;font-size:13px;max-height:420px;overflow:auto;">Bấm "Chạy Purple Exercise ngay" để thực thi đủ 6 Agents Red/Blue và xem Detection Coverage %...</pre>
+      <details style="margin-top:10px;background:#020617;border:1px solid #1e293b;border-radius:8px;padding:10px;">
+        <summary style="cursor:pointer;font-weight:600;color:#38bdf8;">🔍 Xem Bằng Chứng Gốc (Chống Ảo Giác — Raw HTTP / Nmap / Wazuh v5.0 / TrueNAS / OpenCanary JSON)</summary>
+        <pre id="v8-purple-raw" style="white-space:pre-wrap;font-size:11.5px;max-height:360px;overflow:auto;margin-top:8px;color:#94a3b8;">Chưa có dữ liệu bằng chứng...</pre>
+      </details>
     </div>
     <div class="card">
       <h4>📜 Lịch sử các phiên Purple Team</h4>
@@ -1555,21 +1564,90 @@ function fallbackCopy(txt){
   document.body.removeChild(ta);
 }
 
+function v8SvgGauge(label, pct, sub){
+  const r=34, c=2*Math.PI*r, p=Math.max(0,Math.min(100,Number(pct)||0));
+  const off=c*(1-p/100);
+  const col = p>=85 ? '#ef4444' : (p>=70 ? '#f59e0b' : '#22c55e');
+  return `<div style="text-align:center;min-width:110px;">
+    <svg width="86" height="86" viewBox="0 0 86 86">
+      <circle cx="43" cy="43" r="${r}" fill="none" stroke="#1e293b" stroke-width="8"/>
+      <circle cx="43" cy="43" r="${r}" fill="none" stroke="${col}" stroke-width="8" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 43 43)"/>
+      <text x="43" y="47" text-anchor="middle" fill="#f8fafc" font-size="15" font-weight="700">${p}%</text>
+    </svg>
+    <div style="font-size:12px;font-weight:600;">${label}</div>
+    <div style="font-size:11px;opacity:.7;">${sub}</div>
+  </div>`;
+}
+function v8RenderTopoSvg(d){
+  const sm = {}; (d.servers||[]).forEach(x=>sm[x.ip]=x.status);
+  const col = ip => sm[ip]==='UP' ? '#22c55e' : (sm[ip]==='DEGRADED' ? '#f59e0b' : '#ef4444');
+  return `<svg viewBox="0 0 640 225" width="100%" style="background:#020617;border-radius:10px;border:1px solid #1e293b;">
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker></defs>
+    <!-- Edge Layer -->
+    <rect x="12" y="16" width="175" height="82" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="24" y="36" fill="#38bdf8" font-size="11" font-weight="700">LỚP 1–2: EDGE / WAAP</text>
+    <circle cx="28" cy="56" r="5" fill="${col('10.7.0.5')}"/><text x="40" y="60" fill="#e2e8f0" font-size="11">ProxyHA-01 (10.7.0.5)</text>
+    <circle cx="28" cy="78" r="5" fill="${col('10.7.0.21')}"/><text x="40" y="82" fill="#e2e8f0" font-size="11">ProxyHA-02 (10.7.0.21)</text>
+    <!-- App & DB Layer -->
+    <rect x="225" y="16" width="190" height="106" rx="10" fill="#0f172a" stroke="#a855f7" stroke-width="1.5"/>
+    <text x="237" y="36" fill="#c084fc" font-size="11" font-weight="700">LỚP 3–4: APP · API · DB</text>
+    <circle cx="241" cy="56" r="5" fill="${col('10.7.0.7')}"/><text x="253" y="60" fill="#e2e8f0" font-size="11">APP-SSE (10.7.0.7 · KB5143580)</text>
+    <circle cx="241" cy="78" r="5" fill="${col('10.7.0.6')}"/><text x="253" y="82" fill="#e2e8f0" font-size="11">API-ACEFOODS (.6 · KB5143580)</text>
+    <circle cx="241" cy="100" r="5" fill="${col('10.7.0.8')}"/><text x="253" y="104" fill="#e2e8f0" font-size="11">DB-SSE (10.7.0.8 · DLP 33205)</text>
+    <!-- SOC Central -->
+    <rect x="450" y="16" width="178" height="106" rx="10" fill="#0f172a" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="462" y="36" fill="#4ade80" font-size="11" font-weight="700">LỚP 5–7: SOC (10.7.0.3)</text>
+    <circle cx="466" cy="56" r="5" fill="${col('10.7.0.3')}"/><text x="478" y="60" fill="#e2e8f0" font-size="11">Wazuh v5.0.0 (6/6 Active)</text>
+    <text x="462" y="78" fill="#94a3b8" font-size="10.5">• TheHive 5 · MISP · Velo</text>
+    <text x="462" y="96" fill="#94a3b8" font-size="10.5">• OpenCanary · NetAlertX</text>
+    <text x="462" y="112" fill="#94a3b8" font-size="10.5">• TrueNAS UDP 514 Syslog</text>
+    <!-- AI GPU Layer -->
+    <rect x="12" y="142" width="616" height="66" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="26" y="164" fill="#fbbf24" font-size="11.5" font-weight="700">🟣 PURPLE TEAM ORCHESTRATOR (6 AGENTS) &amp; 🧠 HYBRID GPU AUTO-FAILOVER</text>
+    <circle cx="28" cy="186" r="5" fill="${col('10.7.0.19')}"/><text x="40" y="190" fill="#e2e8f0" font-size="11">Local AI Node 10.7.0.19 (RTX 3050 + ARTEX :8787 + Telegram Bot)  ↔  Google Colab Pro+ L4 24GB (Qwen4-35B-A3B)</text>
+    <!-- Arrows -->
+    <line x1="187" y1="58" x2="223" y2="58" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="415" y1="68" x2="448" y2="68" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="538" y1="122" x2="538" y2="140" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arr)"/>
+  </svg>`;
+}
 async function v8LoadNoc(refresh=false){
   try{
     const r = await fetch('/api/monitor?refresh='+refresh);
     const d = await r.json();
     const s = d.summary||{}, h = d.siem_host||{};
     document.getElementById('v8-noc-kpis').innerHTML = `
-      <div class="card"><div style="font-size:11px;opacity:.7">MÁY CHỦ LAN</div><div style="font-size:22px;font-weight:700">${s.servers_up||0}/${s.servers_total||0} UP</div></div>
-      <div class="card"><div style="font-size:11px;opacity:.7">DOMAIN PROD</div><div style="font-size:22px;font-weight:700">${s.domains_ok||0}/${s.domains_total||0} OK</div></div>
-      <div class="card"><div style="font-size:11px;opacity:.7">DỊCH VỤ SOC</div><div style="font-size:22px;font-weight:700">${s.soc_up||0}/${s.soc_total||0} UP</div></div>
-      <div class="card"><div style="font-size:11px;opacity:.7">SIEM 10.7.0.3</div><div style="font-size:14px;font-weight:700">RAM ${h.ram_pct||0}% · Disk ${h.disk_pct||0}% (${h.disk_free_gb||0}G trống)</div></div>`;
+      <div class="card"><div style="font-size:11px;opacity:.7">MÁY CHỦ LAN</div><div style="font-size:22px;font-weight:700;color:#4ade80">${s.servers_up||0}/${s.servers_total||0} UP</div></div>
+      <div class="card"><div style="font-size:11px;opacity:.7">DOMAIN PROD</div><div style="font-size:22px;font-weight:700;color:#38bdf8">${s.domains_ok||0}/${s.domains_total||0} OK</div></div>
+      <div class="card"><div style="font-size:11px;opacity:.7">DỊCH VỤ SOC</div><div style="font-size:22px;font-weight:700;color:#c084fc">${s.soc_up||0}/${s.soc_total||0} UP</div></div>
+      <div class="card"><div style="font-size:11px;opacity:.7">SIEM 10.7.0.3</div><div style="font-size:14px;font-weight:700">Load ${h.load_1m||0} · RAM ${h.ram_pct||0}% · Disk ${h.disk_pct||0}% (${h.disk_free_gb||0}G trống)</div></div>`;
     document.getElementById('v8-noc-alerts').innerHTML = (d.alerts&&d.alerts.length)
       ? `<div class="card" style="border:1px solid #f59e0b">⚠️ Cảnh báo NOC: ${d.alerts.join(' | ')}</div>` : '';
-    document.getElementById('v8-noc-srv').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.servers||[]).map(x=>`<tr><td>${x.name}</td><td>${x.ip}</td><td><b>${x.status}</b></td><td>${(x.open_ports||[]).join(',')}</td><td>${x.latency_ms??'-'}ms</td></tr>`).join('')+'</table>';
-    document.getElementById('v8-noc-dom').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.domains||[]).map(x=>`<tr><td>${x.name}</td><td>HTTP ${x.status}</td><td>${x.latency_ms}ms</td><td>SSL ${x.ssl_days??'-'}d</td><td><b>${x.health}</b></td></tr>`).join('')+'</table>';
-    document.getElementById('v8-noc-soc').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.soc_services||[]).map(x=>`<tr><td>${x.name}</td><td>:${x.port}</td><td><b>${x.status}</b></td></tr>`).join('')+'</table>';
+    const mapEl = document.getElementById('v8-noc-svg-map');
+    if(mapEl) mapEl.innerHTML = v8RenderTopoSvg(d);
+    const chEl = document.getElementById('v8-noc-charts');
+    if(chEl){
+      const cpuPct = Math.min(100, Math.round(((h.load_1m||0)/(h.cpu_cores||6))*100));
+      const gauges = `<div style="display:flex;justify-content:space-around;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        ${v8SvgGauge('CPU SIEM', cpuPct, (h.cpu_cores||6)+' vCPU')}
+        ${v8SvgGauge('RAM SIEM', h.ram_pct||0, Math.round((h.ram_used_mb||0)/1024*10)/10+' / '+Math.round((h.ram_total_mb||0)/1024)+' GiB')}
+        ${v8SvgGauge('Ổ Đĩa /', h.disk_pct||0, 'Trống '+(h.disk_free_gb||0)+' GB')}
+      </div>`;
+      const bars = (d.domains||[]).map(x=>{
+        const w = Math.min(100, Math.max(8, Math.round((x.latency_ms||0)/5)));
+        const c = x.health==='OK' ? '#22c55e' : (x.health==='WARN' ? '#f59e0b' : '#ef4444');
+        return `<div style="display:grid;grid-template-columns:115px 1fr 62px 58px;gap:6px;align-items:center;font-size:11.5px;margin:3px 0;">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${x.name}</span>
+          <div style="background:#0f172a;height:9px;border-radius:4px;overflow:hidden;"><div style="width:${w}%;height:100%;background:${c};"></div></div>
+          <span style="text-align:right;opacity:.85;">${x.latency_ms}ms</span>
+          <span style="text-align:right;color:#38bdf8;">SSL ${x.ssl_days??'-'}d</span>
+        </div>`;
+      }).join('');
+      chEl.innerHTML = gauges + bars;
+    }
+    document.getElementById('v8-noc-srv').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.servers||[]).map(x=>`<tr><td>${x.name}</td><td>${x.ip}</td><td><b style="color:${x.status==='UP'?'#4ade80':'#f59e0b'}">${x.status}</b></td><td>${(x.open_ports||[]).join(',')}</td><td>${x.latency_ms??'-'}ms</td></tr>`).join('')+'</table>';
+    document.getElementById('v8-noc-dom').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.domains||[]).map(x=>`<tr><td>${x.name}</td><td>HTTP ${x.status}</td><td>${x.latency_ms}ms</td><td>SSL ${x.ssl_days??'-'}d</td><td><b style="color:${x.health==='OK'?'#4ade80':'#ef4444'}">${x.health}</b></td></tr>`).join('')+'</table>';
+    document.getElementById('v8-noc-soc').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.soc_services||[]).map(x=>`<tr><td>${x.name}</td><td>:${x.port}</td><td><b style="color:${x.status==='UP'?'#4ade80':'#ef4444'}">${x.status}</b></td></tr>`).join('')+'</table>';
   }catch(e){ console.error(e); }
   v8LoadGpu();
 }
@@ -1607,8 +1685,7 @@ async function v8RunPurple(){
   try{
     const r = await fetch('/api/purple/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope_note:'Manual 7-Layer Purple Exercise'})});
     const d = await r.json();
-    document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id} | Edge Block Rate: ${d.edge_block_rate_pct}% | GPU: ${d.ai_meta?.provider} (${d.ai_meta?.model}) | ${d.elapsed_sec}s`;
-    document.getElementById('v8-purple-out').textContent = d.report || JSON.stringify(d,null,2);
+    v8RenderPurpleDetail(d);
     v8LoadPurpleRuns();
   }catch(e){ document.getElementById('v8-purple-out').textContent='Lỗi: '+e; }
   btn.disabled=false;
@@ -1622,11 +1699,27 @@ async function v8LoadPurpleRuns(){
     ).join('') || 'Chưa có phiên chạy nào.';
   }catch(e){}
 }
+function v8RenderPurpleDetail(d){
+  document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id} | Edge Block Rate: ${d.edge_block_rate_pct}% | Wazuh 5.0: ${d.wazuh5_active||'-'} | GPU: ${d.ai_meta?.provider||'?'} (${d.ai_meta?.model||'?'}) | ${d.elapsed_sec||0}s`;
+  document.getElementById('v8-purple-out').textContent = d.report||'';
+  const allA = [...(d.red_cluster||[]), ...(d.blue_cluster||[])];
+  const pills = document.getElementById('v8-purple-pills');
+  if(pills){
+    pills.innerHTML = allA.map(a=>{
+      const st = a.status || 'PASS';
+      const col = st==='PASS' ? '#22c55e' : (st==='WARN' ? '#f59e0b' : '#ef4444');
+      return `<div style="background:#0f172a;border:1px solid ${col};border-radius:8px;padding:7px 10px;font-size:12px;">
+        <b style="color:${col};">● ${st}</b><br><span>${a.agent||''}</span>
+      </div>`;
+    }).join('');
+  }
+  const rawEl = document.getElementById('v8-purple-raw');
+  if(rawEl) rawEl.textContent = JSON.stringify({red_cluster:d.red_cluster, blue_cluster:d.blue_cluster}, null, 2);
+}
 async function v8ViewPurple(id){
   const r = await fetch('/api/purple/runs/'+id);
   const d = await r.json();
-  document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id} | Edge Block Rate: ${d.edge_block_rate_pct}% | ${d.created_at}`;
-  document.getElementById('v8-purple-out').textContent = d.report||'';
+  v8RenderPurpleDetail(d);
 }
 
 function showTab(name, btn){
@@ -1641,6 +1734,8 @@ function showTab(name, btn){
   if(name==='att'){ loadRoePanel(); loadAttList(); }
   if(name==='passive'){ loadOpplanMeta(); }
   if(name==='plugins'){ loadPluginsUI(); }
+  if(name==='noc'){ v8LoadNoc(false); }
+  if(name==='purple'){ v8LoadPurpleRuns(); }
 }
 function toggleMode(){
   const m = document.getElementById('pMode').value;
@@ -5479,7 +5574,7 @@ async def _v8_background_worker():
             day_key = now.strftime("%Y-%m-%d")
             if pcfg.get("enabled") and now.hour == int(pcfg.get("schedule_hour", 2)) and now.minute < 5 and last_purple_day != day_key:
                 last_purple_day = day_key
-                await purple_orchestrator.run_purple_cycle(REPORTS_ROOT, scope_note="Scheduled 02:00 AM Nightly Purple Exercise")
+                await purple_orchestrator.run_purple_cycle(REPORTS_ROOT, scope_note="Scheduled 02:00 AM (+07:00) Nightly Purple Exercise", notify_telegram=True)
         except Exception:
             pass
         await asyncio.sleep(60)

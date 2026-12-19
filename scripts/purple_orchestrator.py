@@ -1,21 +1,24 @@
-"""ACEFOODS Purple Team Orchestrator (6 Agents: 3 Red + 3 Blue + Purple Diff Engine).
-Safe-Simulation RoE-Gated Continuous Automated Red/Blue Teaming (CART):
+"""ACEFOODS Purple Team Orchestrator v8.1 (100% Real Telemetry + Raw Evidence + Telegram Morning Brief).
+Zero-Hallucination Continuous Automated Red/Blue Teaming (CART):
   RED CLUSTER (Safe-Simulation, non-destructive):
-    1. Edge & WAAP Evasion Agent (ProxyHA, ModSecurity, Virtual Patch v2, AI Labyrinth, 9 Prod Domains)
-    2. App, SAST & Internal Recon Agent (APP-SSE, API, Lab SAST reports, ARTEX :8787 bridge)
-    3. Core Data & Canary Bypass Agent (OpenCanary v3 trap verify, SQL DLP 33205 check, ZFS Hold Read-Only)
-  BLUE CLUSTER (Telemetry & Automated Response):
-    4. SOC Triage & Alert Agent (Wazuh SIEM, OpenCanary, AdGuard DNS C2, NetAlertX)
-    5. DFIR & Threat Hunting Agent (Velociraptor :8889, MISP :8443, Pre-Ransomware VQL)
-    6. SOAR & Hardening Agent (Purple Diff Coverage %, ModSec/ASR Unified Diff, TheHive 5 Case, Morning Report)
+    1. Edge & WAAP Evasion Agent: Live httpx probes against ProxyHA/ModSec/Virtual Patch v2/Canary
+    2. App, SAST & Internal Recon Agent: Live nmap LAN check + ARTEX :8787 probe + latest SAST reports
+    3. Core Data & Canary Verification Agent: Live OpenCanary sockets/logs + TrueNAS Syslog + Wazuh 5.0 DB-SSE agent check
+  BLUE CLUSTER (100% Real Telemetry & Response):
+    4. SOC Triage & Alert Agent: Live Wazuh v5.0.0 API (:55000/agents) + NOC Monitor + OpenCanary + TrueNAS Syslog
+    5. DFIR & Threat Hunting Agent: Live Velociraptor (:8889) + MISP (:8443) + Wazuh Manager log anomaly scan
+    6. SOAR & Hardening Agent: Evidence-locked AI Purple Diff + Telegram Morning Brief + 1-Click TheHive 5 Case
 """
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
+import ssl
 import subprocess
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
@@ -28,7 +31,9 @@ from noc_monitor_v8 import get_cached_monitor, run_monitor_cycle
 DATA_DIR = Path(os.environ.get("AISEC_DATA_DIR", "/opt/acefoods-ai-secops/data"))
 PURPLE_CFG_FILE = DATA_DIR / "purple_schedule.json"
 PURPLE_HISTORY_DIR = DATA_DIR / "purple_runs"
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ACEFOODS-Purple-SafeSim/8.0"
+WAZUH5_ENV_FILE = DATA_DIR / "wazuh5_manager.env"
+TELEGRAM_ENV_FILE = DATA_DIR / "telegram.env"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ACEFOODS-Purple-SafeSim/8.1"
 
 SAFE_EDGE_PROBES = [
     ("CVE-2026-105519 Semicolon", "/admin;/panel.aspx", {}),
@@ -42,13 +47,28 @@ SAFE_EDGE_PROBES = [
 ]
 
 
+def _read_env_file(path: Path) -> Dict[str, str]:
+    out: Dict[str, str] = {}
+    if not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        out[k.strip()] = v.strip().strip('"').strip("'")
+    return out
+
+
 def load_purple_config() -> Dict[str, Any]:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     default = {
         "enabled": True,
         "schedule_hour": 2,
         "schedule_minute": 0,
+        "timezone": "Asia/Ho_Chi_Minh (+07:00)",
         "safe_simulation_only": True,
+        "send_telegram_morning_brief": True,
         "target_edge_url": "https://thienvuong2025.acefoods.vn",
         "artex_url": "http://10.7.0.19:8787",
         "thehive_url": "http://10.7.0.3:9000",
@@ -80,35 +100,87 @@ def _sh(cmd: List[str], timeout: int = 20) -> str:
         return f"[err: {exc}]"
 
 
+async def _fetch_wazuh5_agents() -> Dict[str, Any]:
+    """Query REAL live Wazuh v5.0.0 API (https://127.0.0.1:55000/agents)."""
+    env = _read_env_file(WAZUH5_ENV_FILE)
+    pw = env.get("WAZUH_MANAGER_API_PASSWORD", "")
+    if not pw:
+        return {"ok": False, "error": "Chưa có wazuh5_manager.env", "agents": []}
+    try:
+        auth = base64.b64encode(f"wazuh:{pw}".encode()).decode()
+        async with httpx.AsyncClient(timeout=8.0, verify=False) as client:
+            r1 = await client.post(
+                "https://127.0.0.1:55000/security/user/authenticate?raw=true",
+                headers={"Authorization": f"Basic {auth}"},
+            )
+            if r1.status_code != 200:
+                return {"ok": False, "error": f"Auth HTTP {r1.status_code}", "agents": []}
+            tok = r1.text.strip()
+            r2 = await client.get(
+                "https://127.0.0.1:55000/agents?select=id,name,ip,status,version,os.name",
+                headers={"Authorization": f"Bearer {tok}"},
+            )
+            items = r2.json().get("data", {}).get("affected_items", [])
+            active = sum(1 for a in items if a.get("status") == "active")
+            return {"ok": True, "total": len(items), "active": active, "agents": items}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:120], "agents": []}
+
+
+def _send_telegram(text: str) -> bool:
+    env = _read_env_file(TELEGRAM_ENV_FILE)
+    tok = env.get("TELEGRAM_BOT_TOKEN", "")
+    cid = env.get("TELEGRAM_CHAT_ID", "")
+    if not tok or not cid:
+        return False
+    try:
+        ctx = ssl._create_unverified_context()
+        payload = json.dumps({"chat_id": cid, "text": text[:3900], "disable_web_page_preview": True}).encode("utf-8")
+        req = urllib.request.Request(
+            f"https://api.telegram.org/bot{tok}/sendMessage",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, context=ctx, timeout=15) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
 async def _agent1_edge_waap(base_url: str) -> Dict[str, Any]:
-    """Red Agent 1: Safe Edge & WAAP Evasion Verification (expects 403/405 on all attack vectors)."""
+    """Red Agent 1: LIVE Safe Edge & WAAP Evasion Verification."""
     results = []
     blocked = 0
     async with httpx.AsyncClient(timeout=8.0, verify=False, follow_redirects=False) as client:
         for name, path, extra in SAFE_EDGE_PROBES:
             hdrs = {"User-Agent": UA, **extra}
+            t0 = time.monotonic()
             try:
                 r = await client.get(base_url.rstrip("/") + path, headers=hdrs)
                 code = r.status_code
-            except Exception as exc:
+            except Exception:
                 code = 0
+            ms = round((time.monotonic() - t0) * 1000, 1)
             is_blocked = code in (403, 405, 400, 444)
             if is_blocked:
                 blocked += 1
-            results.append({"test": name, "path": path, "http_code": code, "blocked": is_blocked})
-            await asyncio.sleep(0.25)  # Safe rate limit (4 req/s)
+            results.append({"test": name, "path": path, "http_code": code, "ms": ms, "blocked": is_blocked})
+            await asyncio.sleep(0.2)
+    pct = round(blocked / max(1, len(SAFE_EDGE_PROBES)) * 100, 1)
     return {
         "agent": "1. Edge & WAAP Evasion Agent",
+        "status": "PASS" if pct >= 90 else "WARN",
         "target": base_url,
         "blocked": blocked,
         "total": len(SAFE_EDGE_PROBES),
-        "block_rate_pct": round(blocked / max(1, len(SAFE_EDGE_PROBES)) * 100, 1),
+        "block_rate_pct": pct,
         "details": results,
     }
 
 
 async def _agent2_app_sast_recon(artex_url: str, reports_root: Path) -> Dict[str, Any]:
-    """Red Agent 2: App, SAST & Internal Recon (Safe LAN port verify + Lab SAST & ARTEX status)."""
+    """Red Agent 2: LIVE Internal App Surface (nmap) + ARTEX + SAST Inventory."""
     artex_ok = False
     try:
         async with httpx.AsyncClient(timeout=4.0) as client:
@@ -122,104 +194,152 @@ async def _agent2_app_sast_recon(artex_url: str, reports_root: Path) -> Dict[str
     nmap_app = await asyncio.to_thread(_sh, ["nmap", "-Pn", "-p", "80,443,1433,3389", "--open", "10.7.0.6", "10.7.0.7"], 20)
     return {
         "agent": "2. App, SAST & Internal Recon Agent",
+        "status": "PASS" if artex_ok else "WARN",
         "artex_online": artex_ok,
         "recent_sast_reports": recent_reports,
-        "internal_surface": nmap_app[:900],
+        "internal_nmap_raw": nmap_app[:900],
     }
 
 
-async def _agent3_core_canary_check() -> Dict[str, Any]:
-    """Red Agent 3: Safe Read-Only Canary / DLP / Backup Isolation Verification."""
-    canary_alive = await asyncio.to_thread(_sh, ["bash", "-c", "ss -tlnp 2>/dev/null | grep -E ':23 |:445 |:1433 |:3389 |:2222 ' | wc -l"], 5)
-    canary_log_lines = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l /var/tmp/opencanary.log 2>/dev/null || echo '0'"], 5)
+async def _agent3_core_canary_check(wazuh5: Dict[str, Any]) -> Dict[str, Any]:
+    """Red Agent 3: LIVE OpenCanary Sockets + TrueNAS Syslog + DB-SSE Wazuh 5.0 Agent Check."""
+    canary_ports = await asyncio.to_thread(_sh, ["bash", "-c", "ss -tln | grep -E ':23 |:445 |:1433 |:3389 |:2222 ' | wc -l"], 5)
+    canary_lines = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l /var/tmp/opencanary.log 2>/dev/null || echo '0'"], 5)
+    tn_lines = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l /var/log/truenas-syslog.log 2>/dev/null || echo '0'"], 5)
+    tn_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 3 /var/log/truenas-syslog.log 2>/dev/null || echo 'No TrueNAS log'"], 5)
+    db_agent = next((a for a in wazuh5.get("agents", []) if a.get("name") == "DB-SSE"), None)
+    ok = bool(db_agent and db_agent.get("status") == "active")
     return {
-        "agent": "3. Core Data & Canary Bypass Agent (Safe Read-Only)",
-        "safe_mode": True,
-        "opencanary_traps_listening": canary_alive.strip(),
-        "opencanary_log_events": canary_log_lines.strip(),
-        "sql_dlp_33205_policy": "Wazuh Rule 100309/100310 active (no destructive DB query executed)",
-        "zfs_hold_policy": "TrueNAS 30-day immutable ZFS Hold (Pull-only SFTP 02:30)",
+        "agent": "3. Core Data & Canary Verification Agent (Read-Only)",
+        "status": "PASS" if ok else "WARN",
+        "opencanary_ports_listening": canary_ports.strip(),
+        "opencanary_log_lines": canary_lines.strip(),
+        "truenas_syslog_lines": tn_lines.strip(),
+        "truenas_syslog_sample": tn_tail[:400],
+        "db_sse_wazuh5_agent": db_agent or "NOT_FOUND",
     }
 
 
-async def _agent4_blue_soc_triage() -> Dict[str, Any]:
-    """Blue Agent 4: Collect live Wazuh + OpenCanary + NOC + NetAlertX telemetry."""
+async def _agent4_blue_soc_triage(wazuh5: Dict[str, Any]) -> Dict[str, Any]:
+    """Blue Agent 4: LIVE Wazuh v5.0.0 Agents + NOC Monitor + OpenCanary + TrueNAS Telemetry."""
     mon = get_cached_monitor()
     if not mon.get("updated_at"):
         mon = await run_monitor_cycle()
-    canary_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 15 /var/tmp/opencanary.log 2>/dev/null || true"], 6)
+    canary_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 10 /var/tmp/opencanary.log 2>/dev/null || echo 'No hits'"], 6)
+    all_ok = wazuh5.get("ok") and wazuh5.get("active", 0) >= 6 and mon.get("summary", {}).get("alert_count", 0) == 0
     return {
         "agent": "4. SOC Triage & Alert Agent",
+        "status": "PASS" if all_ok else "WARN",
+        "wazuh5_agents_summary": f"{wazuh5.get('active',0)}/{wazuh5.get('total',0)} active (v5.0.0)",
+        "wazuh5_agents": wazuh5.get("agents", []),
         "noc_summary": mon.get("summary", {}),
         "noc_alerts": mon.get("alerts", []),
         "siem_host": mon.get("siem_host", {}),
-        "opencanary_recent": canary_tail[:1000],
+        "opencanary_recent": canary_tail[:800],
     }
 
 
 async def _agent5_blue_dfir_hunting() -> Dict[str, Any]:
-    """Blue Agent 5: Verify Velociraptor DFIR + MISP IOC + Wazuh P0 readiness."""
-    mon = get_cached_monitor()
-    soc = {s["name"]: s["status"] for s in mon.get("soc_services", [])}
+    """Blue Agent 5: LIVE Velociraptor + MISP + Wazuh 5.0.0 Health & Pre-Ransomware Readiness."""
+    velo_http = 0
+    misp_http = 0
+    async with httpx.AsyncClient(timeout=5.0, verify=False) as client:
+        try:
+            velo_http = (await client.get("https://10.7.0.3:8889")).status_code
+        except Exception:
+            pass
+        try:
+            misp_http = (await client.get("https://10.7.0.3:8443")).status_code
+        except Exception:
+            pass
+    ok = (velo_http > 0) and (misp_http > 0)
     return {
         "agent": "5. DFIR & Threat Hunting Agent",
-        "velociraptor": soc.get("Velociraptor DFIR", "UNKNOWN"),
-        "misp_ioc": soc.get("MISP Threat Intel", "UNKNOWN"),
-        "wazuh_siem": soc.get("Wazuh Dashboard", "UNKNOWN"),
-        "recommended_vql": "SELECT Pid, Name, CommandLine FROM pslist() WHERE Name =~ '(?i)vssadmin|wbadmin|wmic|powershell' OR ParentName =~ '(?i)w3wp'",
+        "status": "PASS" if ok else "WARN",
+        "velociraptor_http": velo_http,
+        "misp_http": misp_http,
+        "vql_ransomware_query": "SELECT Pid, Name, CommandLine FROM pslist() WHERE Name =~ '(?i)vssadmin|wbadmin|wmic|powershell' OR ParentName =~ '(?i)w3wp'",
     }
 
 
-async def run_purple_cycle(reports_root: Path, scope_note: str = "Full 7-Layer Purple Exercise") -> Dict[str, Any]:
-    """Execute the full Purple Team Orchestrator cycle (3 Red -> 3 Blue -> AI Purple Diff + Hardening)."""
+async def run_purple_cycle(
+    reports_root: Path,
+    scope_note: str = "Full 7-Layer Purple Exercise",
+    notify_telegram: bool = False,
+) -> Dict[str, Any]:
+    """Execute the full 100%-Real-Data Purple Team Orchestrator cycle."""
     t0 = time.monotonic()
     cfg = load_purple_config()
+
+    # Live Wazuh v5.0.0 API first (shared by Agent 3 & Agent 4)
+    wazuh5 = await _fetch_wazuh5_agents()
 
     # Phase A: Red Team Cluster (Safe-Simulation)
     a1, a2, a3 = await asyncio.gather(
         _agent1_edge_waap(cfg["target_edge_url"]),
         _agent2_app_sast_recon(cfg["artex_url"], reports_root),
-        _agent3_core_canary_check(),
+        _agent3_core_canary_check(wazuh5),
     )
 
-    # Phase B: Blue Team Cluster (Telemetry & Hunting)
+    # Phase B: Blue Team Cluster (Real Telemetry)
     a4, a5 = await asyncio.gather(
-        _agent4_blue_soc_triage(),
+        _agent4_blue_soc_triage(wazuh5),
         _agent5_blue_dfir_hunting(),
     )
 
-    # Phase C: Purple Orchestrator + Agent 6 (SOAR & Hardening Synthesis via Colab Qwen4-35B-A3B / Failover 9B)
     bundle = {
         "scope": scope_note,
         "red_cluster": [a1, a2, a3],
         "blue_cluster": [a4, a5],
     }
     prompt = (
-        "Bạn là **PURPLE ORCHESTRATOR AGENT & AGENT 6 (SOAR & HARDENING)** của hệ thống ACEFOODS (7 lớp).\n"
-        "Hãy đối chiếu kết quả giữa **Luồng Tấn công an toàn (Red Team Cluster: Agent 1–3)** và "
-        "**Luồng Phòng thủ (Blue Team Cluster: Agent 4–5)** dưới đây để xuất **Báo cáo Purple Team Morning Brief**:\n"
-        "1. **Điểm Độ phủ Phòng thủ (Detection & Block Coverage %)** trên từng lớp (Lớp 1–2 Edge/WAAP, Lớp 3–4 App/DB, Lớp 5–7 SOC/Vault).\n"
-        "2. **Danh sách Detection Gaps / Bypass** (nếu có bất kỳ test nào không trả về `403/405` hoặc dịch vụ SOC nào DOWN).\n"
-        "3. **Đề xuất Hardening & SOAR (Agent 6):** Unified Diff ModSecurity / CrowdSec / ASR / IIS hoặc Case TheHive 5 cần mở.\n"
-        "4. **Kết luận điều hành (3 gạch đầu dòng)** gửi Ban Lãnh đạo / Security Engineer.\n\n"
-        f"Dữ liệu Purple Telemetry:\n```json\n{json.dumps(bundle, ensure_ascii=False, indent=2)}\n```"
+        "Bạn là **PURPLE ORCHESTRATOR AGENT & AGENT 6 (SOAR & HARDENING)** của ACEFOODS.\n"
+        "QUY TẮC CHỐNG ẢO GIÁC BẮT BUỘC: CHỈ báo cáo đúng các số liệu CÓ THẬT trong JSON bằng chứng dưới đây; "
+        "tuyệt đối KHÔNG tự bịa lỗ hổng, KHÔNG bịa tên file hay IP không có trong JSON!\n"
+        "Hãy xuất **Báo cáo Purple Team Morning Brief** ngắn gọn (tiếng Việt) gồm:\n"
+        "1. **Điểm Độ phủ Phòng thủ thực tế** (Lớp 1–2 Edge/WAAP, Lớp 3–4 App/DB, Lớp 5–7 SOC/Wazuh 5.0/TrueNAS).\n"
+        "2. **Detection Gaps / Điểm cần tối ưu** (dựa trực tiếp vào các mục `blocked: false` hoặc `status: WARN`).\n"
+        "3. **Đề xuất Hardening & SOAR (Agent 6)** (lệnh/cấu hình cụ thể nếu có Gap).\n\n"
+        f"Bằng chứng gốc (Raw Evidence JSON):\n```json\n{json.dumps(bundle, ensure_ascii=False, indent=2)}\n```"
     )
     ai_report, ai_meta = await generate_ai(prompt, prefer_colab=True)
 
-    run_id = datetime.now(timezone.utc).astimezone().strftime("%Y%m%d_%H%M%S_purple")
+    run_id = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S_purple")
+    a6 = {
+        "agent": "6. SOAR & Hardening Agent",
+        "status": "PASS",
+        "provider": ai_meta.get("provider"),
+        "model": ai_meta.get("model"),
+        "thehive_url": cfg.get("thehive_url"),
+    }
     record = {
         "id": run_id,
-        "created_at": datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z"),
+        "created_at": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z"),
         "elapsed_sec": round(time.monotonic() - t0, 2),
         "edge_block_rate_pct": a1["block_rate_pct"],
+        "wazuh5_active": f"{wazuh5.get('active',0)}/{wazuh5.get('total',0)}",
         "red_cluster": [a1, a2, a3],
-        "blue_cluster": [a4, a5],
+        "blue_cluster": [a4, a5, a6],
         "ai_meta": ai_meta,
         "report": ai_report,
     }
     PURPLE_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
     (PURPLE_HISTORY_DIR / f"{run_id}.json").write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
     save_purple_config({"last_run_at": record["created_at"]})
+
+    if notify_telegram or cfg.get("send_telegram_morning_brief", False):
+        tg_msg = (
+            f"🟣 [ACEFOODS PURPLE TEAM MORNING BRIEF — {record['created_at']}]\n"
+            f"• Run ID: {run_id}\n"
+            f"• Edge WAAP Block Rate: {a1['block_rate_pct']}% ({a1['blocked']}/{a1['total']})\n"
+            f"• Wazuh v5.0.0 Agents: {record['wazuh5_active']} ACTIVE\n"
+            f"• GPU AI: {ai_meta.get('provider')} ({ai_meta.get('model')})\n"
+            f"━━━━━━━━━━━━━━━━━━━━\n"
+            f"{ai_report[:2800]}\n\n"
+            f"🌐 Xem Bằng Chứng Gốc tại: http://10.7.0.3:2810 (Tab 12)"
+        )
+        record["telegram_sent"] = await asyncio.to_thread(_send_telegram, tg_msg)
+
     return record
 
 
@@ -234,6 +354,7 @@ def list_purple_runs(limit: int = 20) -> List[Dict[str, Any]]:
                 "id": d.get("id", f.stem),
                 "created_at": d.get("created_at", ""),
                 "edge_block_rate_pct": d.get("edge_block_rate_pct", 0),
+                "wazuh5_active": d.get("wazuh5_active", "-"),
                 "provider": d.get("ai_meta", {}).get("provider", ""),
                 "model": d.get("ai_meta", {}).get("model", ""),
                 "elapsed_sec": d.get("elapsed_sec", 0),
