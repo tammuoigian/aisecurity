@@ -5572,9 +5572,9 @@ async def _v8_background_worker():
             pcfg = purple_orchestrator.load_purple_config()
             now = datetime.now()
             day_key = now.strftime("%Y-%m-%d")
-            if pcfg.get("enabled") and now.hour == int(pcfg.get("schedule_hour", 2)) and now.minute < 5 and last_purple_day != day_key:
+            if pcfg.get("enabled") and now.hour == int(pcfg.get("schedule_hour", 1)) and int(pcfg.get("schedule_minute", 45)) <= now.minute < int(pcfg.get("schedule_minute", 45)) + 5 and last_purple_day != day_key:
                 last_purple_day = day_key
-                await purple_orchestrator.run_purple_cycle(REPORTS_ROOT, scope_note="Scheduled 02:00 AM (+07:00) Nightly Purple Exercise", notify_telegram=True)
+                await purple_orchestrator.run_purple_cycle(REPORTS_ROOT, scope_note="Scheduled 01:45 AM (+07:00) Nightly Purple Exercise (Pre-TrueNAS Pull)", notify_telegram=True)
         except Exception:
             pass
         await asyncio.sleep(60)

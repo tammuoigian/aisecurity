@@ -64,8 +64,8 @@ def load_purple_config() -> Dict[str, Any]:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     default = {
         "enabled": True,
-        "schedule_hour": 2,
-        "schedule_minute": 0,
+        "schedule_hour": 1,
+        "schedule_minute": 45,
         "timezone": "Asia/Ho_Chi_Minh (+07:00)",
         "safe_simulation_only": True,
         "send_telegram_morning_brief": True,
@@ -208,15 +208,20 @@ async def _agent3_core_canary_check(wazuh5: Dict[str, Any]) -> Dict[str, Any]:
     tn_lines = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l /var/log/truenas-syslog.log 2>/dev/null || echo '0'"], 5)
     tn_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 3 /var/log/truenas-syslog.log 2>/dev/null || echo 'No TrueNAS log'"], 5)
     db_agent = next((a for a in wazuh5.get("agents", []) if a.get("name") == "DB-SSE"), None)
+    # Safe DNS Bypass Probe: check if direct UDP 53 to 8.8.8.8 is reachable from SIEM/LAN
+    dns_bypass = await asyncio.to_thread(
+        _sh, ["bash", "-c", "timeout 2 dig +short +tries=1 +time=2 @8.8.8.8 example.com 2>/dev/null || echo 'BLOCKED_OR_NO_DIG'"], 5
+    )
     ok = bool(db_agent and db_agent.get("status") == "active")
     return {
-        "agent": "3. Core Data & Canary Verification Agent (Read-Only)",
+        "agent": "3. Core Data, DNS Bypass & Canary Agent (Read-Only)",
         "status": "PASS" if ok else "WARN",
         "opencanary_ports_listening": canary_ports.strip(),
         "opencanary_log_lines": canary_lines.strip(),
         "truenas_syslog_lines": tn_lines.strip(),
         "truenas_syslog_sample": tn_tail[:400],
         "db_sse_wazuh5_agent": db_agent or "NOT_FOUND",
+        "dns_8888_probe_from_siem": dns_bypass.strip()[:120],
     }
 
 
@@ -226,15 +231,19 @@ async def _agent4_blue_soc_triage(wazuh5: Dict[str, Any]) -> Dict[str, Any]:
     if not mon.get("updated_at"):
         mon = await run_monitor_cycle()
     canary_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 10 /var/tmp/opencanary.log 2>/dev/null || echo 'No hits'"], 6)
-    all_ok = wazuh5.get("ok") and wazuh5.get("active", 0) >= 6 and mon.get("summary", {}).get("alert_count", 0) == 0
+    siem_h = mon.get("siem_host", {})
+    ram_pct = float(siem_h.get("ram_pct", 0) or 0)
+    ram_watchdog = "WARN_HIGH_RAM_>85%" if ram_pct >= 85.0 else f"OK ({ram_pct}%)"
+    all_ok = wazuh5.get("ok") and wazuh5.get("active", 0) >= 6 and mon.get("summary", {}).get("alert_count", 0) == 0 and ram_pct < 85.0
     return {
-        "agent": "4. SOC Triage & Alert Agent",
+        "agent": "4. SOC Triage & RAM 16GB Watchdog Agent",
         "status": "PASS" if all_ok else "WARN",
+        "ram_16gb_watchdog": ram_watchdog,
         "wazuh5_agents_summary": f"{wazuh5.get('active',0)}/{wazuh5.get('total',0)} active (v5.0.0)",
         "wazuh5_agents": wazuh5.get("agents", []),
         "noc_summary": mon.get("summary", {}),
         "noc_alerts": mon.get("alerts", []),
-        "siem_host": mon.get("siem_host", {}),
+        "siem_host": siem_h,
         "opencanary_recent": canary_tail[:800],
     }
 
