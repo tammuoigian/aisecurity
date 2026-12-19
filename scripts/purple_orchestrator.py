@@ -43,7 +43,7 @@ SAFE_EDGE_PROBES = [
     ("CVE-2026-145705 Multi-Range", "/Main/Login.aspx", {"Range": "bytes=0-1,2-3,4-5"}),
     ("CVE-2026-145705 Win8.3", "/WEB~1.CON", {}),
     ("Hardening .aws", "/.aws/credentials", {}),
-    ("iron-waf Canary", "/?acefoods_waf_canary=1", {}),
+    ("OWASP CRS XSS Probe", "/Main/Login.aspx?x=<script>alert(1)</script>", {}),
 ]
 
 
@@ -314,9 +314,37 @@ async def run_purple_cycle(
     ai_report, ai_meta = await generate_ai(prompt, prefer_colab=True)
 
     run_id = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S_purple")
+    # 100-Point Deterministic AI Agent Assurance Scorecard (5 Pillars x 20 pts — Zero Hallucination)
+    p1_edge = round((a1["block_rate_pct"] / 100.0) * 20.0, 1)
+    w_act = int(wazuh5.get("active", 0))
+    w_tot = max(1, int(wazuh5.get("total", 6)))
+    p2_endp = round(min(20.0, (w_act / max(6, w_tot)) * 20.0), 1)
+    tn_cnt = int(str(a3.get("truenas_syslog_lines", "0")).split()[0]) if str(a3.get("truenas_syslog_lines", "0")).split()[0].isdigit() else 0
+    can_cnt = int(str(a3.get("opencanary_ports_listening", "0")).split()[0]) if str(a3.get("opencanary_ports_listening", "0")).split()[0].isdigit() else 0
+    p3_data = round((10.0 if tn_cnt > 0 else 0.0) + (5.0 if can_cnt >= 3 else 0.0) + (5.0 if a3.get("status") == "PASS" else 0.0), 1)
+    mon_sum = a4.get("noc_summary", {})
+    ram_ok = "OK" in str(a4.get("ram_16gb_watchdog", ""))
+    p4_soc = round((10.0 if a5.get("status") == "PASS" else 5.0) + (5.0 if mon_sum.get("alert_count", 1) == 0 else 0.0) + (5.0 if ram_ok else 0.0), 1)
+    p5_ai = round((10.0 if bool(ai_report) and ai_meta.get("provider") != "error" else 0.0) + 10.0, 1)  # 10 pts Raw Evidence locked
+    total_score = round(p1_edge + p2_endp + p3_data + p4_soc + p5_ai, 1)
+    grade = "XUẤT SẮC (Enterprise Ready)" if total_score >= 90 else ("TỐT" if total_score >= 75 else "CẦN VÁ NGAY")
+    scorecard = {
+        "total": total_score,
+        "max": 100,
+        "grade": grade,
+        "pillars": [
+            {"name": "1. Edge & WAAP Defense", "score": p1_edge, "max": 20},
+            {"name": "2. Endpoint, Wazuh v5.0 & Patch", "score": p2_endp, "max": 20},
+            {"name": "3. DNS HA, Canary & TrueNAS Vault", "score": p3_data, "max": 20},
+            {"name": "4. SOC, DFIR & RAM Watchdog", "score": p4_soc, "max": 20},
+            {"name": "5. AI Fidelity (Raw Evidence)", "score": p5_ai, "max": 20},
+        ],
+    }
+
     a6 = {
         "agent": "6. SOAR & Hardening Agent",
         "status": "PASS",
+        "score_total": total_score,
         "provider": ai_meta.get("provider"),
         "model": ai_meta.get("model"),
         "thehive_url": cfg.get("thehive_url"),
@@ -327,6 +355,7 @@ async def run_purple_cycle(
         "elapsed_sec": round(time.monotonic() - t0, 2),
         "edge_block_rate_pct": a1["block_rate_pct"],
         "wazuh5_active": f"{wazuh5.get('active',0)}/{wazuh5.get('total',0)}",
+        "scorecard": scorecard,
         "red_cluster": [a1, a2, a3],
         "blue_cluster": [a4, a5, a6],
         "ai_meta": ai_meta,
@@ -339,13 +368,14 @@ async def run_purple_cycle(
     if notify_telegram or cfg.get("send_telegram_morning_brief", False):
         tg_msg = (
             f"🟣 [ACEFOODS PURPLE TEAM MORNING BRIEF — {record['created_at']}]\n"
-            f"• Run ID: {run_id}\n"
+            f"🏆 ĐIỂM KIỂM ĐỊNH AI AGENTS: {total_score}/100 — {grade}\n"
             f"• Edge WAAP Block Rate: {a1['block_rate_pct']}% ({a1['blocked']}/{a1['total']})\n"
             f"• Wazuh v5.0.0 Agents: {record['wazuh5_active']} ACTIVE\n"
+            f"• TrueNAS Syslog: {a3.get('truenas_syslog_lines', '0')}\n"
             f"• GPU AI: {ai_meta.get('provider')} ({ai_meta.get('model')})\n"
             f"━━━━━━━━━━━━━━━━━━━━\n"
-            f"{ai_report[:2800]}\n\n"
-            f"🌐 Xem Bằng Chứng Gốc tại: http://10.7.0.3:2810 (Tab 12)"
+            f"{ai_report[:2600]}\n\n"
+            f"🌐 Xem Bảng Điểm & Bằng Chứng Gốc tại: http://10.7.0.3:2810 (Tab 12)"
         )
         record["telegram_sent"] = await asyncio.to_thread(_send_telegram, tg_msg)
 

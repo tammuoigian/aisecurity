@@ -1604,7 +1604,7 @@ function v8RenderTopoSvg(d){
     <!-- AI GPU Layer -->
     <rect x="12" y="142" width="616" height="66" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
     <text x="26" y="164" fill="#fbbf24" font-size="11.5" font-weight="700">🟣 PURPLE TEAM ORCHESTRATOR (6 AGENTS) &amp; 🧠 HYBRID GPU AUTO-FAILOVER</text>
-    <circle cx="28" cy="186" r="5" fill="${col('10.7.0.19')}"/><text x="40" y="190" fill="#e2e8f0" font-size="11">Local AI Node 10.7.0.19 (RTX 3050 + ARTEX :8787 + Telegram Bot)  ↔  Google Colab Pro+ L4 24GB (Qwen4-35B-A3B)</text>
+    <circle cx="28" cy="186" r="5" fill="${col('10.7.0.3')}"/><text x="40" y="190" fill="#e2e8f0" font-size="11">All-in-One siemace 10.7.0.3 (Telegram Bot + 12 Tabs) ↔ Google Colab Pro+ (Qwen4-35B-A3B) | 10.7.0.19: ARTEX Only (:8787)</text>
     <!-- Arrows -->
     <line x1="187" y1="58" x2="223" y2="58" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr)"/>
     <line x1="415" y1="68" x2="448" y2="68" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arr)"/>
@@ -1700,12 +1700,18 @@ async function v8LoadPurpleRuns(){
   }catch(e){}
 }
 function v8RenderPurpleDetail(d){
-  document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id} | Edge Block Rate: ${d.edge_block_rate_pct}% | Wazuh 5.0: ${d.wazuh5_active||'-'} | GPU: ${d.ai_meta?.provider||'?'} (${d.ai_meta?.model||'?'}) | ${d.elapsed_sec||0}s`;
+  const sc = d.scorecard || null;
+  const scTxt = sc ? ` | 🏆 ĐIỂM: ${sc.total}/${sc.max} (${sc.grade})` : '';
+  document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id}${scTxt} | Edge Block: ${d.edge_block_rate_pct}% | Wazuh 5.0: ${d.wazuh5_active||'-'} | GPU: ${d.ai_meta?.provider||'?'} (${d.ai_meta?.model||'?'}) | ${d.elapsed_sec||0}s`;
   document.getElementById('v8-purple-out').textContent = d.report||'';
   const allA = [...(d.red_cluster||[]), ...(d.blue_cluster||[])];
   const pills = document.getElementById('v8-purple-pills');
   if(pills){
-    pills.innerHTML = allA.map(a=>{
+    const scBar = sc ? `<div style="grid-column:1/-1;background:#0b1220;border:1px solid #38bdf8;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
+      <div><b style="font-size:16px;color:#4ade80;">🏆 ${sc.total} / 100 điểm</b> <span style="font-size:12px;opacity:.85;">— ${sc.grade}</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;">${(sc.pillars||[]).map(p=>`<span style="background:#1e293b;padding:4px 8px;border-radius:6px;">${p.name}: <b>${p.score}/${p.max}</b></span>`).join('')}</div>
+    </div>` : '';
+    pills.innerHTML = scBar + allA.map(a=>{
       const st = a.status || 'PASS';
       const col = st==='PASS' ? '#22c55e' : (st==='WARN' ? '#f59e0b' : '#ef4444');
       return `<div style="background:#0f172a;border:1px solid ${col};border-radius:8px;padding:7px 10px;font-size:12px;">
