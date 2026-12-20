@@ -1,8 +1,13 @@
 ---
 id: nginx-modsec-waf
-name: Nginx Reverse Proxy & ModSecurity WAF Hardening
-stacks: [nginx, haproxy, ubuntu, owasp]
-asvs_focus: [V8, V9, V14]
+name: Nginx, ModSecurity v3 & OWASP CRS WAF
+description: Tune ModSecurity 3.0, OWASP CRS 4.x, CrowdSec rate limiting, AI Labyrinth deception, and proxy headers.
+stacks: [nginx, haproxy, waf]
+mitre_attack: [T1190, T1595.002, T1498]
+mitre_d3fend: [D3-NTF, D3-ITF, D3-DN]
+nist_csf: [PR.IR-01, DE.AE-02, RS.MI-01]
+asvs_focus: [V9, V14]
+triggers: [nginx, modsecurity, crs, waf, proxyha, rate-limit, crowdsec]
 ---
 # Nginx Reverse Proxy & ModSecurity WAF Hardening Skill
 

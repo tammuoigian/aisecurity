@@ -1,3 +1,14 @@
+---
+id: redis-mssql-postgres-hardening
+name: Database Hardening (MSSQL, PostgreSQL, Redis)
+description: Restrict DB network exposure, enforce strong auth, audit logging, disable xp_cmdshell, and protect backups.
+stacks: [mssql, postgresql, redis]
+mitre_attack: [T1190, T1078, T1041]
+mitre_d3fend: [D3-AC, D3-NTF, D3-DAM]
+nist_csf: [PR.DS-01, PR.AC-04, DE.CM-01]
+asvs_focus: [V2, V6, V8]
+triggers: [mssql, sql server, postgres, redis, xp_cmdshell, 1433, 14343]
+---
 # Defensive Audit Skill: Database Security (Redis, MS SQL Server, PostgreSQL, MongoDB)
 - **Triggers:** `redis.conf`, `postgresql.conf`, `pg_hba.conf`, connection strings, ports `6379/1433/5432/27017`.
 - **Static Checklist:**

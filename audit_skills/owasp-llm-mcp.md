@@ -1,8 +1,14 @@
 ---
 id: owasp-llm-mcp
-name: OWASP LLM Top 10 & Agentic MCP Security Audit
-stacks: [mcp, python, nodejs, typescript, api]
-asvs_focus: [V2, V4, V5, V13, V14]
+name: OWASP LLM Top 10 (2025) & MCP Security
+description: Guard against prompt injection (LLM01), system prompt/key leak (LLM07), excessive agency, and unsafe MCP tools.
+stacks: [mcp, ai, llm, python]
+mitre_attack: [T1059, T1552.001]
+mitre_atlas: [AML.T0051, AML.T0056, AML.T0043]
+mitre_d3fend: [D3-SICA, D3-AM]
+nist_csf: [GV.RM-01, PR.DS-01, DE.AE-02]
+asvs_focus: [V5, V6, V14]
+triggers: [llm, prompt injection, mcp, rag, ai, system prompt, ollama]
 ---
 # OWASP LLM Top 10 & Agentic MCP Security Audit Skill
 
