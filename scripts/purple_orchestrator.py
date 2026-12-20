@@ -267,7 +267,7 @@ async def _agent3_core_canary_check(wazuh5: Dict[str, Any]) -> Dict[str, Any]:
         + (" + " if tcp_list and udp_list else "")
         + (f"{','.join(udp_list)}/udp" if udp_list else "")
     ) or "none"
-    canary_lines_raw = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l < /var/tmp/opencanary.log 2>/dev/null || echo 0"], 5)
+    canary_lines_raw = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l < /var/lib/docker/volumes/wazuh5_wazuh_logs/_data/acefoods-canary.log 2>/dev/null || echo 0"], 5)
     tn_lines_raw = await asyncio.to_thread(_sh, ["bash", "-c", "wc -l < /var/log/truenas-syslog.log 2>/dev/null || echo 0"], 5)
     tn_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 2 /var/log/truenas-syslog.log 2>/dev/null || echo 'No TrueNAS log'"], 5)
     db_agent = next((a for a in wazuh5.get("agents", []) if a.get("name") == "DB-SSE"), None)
@@ -294,7 +294,7 @@ async def _agent4_blue_soc_triage(wazuh5: Dict[str, Any]) -> Dict[str, Any]:
     mon = get_cached_monitor()
     if not mon.get("updated_at"):
         mon = await run_monitor_cycle()
-    canary_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 10 /var/tmp/opencanary.log 2>/dev/null || echo 'No hits'"], 6)
+    canary_tail = await asyncio.to_thread(_sh, ["bash", "-c", "tail -n 10 /var/lib/docker/volumes/wazuh5_wazuh_logs/_data/acefoods-canary.log 2>/dev/null || echo 'No hits'"], 6)
     siem_h = mon.get("siem_host", {})
     ram_pct = float(siem_h.get("ram_pct", 0) or 0)
     ram_watchdog = "WARN_HIGH_RAM_>85%" if ram_pct >= 85.0 else f"OK ({ram_pct}%)"

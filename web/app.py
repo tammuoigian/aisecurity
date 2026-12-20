@@ -617,7 +617,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v11.0 Zero-Trust &amp; OASM EASM <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v13.0 Zero-Trust &amp; OASM EASM <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1109,54 +1109,55 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 
 <div id="tab-guide" class="hidden">
   <div class="card" style="border-color:#38bdf8;margin-bottom:14px;">
-    <h3 style="margin-top:0;color:#38bdf8;">🏛️ SƠ ĐỒ KIẾN TRÚC TỔNG QUAN &amp; QUY TRÌNH VẬN HÀNH AI SECURITY SECOPS (ACEFOODS v9.0 PURPLE EDITION)</h3>
+    <h3 style="margin-top:0;color:#38bdf8;">🏛️ SƠ ĐỒ KIẾN TRÚC TỔNG QUAN &amp; QUY TRÌNH VẬN HÀNH AI SECURITY SECOPS (ACEFOODS v13.0 ZERO-TRUST)</h3>
     <pre style="background:#020617;border:1px solid #1e293b;border-radius:8px;padding:12px;font-size:12px;line-height:1.45;overflow:auto;color:#cbd5e1;">
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  👤 SECURITY ENGINEER / BAN LÃNH ĐẠO  ──► Telegram Bots (/monitor, /triage, /dfir, /gpu_mode)   │
-│                                       ──► Web Portal LAN: http://10.7.0.3:2810 (12 Tabs)        │
+│  👤 QUẢN TRỊ AN NINH / IT SECOPS ──► Telegram (/monitor, /triage, /dfir, /easm, /ledger, /ban)  │
+│                                  ──► Web Portal LAN: http://10.7.0.3:2810 (12 Tabs · PDF/XLSX)  │
 └──────────────────────────────────────────────┬──────────────────────────────────────────────────┘
-                                               ▼
+                                               ▼ Cổng Zero-Trust (Planner → Ed25519 Lease 90s → /approve)
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  🟣 PURPLE TEAM ORCHESTRATOR (SIEM 10.7.0.3:2810) + 🧠 HYBRID GPU AUTO-FAILOVER                 │
-│     • Chính (Nặng): Google Colab Pro+ L4 24GB (Qwen4-35B-A3B / 32B–70B, Bearer Auth + PII Mask) │
-│     • Dự phòng 24/7 (0đ): Local Ollama 10.7.0.19 RTX 3050 (deepseek-v4-pro-9b, keep_alive=60s)  │
+│  🟣 PURPLE TEAM ORCHESTRATOR (10.7.0.3:2810) + 🧠 HYBRID GPU (OWASP LLM01 + PII Masking)        │
+│     • Chính (Nặng): Colab Pro+ L4/A100 (Nemotron-30B · Muse-Glimmer-30B · qwen2.5:72b)          │
+│     • Dự phòng 24/7 (0đ): Local Ollama 10.7.0.19 RTX 3050 (deepseek-9b + qwen3-vl, xả VRAM 60s) │
 ├──────────────────────────────────────────────┬──────────────────────────────────────────────────┤
-│  🔴 RED TEAM CLUSTER (Safe-Sim 01:45 AM)     │  🔵 BLUE TEAM CLUSTER (24/7 Telemetry & SOAR)    │
-│  1. Edge &amp; WAAP Evasion (ProxyHA/ModSec)     │  4. SOC Triage (Wazuh v5.0.0, Canary, DNS C2)   │
-│  2. App, SAST &amp; Recon (v7.14 + ARTEX :8787)  │  5. DFIR Hunt (Velociraptor :8889, MISP :8443)   │
-│  3. Core Data &amp; Canary (DLP 33205, ZFS RO)   │  6. SOAR &amp; Hardening (Diff, TheHive :9000)       │
+│  🔴 RED TEAM CLUSTER (Safe-Sim 01:45 AM)     │  🔵 BLUE TEAM CLUSTER (24/7 Telemetry &amp; SOAR)    │
+│  1. Edge WAAP (8 CVE + 4 biến thể mới)       │  4. SOC Triage (Wazuh v5.0, Canary, DNS HA)      │
+│  2. App, SAST &amp; ARTEX (10.7.0.19:8787)       │  5. DFIR Hunt (Velociraptor :8889, MISP :8443)   │
+│  3. DB, Canary (10 cổng) &amp; TrueNAS 514       │  6. Scorecard 100đ + 28 Invariants + Ledger      │
 └──────────────────────┬───────────────────────┴───────────────────────┬──────────────────────────┘
                        ▼ Thực thi an toàn (RoE)                        ▲ Thu thập Telemetry 24/7
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  🛡️ HẠ TẦNG MỤC TIÊU 7 LỚP ACEFOODS (10.7.0.0/24 &amp; 20.0.0.0/24)                                 │
+│  🛡️ HẠ TẦNG MỤC TIÊU 7 LỚP ACEFOODS v13 (10.7.0.0/24 &amp; 20.0.0.0/24 · Tách biệt smokyace.vn)     │
 │  • Lớp 1–2 (Edge/WAAP): TPCloud LB → ProxyHA-01 (.5) &amp; ProxyHA-02 (.21) [Nginx 1.30.7 +         │
-│    ModSecurity 3.0.17 + CRS 4.28 + Virtual Patch v2 + 4 iron-waf + AI Labyrinth + CrowdSec]     │
-│  • Lớp 3–4 (App &amp; DB): APP-SSE (.7, KB5143580) · API-ACEFOODS (.6, KB5143580) · DB-SSE (.8,     │
-│    SQL DLP 33205) · Mailcow (.22) · Web-Marketing (.17) · VPN-Monitor (.1) — 8/8 Wazuh v5.0     │
-│    Isolated Pentest Box: 10.7.0.19 (Chỉ chạy riêng ARTEX :8787)                                 │
-│  • Lớp 5–7 (SOC &amp; Vault): Wazuh v5.0.0 (.3:443) · TheHive 5 (.3:9000) · MISP (.3:8443) ·        │
-│    Velociraptor (.3:8889) · NetAlertX (.3:20211) · OpenCanary v3 · AdGuard DNS ·                │
+│    ModSec 3.0.17 + CRS 4.28 + Virtual Patch v2 + CrowdSec + AI Labyrinth + DNS Secondary :53]   │
+│  • Lớp 3–4 (App/DB/Kernel): APP-SSE (.7) · API (.6) · DB-SSE (.8) [Win2025 KB5143580, Sysmon64, │
+│    4 ASR, SQL DLP 33205, chặn 8.8.8.8 &amp; DoT 853] · Mailcow (.22, SPF+DMARC OK, Micro-seg) ·     │
+│    Web-Marketing (.17, Falco modern_ebpf 5 luật, 5 OWASP Headers) · VPN-Monitor (.1, 18 Peers)  │
+│  • Lớp 5–7 (SOC/EASM/Vault): Wazuh v5.0.0 (8/8 · 3.000+ WCS + 46 Sigma) · TheHive 5 (:9000) ·   │
+│    MISP (https://:8443) · Velociraptor (:8889) · NetAlertX L2 (:20211) · OpenCanary (10 cổng) · │
+│    OASM EASM (14.633 Nuclei CVE · 0 Takeover) · Audit Ledger Ed25519 · Backup SOC 02:15 AM ·    │
 │    TrueNAS ZFS Hold 30 ngày (20.0.0.134 ──► UDP 514 Syslog về 20.0.0.108)                       │
 └─────────────────────────────────────────────────────────────────────────────────────────────────┘</pre>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:10px;font-size:12.5px;line-height:1.6;">
       <div class="card">
         <b>📅 1. Quy trình Vận hành Hàng ngày (5 phút buổi sáng)</b><br>
         • Mở <b>Tab 11 (NOC Monitor)</b> hoặc gõ <code>/monitor</code> trên Telegram → xác nhận 9/9 Server UP, 10/10 Domain HTTP 200, hạn SSL &gt;14 ngày, 6/6 SOC UP.<br>
-        • Mở <b>Tab 12 (Purple Team)</b> xem kết quả phiên quét đêm <b>01:45 AM (+07:00)</b> (Scorecard 100đ, Raw Evidence, Detection Gaps).<br>
-        • Gõ <code>/triage</code> trên Telegram nếu có cảnh báo bất thường để AI tổng hợp 1 bản tin duy nhất.
+        • Mở <b>Tab 12 (Purple Team)</b> / <b>Tab 6 (PDF &amp; Excel)</b> xem kết quả phiên quét đêm <b>01:45 AM (+07:00)</b> (Scorecard 100đ, 28 Invariants, Ledger Ed25519).<br>
+        • Gõ <code>/easm</code> hoặc <code>/ledger</code> để kiểm tra bề mặt tấn công mới &amp; tính toàn vẹn sổ cái mật mã.
       </div>
       <div class="card">
-        <b>🚀 2. Quy trình Kích hoạt GPU Colab Pro+ (Qwen4-35B-A3B)</b><br>
-        • Chỉ bật Colab khi cần chạy nặng (Deep ERP Audit, DFIR Hunt, Red-Team AI) để tiết kiệm 500 CU/tháng.<br>
-        • Mở Notebook <code>ACEFOODS_Colab_ProPlus_Ollama_SecOps_32B_70B.ipynb</code> → chọn L4 24GB → bấm <b>Run all (Ctrl+F9)</b>.<br>
-        • Dán <code>COLAB_OLLAMA_URL</code> &amp; <code>TOKEN</code> vào <b>Tab 11 → Hybrid GPU Auto-Failover</b> → bấm <b>Lưu &amp; Test AI Ping</b>.
+        <b>🚀 2. Quy trình Kích hoạt GPU Colab Pro+ (v12 Master)</b><br>
+        • Chỉ bật Colab khi cần phân tích sâu để tiết kiệm 500 CU/tháng (khi tắt tự về Local <code>10.7.0.19</code> 0đ).<br>
+        • Mở <code>ACEFOODS_Colab_ProPlus_L4_24GB_v12_Master.ipynb</code> → chọn <b>Nemotron-30B</b> / <b>Muse-Glimmer-30B</b> / <b>qwen2.5:72b</b> → bấm <b>Run all (Ctrl+F9)</b>.<br>
+        • Copy dòng <code>/register_colab ...</code> ở Bước 4 dán vào Telegram là đồng bộ ngay trong 3 giây.
       </div>
       <div class="card">
-        <b>🚨 3. Quy trình Ứng cứu Sự cố P0 (5 bước — &lt; 15 phút)</b><br>
-        • <b>B1:</b> Nhận cảnh báo Telegram (WAF/OpenCanary/Wazuh v5.0.0) → bấm nút chặn 24h/72h hoặc <code>/ban</code>.<br>
-        • <b>B2:</b> Gõ <code>/dfir</code> để chạy Velociraptor VQL săn tiến trình lạ / tiền-Ransomware.<br>
-        • <b>B3:</b> Mở Case trên <b>TheHive 5 (<code>10.7.0.3:9000</code>)</b> &amp; đối chiếu IOC trên <b>MISP (<code>10.7.0.3:8443</code>)</b>.<br>
-        • <b>B4:</b> Sinh bản vá Unified Diff + Sigma/YARA, kiểm thử <code>nginx -t</code> rồi đẩy lên <code>ace-config</code>.
+        <b>🚨 3. Truy cập Công cụ SOC &amp; Ứng cứu P0 (&lt; 15 phút)</b><br>
+        • <b>Wazuh v5.0:</b> <code>https://10.7.0.3/app/login</code> | <b>TheHive 5:</b> <code>http://10.7.0.3:9000/login</code><br>
+        • <b>MISP (bắt buộc HTTPS):</b> <code>https://10.7.0.3:8443/</code> | <b>NetAlertX:</b> <code>http://10.7.0.3:20211/</code><br>
+        • <b>Velociraptor:</b> <code>https://10.7.0.3:8889/</code> | <b>ARTEX Cô lập:</b> <code>http://10.7.0.19:8787/</code><br>
+        • <b>Xử lý P0:</b> <code>/soar_ban &lt;IP&gt;</code> → xác nhận <code>/approve &lt;LEASE_ID&gt;</code> → chạy <code>/dfir</code> &amp; mở Case TheHive 5.
       </div>
     </div>
   </div>
