@@ -514,6 +514,47 @@ def _clean_ai_text(raw: str) -> str:
     return html_lib.escape(txt[:900])
 
 
+def _mini_bar(pct: float, width: int = 5) -> str:
+    p = max(0.0, min(100.0, float(pct or 0.0)))
+    filled = int(round(p / 100.0 * width))
+    return "█" * filled + "░" * (width - filled)
+
+
+def _format_fleet_chart_tg(servers: List[Dict[str, Any]]) -> str:
+    if not servers:
+        return ""
+    rows = ["HOST       CPU  RAM%   DISK% TCP"]
+    for srv in servers:
+        ip_last = "." + str(srv.get("ip", "")).split(".")[-1]
+        short = str(srv.get("name", "?")).split("(")[0].strip()[:8]
+        lbl = f"{short}{ip_last}"[:10].ljust(10)
+        m = srv.get("metrics") or {}
+        if not m:
+            rows.append(f"{lbl}  --   --     --   --")
+            continue
+        cpu = float(m.get("cpu_pct") or 0.0)
+        ram = float(m.get("ram_pct") or 0.0)
+        dsk = float(m.get("disk_pct") or 0.0)
+        tcp = int(m.get("tcp_est") or 0)
+        rows.append(f"{lbl}{cpu:4.0f}% {ram:4.0f}% {dsk:4.0f}% {tcp:3d}")
+    # Add compact RAM bar line for visual clarity (mobile-friendly)
+    bars = []
+    for srv in servers:
+        m = srv.get("metrics") or {}
+        if not m:
+            continue
+        ram = float(m.get("ram_pct") or 0.0)
+        ip_last = "." + str(srv.get("ip", "")).split(".")[-1]
+        ico = "🔴" if ram >= 95 else ("🟡" if ram >= 85 else "🟢")
+        bars.append(f"{ico}{ip_last}:{_mini_bar(ram, 4)}{ram:.0f}%")
+    bar_lines = [" ".join(bars[i:i+3]) for i in range(0, len(bars), 3)]
+    return (
+        "💻 <b>TÀI NGUYÊN 9 MÁY CHỦ (CPU · RAM · ĐĨA · TCP)</b>\n"
+        f"<pre>{html_lib.escape(chr(10).join(rows))}</pre>\n"
+        "<i>RAM bar:</i> " + "\n".join(bar_lines)
+    )
+
+
 def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
     """Build a crystal-clear, HTML-formatted, zero-hallucination Daily Executive Digest for Telegram."""
     mon = get_cached_monitor()
@@ -569,7 +610,7 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
     )
 
     lines = [
-        "🛡️ <b>BÁO CÁO AN NINH MẠNG &amp; ZERO-TRUST AI SOC — ACEFOODS (v11)</b>",
+        "🛡️ <b>BÁO CÁO AN NINH MẠNG &amp; ZERO-TRUST AI SOC — ACEFOODS (v13)</b>",
         f"🕒 <code>{html_lib.escape(str(record.get('created_at', '')))}</code>  |  ⏱️ <code>{record.get('elapsed_sec', 0)}s</code>",
         f"🏆 <b>ĐIỂM KIỂM ĐỊNH AI AGENTS: {sc.get('total', 0)}/100</b> — <i>{html_lib.escape(str(sc.get('grade', '')))}</i>",
         "━━━━━━━━━━━━━━━━━━━━━━",
@@ -579,6 +620,7 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
         f"  └ 🔐 SSL ngắn nhất: <b>{html_lib.escape(str(min_ssl_name))}</b> (<code>{min_ssl_days} ngày</code>) | 🐢 Trễ nhất: <code>{html_lib.escape(str(max_lat_dom.get('name','-')))} {max_lat_dom.get('latency_ms',0)}ms</code>",
         f"• 🐝 Dịch vụ SOC lõi: <b>{s.get('soc_up',0)}/{s.get('soc_total',6)} UP</b>" + (f" ❌ <i>{html_lib.escape(', '.join(down_soc))}</i>" if down_soc else " ✅"),
         f"• 🧠 SIEM <code>10.7.0.3</code>: Load <code>{h.get('load_1m',0)}</code> | RAM <code>{h.get('ram_pct',0)}%</code> ({h.get('ram_used_mb',0)}/{h.get('ram_total_mb',0)} MB) | Đĩa <code>{h.get('disk_pct',0)}%</code> (trống <b>{h.get('disk_free_gb',0)} GB</b>)",
+        _format_fleet_chart_tg(mon.get("servers") or []),
         "━━━━━━━━━━━━━━━━━━━━━━",
         "🎯 <b>2. ĐIỂM 5 TRỤ CỘT PURPLE TEAM (6 AGENTS)</b>",
         pillars_str,
