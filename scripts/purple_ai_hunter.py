@@ -172,15 +172,42 @@ def run_purple_ai_hunt(
     digests = [_build_folder_digest(d) for d in targets]
     evidence_pack = "\n\n".join(digests)[:6500] if digests else "(Chưa có thư mục báo cáo nào trong kho dữ liệu.)"
 
+    # Progressive Disclosure: inject only top 2 relevant MITRE/D3FEND/NIST/ATLAS playbooks
+    matched_skills = []
+    skills_block = ""
+    try:
+        import mitre_skills_catalog as _msc
+        routed = _msc.route_relevant_skills(question, top_k=2)
+        if routed:
+            matched_skills = [
+                {
+                    "id": s["id"],
+                    "mitre_attack": s.get("mitre_attack", []),
+                    "mitre_d3fend": s.get("mitre_d3fend", []),
+                    "nist_csf": s.get("nist_csf", []),
+                    "mitre_atlas": s.get("mitre_atlas", []),
+                }
+                for s in routed
+            ]
+            parts = []
+            for s in routed:
+                parts.append(
+                    f"[{s['id']}] ATT&CK={s.get('mitre_attack')} | D3FEND={s.get('mitre_d3fend')} | NIST={s.get('nist_csf')}\n"
+                    f"{s.get('body', '')[:700]}"
+                )
+            skills_block = "\n\n<relevant_mitre_playbooks>\n" + "\n---\n".join(parts) + "\n</relevant_mitre_playbooks>\n"
+    except Exception:
+        pass
+
     prompt = (
-        "Bạn là **Purple AI Threat Hunter** của hệ thống AI Security Audit On-Premise (SentinelOne Purple AI style).\n"
+        "Bạn là **Purple AI Threat Hunter** của hệ thống AI Security Audit On-Premise (SentinelOne Purple AI + Charlotte AI style).\n"
         "QUY TẮC BẮT BUỘC:\n"
-        "1. Chỉ trả lời dựa trên BẰNG CHỨNG THỰC TẾ trong `<audit_evidence_lake>` bên dưới. Không bịa đặt.\n"
+        "1. Chỉ trả lời dựa trên BẰNG CHỨNG THỰC TẾ trong `<audit_evidence_lake>` và playbook chuẩn `<relevant_mitre_playbooks>` bên dưới. Không bịa đặt.\n"
         "2. Trả lời bằng tiếng Việt súc tích, đi thẳng vào trọng tâm theo 3 mục:\n"
         "   - **Kết luận nhanh (Verdict)**\n"
-        "   - **Bằng chứng trích dẫn (Cited Evidence)** (nêu rõ CVE/Rule/IOC/File)\n"
+        "   - **Bằng chứng trích dẫn (Cited Evidence)** (nêu rõ CVE/Rule/IOC/MITRE T-code)\n"
         "   - **Hành động vá & Containment Playbook ưu tiên** (lệnh phòng thủ an toàn để Admin duyệt).\n\n"
-        f"<audit_evidence_lake>\n{evidence_pack}\n</audit_evidence_lake>\n\n"
+        f"<audit_evidence_lake>\n{evidence_pack}\n</audit_evidence_lake>{skills_block}\n\n"
         f"CÂU HỎI SĂN MỐI ĐE DỌA:\n{question}\n"
     )
 
@@ -224,6 +251,7 @@ def run_purple_ai_hunt(
         "model": model,
         "elapsed_sec": elapsed,
         "scanned_folders": [d.name for d in targets],
+        "matched_skills": matched_skills,
         "answer_md": answer,
     }
 
