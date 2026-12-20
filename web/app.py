@@ -1038,6 +1038,13 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       <div class="card"><h4>📈 Biểu đồ Tài nguyên SIEM &amp; Độ trễ 10 Domain Production</h4><div id="v8-noc-charts">Đang vẽ biểu đồ...</div></div>
     </div>
     <div id="v8-noc-alerts" style="margin-bottom:12px;"></div>
+    <div class="card" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h4 style="margin:0;">📊 Biểu đồ Tài nguyên Toàn bộ 9 Máy chủ (CPU · RAM · Ổ cứng · Kết nối TCP)</h4>
+        <span style="font-size:11.5px;opacity:.75;">🟢 &lt;70% Tốt &nbsp; 🟡 70–85% Theo dõi &nbsp; 🔴 &gt;85% Cao</span>
+      </div>
+      <div id="v8-noc-fleet-bars">Đang tải biểu đồ 9 máy chủ...</div>
+    </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;">
       <div class="card"><h4>🖥️ Máy chủ LAN/VPN (10.7.0.0/24)</h4><div id="v8-noc-srv">Đang tải...</div></div>
       <div class="card"><h4>🌐 10/10 Domain Production &amp; Chứng chỉ SSL</h4><div id="v8-noc-dom">Đang tải...</div></div>
@@ -1640,7 +1647,7 @@ function v8RenderTopoSvg(d){
     <!-- AI GPU Layer -->
     <rect x="12" y="142" width="616" height="66" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
     <text x="26" y="164" fill="#fbbf24" font-size="11.5" font-weight="700">🟣 PURPLE TEAM ORCHESTRATOR (6 AGENTS) &amp; 🧠 HYBRID GPU AUTO-FAILOVER</text>
-    <circle cx="28" cy="186" r="5" fill="${col('10.7.0.3')}"/><text x="40" y="190" fill="#e2e8f0" font-size="11">All-in-One siemace 10.7.0.3 (Telegram Bot + 12 Tabs) ↔ Google Colab Pro+ (Qwen4-35B-A3B) | 10.7.0.19: ARTEX Only (:8787)</text>
+    <circle cx="28" cy="186" r="5" fill="${col('10.7.0.3')}"/><text x="40" y="190" fill="#e2e8f0" font-size="11">All-in-One siemace 10.7.0.3 (Telegram Bot + 12 Tabs) ↔ Colab Pro+ L4/A100 (Nemotron-30B / Muse / 72B) | .19: ARTEX Only</text>
     <!-- Arrows -->
     <line x1="187" y1="58" x2="223" y2="58" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr)"/>
     <line x1="415" y1="68" x2="448" y2="68" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arr)"/>
@@ -1680,6 +1687,32 @@ async function v8LoadNoc(refresh=false){
         </div>`;
       }).join('');
       chEl.innerHTML = gauges + bars;
+    }
+    const barColor = p => p>=85 ? '#ef4444' : (p>=70 ? '#f59e0b' : '#22c55e');
+    const miniBar = (p, label) => (p===null||p===undefined) ? `<span style="opacity:.45">—</span>`
+      : `<div style="min-width:110px;"><div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:2px;"><b>${p}%</b><span style="opacity:.75">${label}</span></div><div style="background:#0f172a;height:7px;border-radius:4px;overflow:hidden;"><div style="width:${Math.min(100,Math.max(2,p))}%;height:100%;background:${barColor(p)};"></div></div></div>`;
+    const fbEl = document.getElementById('v8-noc-fleet-bars');
+    if(fbEl){
+      fbEl.innerHTML = `<div style="overflow-x:auto;"><table style="width:100%;font-size:12px;border-collapse:collapse;">
+        <thead><tr style="text-align:left;border-bottom:1px solid #1e293b;color:#94a3b8;">
+          <th style="padding:6px;">Máy chủ</th><th style="padding:6px;">IP</th><th style="padding:6px;">Ping</th>
+          <th style="padding:6px;">CPU</th><th style="padding:6px;">RAM (Used/Total)</th><th style="padding:6px;">Ổ đĩa (Trống)</th><th style="padding:6px;">TCP Est.</th><th style="padding:6px;">OS / Cổng</th>
+        </tr></thead><tbody>` + (d.servers||[]).map(x=>{
+          const m = x.metrics||{};
+          const ramLbl = m.ram_total_gb ? `${m.ram_used_gb}/${m.ram_total_gb}G` : '';
+          const dskLbl = m.disk_total_gb ? `trống ${m.disk_free_gb}G` : '';
+          const cpuLbl = m.cpu_cores ? `${m.cpu_cores} vCPU` : '';
+          return `<tr style="border-bottom:1px solid rgba(255,255,255,.06);">
+            <td style="padding:6px;white-space:nowrap;"><b>${x.name}</b></td>
+            <td style="padding:6px;font-family:monospace;">${x.ip}</td>
+            <td style="padding:6px;"><b style="color:${x.status==='UP'?'#4ade80':'#f59e0b'}">${x.status}</b> <span style="opacity:.7">${x.latency_ms??'-'}ms</span></td>
+            <td style="padding:6px;">${miniBar(m.cpu_pct, cpuLbl)}</td>
+            <td style="padding:6px;">${miniBar(m.ram_pct, ramLbl)}</td>
+            <td style="padding:6px;">${miniBar(m.disk_pct, dskLbl)}</td>
+            <td style="padding:6px;text-align:center;"><b>${m.tcp_est??'—'}</b></td>
+            <td style="padding:6px;font-size:11px;opacity:.8;">${m.os||'-'} · ${(x.open_ports||[]).join(',')}</td>
+          </tr>`;
+        }).join('') + `</tbody></table></div>`;
     }
     document.getElementById('v8-noc-srv').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.servers||[]).map(x=>`<tr><td>${x.name}</td><td>${x.ip}</td><td><b style="color:${x.status==='UP'?'#4ade80':'#f59e0b'}">${x.status}</b></td><td>${(x.open_ports||[]).join(',')}</td><td>${x.latency_ms??'-'}ms</td></tr>`).join('')+'</table>';
     document.getElementById('v8-noc-dom').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.domains||[]).map(x=>`<tr><td>${x.name}</td><td>HTTP ${x.status}</td><td>${x.latency_ms}ms</td><td>SSL ${x.ssl_days??'-'}d</td><td><b style="color:${x.health==='OK'?'#4ade80':'#ef4444'}">${x.health}</b></td></tr>`).join('')+'</table>';

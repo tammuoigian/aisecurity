@@ -105,9 +105,54 @@ def _ssl_days_left(host: str, port: int = 443) -> int | None:
     return None
 
 
+def _local_tcp_established() -> int:
+    try:
+        out = subprocess.run(
+            ["ss", "-tn", "state", "established"],
+            capture_output=True, text=True, timeout=3
+        ).stdout.splitlines()
+        return max(0, len(out) - 1) if out else 0
+    except Exception:
+        return 0
+
+
+def _local_cpu_pct(cpus: int, load1: float) -> float:
+    try:
+        def _read_stat():
+            parts = Path("/proc/stat").read_text().splitlines()[0].split()[1:]
+            vals = [int(x) for x in parts[:8]]
+            idle = vals[3] + vals[4]
+            total = sum(vals)
+            return idle, total
+        idle1, total1 = _read_stat()
+        time.sleep(0.15)
+        idle2, total2 = _read_stat()
+        dt = total2 - total1
+        if dt > 0:
+            return round(max(0.0, min(100.0, (1.0 - (idle2 - idle1) / dt) * 100.0)), 1)
+    except Exception:
+        pass
+    return round(min(100.0, (load1 / max(1, cpus)) * 100.0), 1)
+
+
+def _load_fleet_resources() -> Dict[str, Dict[str, Any]]:
+    f = DATA_DIR / "fleet_resources.json"
+    if not f.exists():
+        return {}
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("hosts"), dict):
+            return data["hosts"]
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
 def _local_host_metrics() -> Dict[str, Any]:
     load1, load5, _ = os.getloadavg()
     cpus = os.cpu_count() or 1
+    cpu_pct = _local_cpu_pct(cpus, load1)
+    tcp_est = _local_tcp_established()
     mem_total = mem_avail = 0
     try:
         for line in Path("/proc/meminfo").read_text().splitlines():
@@ -122,16 +167,21 @@ def _local_host_metrics() -> Dict[str, Any]:
     du = shutil.disk_usage("/")
     disk_pct = round((du.used / du.total * 100), 1) if du.total else 0.0
     return {
+        "os": "Ubuntu Linux (siemace)",
         "cpu_cores": cpus,
+        "cpu_pct": cpu_pct,
         "load_1m": round(load1, 2),
         "load_5m": round(load5, 2),
         "ram_used_mb": mem_used,
         "ram_total_mb": mem_total,
+        "ram_used_gb": round(mem_used / 1024, 2),
+        "ram_total_gb": round(mem_total / 1024, 2),
         "ram_pct": mem_pct,
         "disk_used_gb": round(du.used / (1024**3), 1),
         "disk_total_gb": round(du.total / (1024**3), 1),
         "disk_free_gb": round(du.free / (1024**3), 1),
         "disk_pct": disk_pct,
+        "tcp_est": tcp_est,
     }
 
 
@@ -206,6 +256,28 @@ async def run_monitor_cycle() -> Dict[str, Any]:
         })
 
     host_metrics = _local_host_metrics()
+    fleet_res = _load_fleet_resources()
+    for srv in servers_out:
+        ip = srv["ip"]
+        if ip == "10.7.0.3":
+            srv["metrics"] = {
+                "os": host_metrics["os"],
+                "cpu_cores": host_metrics["cpu_cores"],
+                "cpu_pct": host_metrics["cpu_pct"],
+                "ram_used_gb": host_metrics["ram_used_gb"],
+                "ram_total_gb": host_metrics["ram_total_gb"],
+                "ram_pct": host_metrics["ram_pct"],
+                "disk_used_gb": host_metrics["disk_used_gb"],
+                "disk_total_gb": host_metrics["disk_total_gb"],
+                "disk_free_gb": host_metrics["disk_free_gb"],
+                "disk_pct": host_metrics["disk_pct"],
+                "tcp_est": host_metrics["tcp_est"],
+                "source": "local_proc",
+            }
+        elif ip in fleet_res and isinstance(fleet_res[ip], dict):
+            srv["metrics"] = fleet_res[ip]
+        else:
+            srv["metrics"] = None
     alerts: List[str] = []
     if host_metrics["disk_pct"] >= 85:
         alerts.append(f"Ổ đĩa SIEM 10.7.0.3 cao: {host_metrics['disk_pct']}% (còn {host_metrics['disk_free_gb']} GB)")
