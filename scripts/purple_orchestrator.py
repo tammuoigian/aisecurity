@@ -381,7 +381,7 @@ async def run_purple_cycle(
         "- TUYỆT ĐỐI KHÔNG suy diễn kiểu 'không có lỗ hổng SAST' (Agent 2 chỉ kiểm tra cổng mạng nội bộ & số báo cáo SAST gần nhất).\n"
         "- KHÔNG đưa lời khuyên chung chung/thừa thãi như 'restart wazuh-control' hay 'tích hợp velociraptor/misp' khi hệ thống đã đang chạy ổn định.\n"
         "- KHÔNG dùng ký tự Markdown (** hoặc ``` hoặc #). Chỉ dùng văn bản thuần tiếng Việt, tối đa 5 gạch đầu dòng (•), súc tích dưới 600 ký tự:\n"
-        "  • Đánh giá độ phủ 7 lớp (Edge WAF, 8/8 Wazuh v5.0, 9/9 Server, 10/10 Domain, TrueNAS Syslog, OpenCanary).\n"
+        "  • Đánh giá độ phủ 7 lớp (Edge WAF, 8/8 Wazuh v5.0, 8/8 Server, 10/10 Domain, TrueNAS Syslog, OpenCanary).\n"
         "  • Chỉ ra Detection Gap thực sự nếu có mục blocked:false hoặc status:WARN; nếu tất cả PASS thì ghi rõ '0 Detection Gap trong phạm vi Safe-Sim'.\n"
         "  • Nếu có điểm cần theo dõi (VD: chứng chỉ SSL ngắn ngày nhất hoặc RAM SIEM), nêu 1 hành động cụ thể.\n\n"
         f"Bằng chứng gốc (Raw Evidence JSON):\n{json.dumps(bundle, ensure_ascii=False, indent=2)}"
@@ -549,7 +549,7 @@ def _format_fleet_chart_tg(servers: List[Dict[str, Any]]) -> str:
         bars.append(f"{ico}{ip_last}:{_mini_bar(ram, 4)}{ram:.0f}%")
     bar_lines = [" ".join(bars[i:i+3]) for i in range(0, len(bars), 3)]
     return (
-        "💻 <b>TÀI NGUYÊN 9 MÁY CHỦ (CPU · RAM · ĐĨA · TCP)</b>\n"
+        "💻 <b>TÀI NGUYÊN 8 MÁY CHỦ PRODUCTION (CPU · RAM · ĐĨA · TCP)</b>\n"
         f"<pre>{html_lib.escape(chr(10).join(rows))}</pre>\n"
         "<i>RAM bar:</i> " + "\n".join(bar_lines)
     )
@@ -615,7 +615,7 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
         f"🏆 <b>ĐIỂM KIỂM ĐỊNH AI AGENTS: {sc.get('total', 0)}/100</b> — <i>{html_lib.escape(str(sc.get('grade', '')))}</i>",
         "━━━━━━━━━━━━━━━━━━━━━━",
         "📊 <b>1. HẠ TẦNG &amp; DỊCH VỤ (NOC 24/7)</b>",
-        f"• 🖥️ Máy chủ (10.7.0.0/24): <b>{s.get('servers_up',0)}/{s.get('servers_total',9)} UP</b>" + (f" ❌ <i>{html_lib.escape(', '.join(down_srv))}</i>" if down_srv else " ✅"),
+        f"• 🖥️ Máy chủ (10.7.0.0/24): <b>{s.get('servers_up',0)}/{s.get('servers_total',8)} UP</b>" + (f" ❌ <i>{html_lib.escape(', '.join(down_srv))}</i>" if down_srv else " ✅"),
         f"• 🌐 Website Production: <b>{s.get('domains_ok',0)}/{s.get('domains_total',10)} HTTP 200</b> ✅",
         f"  └ 🔐 SSL ngắn nhất: <b>{html_lib.escape(str(min_ssl_name))}</b> (<code>{min_ssl_days} ngày</code>) | 🐢 Trễ nhất: <code>{html_lib.escape(str(max_lat_dom.get('name','-')))} {max_lat_dom.get('latency_ms',0)}ms</code>",
         f"• 🐝 Dịch vụ SOC lõi: <b>{s.get('soc_up',0)}/{s.get('soc_total',6)} UP</b>" + (f" ❌ <i>{html_lib.escape(', '.join(down_soc))}</i>" if down_soc else " ✅"),

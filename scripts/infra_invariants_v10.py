@@ -93,7 +93,6 @@ async def run_infra_invariants(
     add("DB-01", "App-DB", "DB-SSE (10.7.0.8) UP & Wazuh v5.0 ACTIVE", srv_map.get("10.7.0.8", {}).get("status") == "UP" and w_map.get("DB-SSE") == "active", f"srv={srv_map.get('10.7.0.8',{}).get('status')}, wazuh={w_map.get('DB-SSE')}")
     add("MAIL-01", "App-DB", "Mailcow DR Wazuh v5.0 ACTIVE", w_map.get("mailace") == "active", f"mailace={w_map.get('mailace')}")
     add("VPN-01", "VPN", "VPN-Monitor (.1) UP & Wazuh v5.0 ACTIVE", srv_map.get("10.7.0.1", {}).get("status") == "UP" and w_map.get("VPN-Monitor") == "active", f"srv={srv_map.get('10.7.0.1',{}).get('status')}, wazuh={w_map.get('VPN-Monitor')}")
-    add("ISO-01", "Isolation", "10.7.0.19 cô lập chỉ chạy ARTEX (:8787)", 8787 in (srv_map.get("10.7.0.19", {}).get("open_ports") or []), str(srv_map.get("10.7.0.19", {}).get("open_ports", [])))
     no_smoky = not any("smokyace" in str(d.get("url", "")).lower() for d in doms)
     add("SCOPE-01", "Scope", "Tách biệt 100% domain smokyace.vn khỏi NOC", no_smoky, "EXCLUDED_OK" if no_smoky else "SCOPE_LEAK")
 

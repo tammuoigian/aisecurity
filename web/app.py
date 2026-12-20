@@ -1029,7 +1029,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
   <div id="tab-noc" class="hidden">
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h3>📊 Trung tâm Giám sát NOC 24/7 (9 Máy chủ · 10 Domain/SSL · 6 Dịch vụ SOC · 0 CU)</h3>
+      <h3>📊 Trung tâm Giám sát NOC 24/7 (8 Máy chủ Production · 10 Domain/SSL · 6 Dịch vụ SOC · 0 CU)</h3>
       <button class="btn" onclick="v8LoadNoc(true)">↻ Quét trực tiếp ngay</button>
     </div>
     <div id="v8-noc-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;"></div>
@@ -1040,10 +1040,10 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div id="v8-noc-alerts" style="margin-bottom:12px;"></div>
     <div class="card" style="margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-        <h4 style="margin:0;">📊 Biểu đồ Tài nguyên Toàn bộ 9 Máy chủ (CPU · RAM · Ổ cứng · Kết nối TCP)</h4>
+        <h4 style="margin:0;">📊 Biểu đồ Tài nguyên Toàn bộ 8 Máy chủ Production (CPU · RAM · Ổ cứng · Kết nối TCP)</h4>
         <span style="font-size:11.5px;opacity:.75;">🟢 &lt;70% Tốt &nbsp; 🟡 70–85% Theo dõi &nbsp; 🔴 &gt;85% Cao</span>
       </div>
-      <div id="v8-noc-fleet-bars">Đang tải biểu đồ 9 máy chủ...</div>
+      <div id="v8-noc-fleet-bars">Đang tải biểu đồ 8 máy chủ...</div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;">
       <div class="card"><h4>🖥️ Máy chủ LAN/VPN (10.7.0.0/24)</h4><div id="v8-noc-srv">Đang tải...</div></div>
@@ -1647,7 +1647,7 @@ function v8RenderTopoSvg(d){
     <!-- AI GPU Layer -->
     <rect x="12" y="142" width="616" height="66" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
     <text x="26" y="164" fill="#fbbf24" font-size="11.5" font-weight="700">🟣 PURPLE TEAM ORCHESTRATOR (6 AGENTS) &amp; 🧠 HYBRID GPU AUTO-FAILOVER</text>
-    <circle cx="28" cy="186" r="5" fill="${col('10.7.0.3')}"/><text x="40" y="190" fill="#e2e8f0" font-size="11">All-in-One siemace 10.7.0.3 (Telegram Bot + 12 Tabs) ↔ Colab Pro+ L4/A100 (Nemotron-30B / Muse / 72B) | .19: ARTEX Only</text>
+    <circle cx="28" cy="186" r="5" fill="${col('10.7.0.3')}"/><text x="40" y="190" fill="#e2e8f0" font-size="11">All-in-One siemace 10.7.0.3 (Telegram Bot + 12 Tabs) ↔ Hybrid AI GPU (Local Ollama / Colab Pro+ L4·A100)</text>
     <!-- Arrows -->
     <line x1="187" y1="58" x2="223" y2="58" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr)"/>
     <line x1="415" y1="68" x2="448" y2="68" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arr)"/>

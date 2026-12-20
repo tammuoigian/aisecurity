@@ -31,7 +31,6 @@ SERVERS: List[Dict[str, Any]] = [
     {"name": "APP-SSE (IIS ERP/HRM)", "ip": "10.7.0.7", "ports": [80]},
     {"name": "DB-SSE (SQL Server)", "ip": "10.7.0.8", "ports": []},
     {"name": "Web-Marketing (demo/acefoods)", "ip": "10.7.0.17", "ports": [22, 80, 443]},
-    {"name": "AI-Node (ARTEX Only)", "ip": "10.7.0.19", "ports": [22, 8787]},
 ]
 
 DOMAINS: List[Dict[str, str]] = [
