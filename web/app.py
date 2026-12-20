@@ -5680,6 +5680,14 @@ async def v8_api_health():
         "active_gpu": gpu.get("active_provider"),
     }
 
+@app.get("/api/aidr/inventory")
+def api_aidr_inventory(request: Request):
+    """Lightweight read-only AIDR-Lite AI-BOM (Skills, Plugins, Models, Supply-Chain scan)."""
+    import aidr_lite
+    gpu_st = gpu_router_v8.check_providers() if hasattr(gpu_router_v8, "check_providers") else {}
+    return aidr_lite.build_ai_asset_inventory(Path(LAB_ROOT), gpu_status=gpu_st)
+
+
 @app.get("/api/monitor")
 async def v8_api_monitor(refresh: bool = False):
     if refresh or not noc_monitor_v8.get_cached_monitor().get("updated_at"):
