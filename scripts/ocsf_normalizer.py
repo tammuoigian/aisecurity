@@ -11,10 +11,18 @@ from typing import Any, Dict, List
 
 SEVERITY_MAP = {
     "CRITICAL": (5, "Critical"),
+    "EMERGENCY": (5, "Critical"),
+    "ALERT": (5, "Critical"),
     "HIGH": (4, "High"),
+    "ERROR": (4, "High"),
+    "WARNING": (3, "Medium"),
+    "WARN": (3, "Medium"),
     "MEDIUM": (3, "Medium"),
+    "NOTICE": (2, "Low"),
     "LOW": (2, "Low"),
     "INFO": (1, "Informational"),
+    "INFORMATIONAL": (1, "Informational"),
+    "DEBUG": (1, "Informational"),
 }
 
 

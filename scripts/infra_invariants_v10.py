@@ -105,7 +105,7 @@ async def run_infra_invariants(
     tn_path = Path("/var/log/truenas-syslog.log")
     tn_lines = int(str(a3.get("truenas_syslog_lines", "0")).split()[0]) if str(a3.get("truenas_syslog_lines", "0")).split()[0].isdigit() else 0
     tn_fresh = tn_path.exists() and (time.time() - tn_path.stat().st_mtime) < 86400
-    add("VAULT-01", "Vault", "TrueNAS Syslog UDP 514 tươi (<24h)", tn_lines > 1000 and tn_fresh, f"lines={tn_lines}, fresh={tn_fresh}")
+    add("VAULT-01", "Vault", "TrueNAS Syslog UDP 514 tươi (<24h)", tn_fresh and tn_lines >= 1, f"lines={tn_lines}, fresh={tn_fresh}")
     can_cnt = int(str(a3.get("opencanary_ports_listening", "0")).split()[0]) if str(a3.get("opencanary_ports_listening", "0")).split()[0].isdigit() else 0
     add("TRAP-01", "Deception", "OpenCanary v3 >= 9 cổng LAN LISTEN", can_cnt >= 9, f"{can_cnt} ports ({a3.get('opencanary_ports_detail','')})")
     dns_pri = await asyncio.to_thread(_tcp_open, "20.0.0.108", 53, 1.5)

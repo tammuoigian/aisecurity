@@ -1200,6 +1200,23 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
           • → Kiểm tra sổ cái <code>/ledger</code> (SHA-256 + Ed25519).
         </div>
       </div>
+      <div class="grid2" style="margin-top:10px;gap:10px;font-size:12px;">
+        <div class="card" style="border-left:3px solid #ec4899;">
+          <b>🛡️ AIDR-Lite v2 · OCSF-lite · 16 MITRE Playbooks</b><br>
+          • <b>AI-BOM &amp; Supply-Chain:</b> <code>GET /api/aidr/inventory</code> (<code>16/16</code> MITRE, <code>11/11</code> Plugins, <code>14</code> MCP Policies, <code>27/27 CLEAN</code>).<br>
+          • <b>Prompt Gateway:</b> <code>POST /api/aidr/inspect</code> — lọc ký tự vô hình / comment HTML ẩn → <code>ALLOW / REDACT / BLOCK</code>.<br>
+          • <b>Semantic DLP (0đ Ollama):</b> <code>scripts/semantic_dlp.py</code> (bảng lương, CCCD, STK, hợp đồng mật).<br>
+          • <b>OCSF-lite v1.3:</b> <code>scripts/ocsf_normalizer.py</code> chuẩn hóa Wazuh / CrowdSec / Falco / OpenCanary / TrueNAS.<br>
+          • <b>SCA Reachability (Trivy):</b> <code>scripts/sca_reachability.py</code> phân loại <code>REACHABLE</code> vs <code>INDIRECT_UNVERIFIED</code>.
+        </div>
+        <div class="card" style="border-left:3px solid #14b8a6;">
+          <b>📋 Ghi chú theo dõi định kỳ (v13.0 — 8 Máy chủ Production)</b><br>
+          • <b>Windows Server 2025 (<code>.6/.7/.8</code>):</b> <code>ASR c1db55ab</code>, <code>CFA</code> &amp; <code>Network Protection</code> đang ở <b>AuditMode (2)</b> — theo dõi log Defender <code>~7 ngày</code> trên Wazuh <code>v5.0.0</code> trước khi chuyển <b>Block (1)</b>.<br>
+          • <b>DB-SSE (<code>10.7.0.8</code>):</b> Đã khóa trần SQL <code>max server memory = 45056 MB (44 GB)</code>, <code>SMB Signing = True</code>.<br>
+          • <b>VPN-Monitor (<code>10.7.0.1</code>):</b> Đĩa đang <b>71.2%</b> — kiểm tra/dọn log định kỳ.<br>
+          • <b>Tách biệt phạm vi:</b> Lab <code>10.7.0.19</code> (giữ kết nối Ollama 0đ) &amp; <code>smokyace.vn</code> tách riêng khỏi NOC/Telegram.
+        </div>
+      </div>
     </div>
   </div>
     <div class="notion-hint" data-hint-id="tab10">
