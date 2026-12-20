@@ -11,23 +11,24 @@
 ## 1. Sơ Đồ Kiến Trúc Tổng Thể (`v13.0` — 7 Lớp Phòng Thủ)
 
 ```mermaid
+%%{init: {'flowchart': {'htmlLabels': false, 'nodeSpacing': 36, 'rankSpacing': 48}}}%%
 flowchart TB
-    WAN["🌐 Internet / Người dùng & Đối tác"] --> LB["☁️ TPCloud Avi LB & Edge FW<br/>(HTTP/HTTPS · TLS Termination)"]
+    WAN["Internet / Nguoi dung"] --> LB["TPCloud Avi LB (HTTP/HTTPS)"]
 
-    subgraph EDGE ["LỚP 1–2: EDGE & WAAP"]
-        HA1["🛡️ ProxyHA-01 (10.7.0.5)<br/>Nginx + ModSec 3.0.17 + CRS 4.28<br/>CrowdSec · AI Labyrinth"]
-        HA2["🛡️ ProxyHA-02 (10.7.0.21)<br/>HA Sync · DNS Sinkhole Backup"]
+    subgraph EDGE ["LOP 1-2: EDGE & WAAP"]
+        HA1["ProxyHA-01 (10.7.0.5) - ModSec + CRS + CrowdSec"]
+        HA2["ProxyHA-02 (10.7.0.21) - HA Sync + DNS Backup"]
     end
 
     LB --> HA1
     HA1 <--> HA2
 
-    subgraph CORE ["LỚP 3–4: APP · API · DB · WEB · MAIL · VPN"]
-        APP["🖥️ APP-SSE (10.7.0.7)<br/>Win2025 · IIS ERP/HRM<br/>Defender + 5 ASR + Sysmon64"]
-        API["⚙️ API-ACEFOODS (10.7.0.6)<br/>Win2025 · IIS API<br/>Defender + 5 ASR + Sysmon64"]
-        DB["🗄️ DB-SSE (10.7.0.8)<br/>Win2025 · SQL ACEFOODSDB<br/>Max Mem 44GB · DLP 33205 · Canary"]
-        WEB["🌐 Web-Marketing (10.7.0.17)<br/>demo.acefoods.vn · Falco eBPF"]
-        VPN["🔐 VPN-Monitor (10.7.0.1)<br/>WireGuard Hub · Zabbix Server"]
+    subgraph CORE ["LOP 3-4: APP, API, DB, WEB & VPN"]
+        APP["APP-SSE (10.7.0.7) - Win2025 IIS ERP/HRM"]
+        API["API-ACEFOODS (10.7.0.6) - Win2025 IIS API"]
+        DB["DB-SSE (10.7.0.8) - SQL 44GB Cap + DLP 33205"]
+        WEB["Web-Marketing (10.7.0.17) - Falco eBPF"]
+        VPN["VPN-Monitor (10.7.0.1) - WireGuard + Zabbix"]
     end
 
     HA1 --> APP
@@ -36,28 +37,28 @@ flowchart TB
     APP --> DB
     API --> DB
 
-    subgraph SOC ["LỚP 5–7: SOC ALL-IN-ONE — siemace (10.7.0.3)"]
-        PORTAL["🧠 AI Security Portal (:2810)<br/>12 Tabs · Plugin Store · Purple Team"]
-        WAZUH["👁️ Wazuh SIEM v5.0.0 (:443)<br/>8/8 Agents Active · Sigma"]
-        HIVE["🐝 TheHive 5 (:9000) & MISP (:8443)<br/>Case Mgmt · Feeds · IOCs"]
-        VELO["🔬 Velociraptor DFIR (:8889)<br/>VQL Threat Hunting"]
-        NETA["📡 NetAlertX (:20211) · OpenCanary<br/>LAN Inventory · 10 Honeypot Ports"]
-        DNS["🕳️ AdGuard DNS Sinkhole (:53)<br/>Chặn C2 · DoT 853 Blocked"]
-        LEDGER["⛓️ Audit Ledger (SHA-256 + Ed25519)<br/>Backup 02:15 AM (14 ngày)"]
+    subgraph SOC ["LOP 5-7: SOC ALL-IN-ONE siemace (10.7.0.3)"]
+        PORTAL["AI Security Portal (:2810) - 12 Tabs"]
+        WAZUH["Wazuh SIEM v5.0.0 (:443) - 8/8 Active"]
+        HIVE["TheHive 5 (:9000) & MISP (:8443)"]
+        VELO["Velociraptor DFIR (:8889)"]
+        NETA["NetAlertX (:20211) & OpenCanary (10 ports)"]
+        DNS["AdGuard DNS Sinkhole (:53)"]
+        LEDGER["Audit Ledger (SHA-256 + Ed25519)"]
     end
 
-    BACKUP["🧊 TrueNAS Vault (20.0.0.134)<br/>ZFS Hold 30 ngày Immutable<br/>Pull Read-Only 02:30 AM"]
+    BACKUP["TrueNAS Vault (20.0.0.134) - ZFS Hold 30d"]
 
-    EDGE -- "Telemetry & Logs" --> WAZUH
-    CORE -- "Wazuh Agent v5.0 + Sysmon" --> WAZUH
-    BACKUP -- "Syslog UDP 514" --> WAZUH
+    EDGE -->|Logs| WAZUH
+    CORE -->|Wazuh v5.0 + Sysmon64| WAZUH
+    BACKUP -->|Syslog UDP 514| WAZUH
     WAZUH --> PORTAL
     PORTAL --> HIVE
     PORTAL --> VELO
     PORTAL --> LEDGER
-    DNS -. "Bảo vệ DNS" .-> CORE
+    DNS -.->|DNS Filter| CORE
     NETA --> WAZUH
-    DB -. "Backup 02:30 AM" .-> BACKUP
+    DB -.->|Pull 02:30| BACKUP
 ```
 
 ---
@@ -65,33 +66,34 @@ flowchart TB
 ## 2. Luồng Điều Phối Purple Team 6 AI Agents & Hybrid GPU
 
 ```mermaid
+%%{init: {'flowchart': {'htmlLabels': false, 'nodeSpacing': 36, 'rankSpacing': 48}}}%%
 flowchart LR
-    CRON["⏰ Scheduler / Trigger<br/>(Quét đêm & 07:30 AM Digest)"] --> ORCH["🟣 Purple Orchestrator<br/>(siemace 10.7.0.3:2810)"]
+    CRON["Scheduler (Night / 07:30 AM)"] --> ORCH["Purple Orchestrator (10.7.0.3:2810)"]
 
-    subgraph RED ["🔴 CỤM RED TEAM (Safe-Sim)"]
-        R1["Agent 1: Edge & WAAP<br/>8 Regression + 4 Dynamic Mutation"]
-        R2["Agent 2: OASM EASM & App<br/>subfinder · httpx · katana · trivy · nuclei"]
-        R3["Agent 3: Core Data & Vault<br/>DNS HA · Canary · TrueNAS 514"]
+    subgraph RED ["RED TEAM CLUSTER (Safe-Sim)"]
+        R1["Agent 1: Edge & WAAP (8 Reg + 4 Mut)"]
+        R2["Agent 2: OASM EASM (subfinder/katana/nuclei)"]
+        R3["Agent 3: Core Data, DNS HA & Vault 514"]
     end
 
-    subgraph BLUE ["🔵 CỤM BLUE TEAM (Telemetry & SOAR)"]
-        B1["Agent 4: SOC Triage & Watchdog<br/>Wazuh v5.0 (8/8) · RAM/Disk 8/8"]
-        B2["Agent 5: DFIR & Threat Hunter<br/>Velociraptor VQL · MISP · Purple AI"]
-        B3["Agent 6: SOAR & Hardening<br/>Patch Diff · TheHive Case · Ed25519"]
+    subgraph BLUE ["BLUE TEAM CLUSTER (SOC & SOAR)"]
+        B1["Agent 4: SOC Triage & Watchdog (8/8)"]
+        B2["Agent 5: DFIR VQL & Purple AI Hunt"]
+        B3["Agent 6: SOAR, Patch Diff & TheHive"]
     end
 
-    subgraph GPU ["🧠 HYBRID GPU AUTO-FAILOVER"]
-        COLAB["☁️ Colab Pro+ (L4/A100)<br/>Bearer Auth · AUTO_STOP = 45p<br/>(Tắt để tiết kiệm CU)"]
-        LOCAL["🖥️ Local Ollama Fallback (0đ)<br/>deepseek-v4-pro-9b-32k · qwen3<br/>keep_alive = 60s"]
+    subgraph GPU ["HYBRID GPU AUTO-FAILOVER"]
+        COLAB["Colab Pro+ (L4/A100, AUTO_STOP=45m)"]
+        LOCAL["Local Ollama Fallback (0d, keep_alive=60s)"]
     end
 
     ORCH --> R1 & R2 & R3
     ORCH --> B1 & B2 & B3
-    R1 & R2 & R3 --> INV["✅ 27 Infra-Invariants<br/>+ Scorecard 100 điểm"]
+    R1 & R2 & R3 --> INV["27 Infra-Invariants + Scorecard 100"]
     B1 & B2 & B3 --> INV
     ORCH <--> GPU
-    COLAB -. "Offline -> Tự chuyển 0đ" .-> LOCAL
-    INV --> OUT["📲 Telegram Group (07:30 AM)<br/>+ Báo cáo Tab 6 (PDF/XLSX)<br/>+ Audit Ledger (Ed25519)"]
+    COLAB -.->|Auto-Fallback| LOCAL
+    INV --> OUT["Telegram Digest + Tab 6 PDF/XLSX + Ledger"]
 ```
 
 ---
@@ -117,11 +119,12 @@ sequenceDiagram
 
 ### Quy trình Nạp nóng Plugin Store (Tab 9 — `0` giây restart)
 ```mermaid
+%%{init: {'flowchart': {'htmlLabels': false, 'nodeSpacing': 36, 'rankSpacing': 48}}}%%
 flowchart LR
-    U["✍️ Nhập Rule<br/>.yaml / .yml / .py"] --> V{"🔒 AST Sandbox Validator<br/>Chặn os/subprocess/socket/open/eval"}
-    V -- "❌ Vi phạm" --> R["⛔ Từ chối & báo lý do"]
-    V -- "✅ Hợp lệ" --> L["⚡ Hot-Reload vào Passive Auditor<br/>(Không restart cổng 2810)"]
-    L --> G["🔍 Kiểm toán HTTP/HAR/API/SAST<br/>& đồng bộ Audit Ledger"]
+    U["Input Rule (.yaml / .yml / .py)"] --> V{"AST Sandbox Validator"}
+    V -->|Rejected| R["Reject & Show Reason"]
+    V -->|Approved| L["Hot-Reload (0s Restart)"]
+    L --> G["Passive HAR / API / SAST Audit"]
 ```
 
 ---
