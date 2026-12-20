@@ -5682,10 +5682,21 @@ async def v8_api_health():
 
 @app.get("/api/aidr/inventory")
 def api_aidr_inventory(request: Request):
-    """Lightweight read-only AIDR-Lite AI-BOM (Skills, Plugins, Models, Supply-Chain scan)."""
+    """Lightweight read-only AIDR-Lite v2 AI-BOM (Skills, Plugins, Models, MCP Policy, Supply-Chain)."""
     import aidr_lite
-    gpu_st = gpu_router_v8.check_providers() if hasattr(gpu_router_v8, "check_providers") else {}
-    return aidr_lite.build_ai_asset_inventory(Path(LAB_ROOT), gpu_status=gpu_st)
+    return aidr_lite.build_ai_asset_inventory(Path(LAB_ROOT))
+
+
+@app.post("/api/aidr/inspect")
+async def api_aidr_inspect(request: Request):
+    """AIDR-Lite v2 Prompt Gateway returning ALLOW / REDACT / BLOCK verdict."""
+    import aidr_lite
+    body = await request.json()
+    return aidr_lite.inspect_prompt_gateway(
+        text=str(body.get("text") or ""),
+        destination=str(body.get("destination") or "external_colab"),
+        use_llm=bool(body.get("use_llm", False)),
+    )
 
 
 @app.get("/api/monitor")

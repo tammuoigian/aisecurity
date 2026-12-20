@@ -169,3 +169,22 @@ pip install -r mcp/requirements-mcp.txt
   }
 }
 ```
+
+
+---
+
+## 9. `AIDR-Lite v2` — Quản Trị Bảo Mật AI / MCP (Zero-Trust AI Gateway)
+
+Lấy cảm hứng từ **CrowdStrike Falcon AIDR** và **CyberServal AIDR** nhưng chạy **100% nội bộ trên `siemace (10.7.0.3:2810)`** (**`0đ`**, **`0%` tải lên máy chủ Production**):
+
+![Kiến trúc AIDR-Lite v2 — Zero-Trust AI Detection & Response](docs/images/04_ACEFOODS_AIDR_Lite_v2_Architecture.png)
+> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [04_ACEFOODS_AIDR_Lite_v2_Architecture.drawio](docs/diagrams/04_ACEFOODS_AIDR_Lite_v2_Architecture.drawio)
+
+### Thành phần & API chính (`scripts/aidr_lite.py`)
+| Tính năng | Endpoint / Module | Cơ chế bảo vệ |
+| :--- | :--- | :--- |
+| **AI Asset Inventory (`AI-BOM`)** | `GET /api/aidr/inventory` | Kiểm kê sống `16` MITRE playbooks, `11` plugins (`sha256`), trạng thái Ollama & supply-chain (`27/27 CLEAN`) |
+| **Prompt Gateway (3 phán quyết)** | `POST /api/aidr/inspect` | Lọc ký tự vô hình / comment HTML ẩn → trả **`ALLOW` / `REDACT` / `BLOCK`** trước khi rời LAN |
+| **Semantic DLP (Local Ollama 0đ)** | `scripts/semantic_dlp.py` | Phân loại ngữ nghĩa bảng lương, CCCD, STK, hợp đồng mật, secrets (0 byte rời LAN) |
+| **MCP Tool-Call Policy (`T6/T7`)** | `MCP_TOOL_POLICY` | Phân tách rõ tool `READ_ONLY`, `ALLOW_ROE_SCOPED` và **`ED25519_LEASE_REQUIRED`** (`/ban`, `/isolate`) |
+| **SCA Reachability (Trivy)** | `scripts/sca_reachability.py` | Lọc CVE `REACHABLE` vs `INDIRECT_UNVERIFIED` giảm báo động giả |

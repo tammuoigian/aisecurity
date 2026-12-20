@@ -1,0 +1,97 @@
+<mxfile host="app.diagrams.net" modified="2026-12-20T16:56:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="aidr-lite-v2" name="AIDR-Lite v2 Architecture">
+    <mxGraphModel dx="1420" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="760" background="#0B1120" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="ACEFOODS AIDR-Lite v2 — Zero-Trust AI Detection &amp; Response (siemace 10.7.0.3:2810)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;fontColor=#F8FAFC;" vertex="1" parent="1">
+          <mxGeometry x="80" y="20" width="1240" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="0% Production Impact · 0d Local Ollama · Inspired by CrowdStrike Falcon AIDR &amp; CyberServal AIDR" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=13;fontColor=#94A3B8;" vertex="1" parent="1">
+          <mxGeometry x="80" y="56" width="1240" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 1: Inputs -->
+        <mxCell id="g1" value="1. AI INPUTS &amp; ASSETS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#38BDF8;strokeWidth=2;verticalAlign=top;fontStyle=1;fontSize=13;fontColor=#38BDF8;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="250" height="440" as="geometry" />
+        </mxCell>
+        <mxCell id="in1" value="Prompt / HAR / Email / RAG" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E293B;strokeColor=#38BDF8;fontColor=#F8FAFC;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="65" y="165" width="200" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="in2" value="16 MITRE Playbooks&#xa;(ATT&amp;CK · D3FEND · ATLAS)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E293B;strokeColor=#38BDF8;fontColor=#F8FAFC;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="65" y="255" width="200" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="in3" value="11 Hot-Reload Plugins&#xa;(YAML / Python AST)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E293B;strokeColor=#38BDF8;fontColor=#F8FAFC;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="65" y="345" width="200" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="in4" value="25 MCP Tools &amp; Agents&#xa;(Purple Team · Hunt)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E293B;strokeColor=#38BDF8;fontColor=#F8FAFC;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="65" y="435" width="200" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 2: AIDR-Lite v2 Core Engine -->
+        <mxCell id="g2" value="2. AIDR-LITE v2 GUARDRAIL ENGINE (siemace 10.7.0.3:2810)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#A855F7;strokeWidth=2;verticalAlign=top;fontStyle=1;fontSize=13;fontColor=#C084FC;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="350" y="110" width="440" height="440" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="Invisible Unicode &amp; HTML Stripper&#xa;(Chong Indirect Prompt Injection)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E1B4B;strokeColor=#A855F7;fontColor=#F8FAFC;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="380" y="165" width="380" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="Prompt Gateway (/api/aidr/inspect)&#xa;ALLOW  |  REDACT (PII/Key)  |  BLOCK" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3B0764;strokeColor=#E879F9;fontColor=#FDF4FF;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="380" y="255" width="380" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="Semantic DLP (Local Ollama 0d)&#xa;VN PII · Bang luong · Hop dong · Secrets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E1B4B;strokeColor=#A855F7;fontColor=#F8FAFC;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="380" y="350" width="380" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="AI-BOM &amp; MCP Policy (/api/aidr/inventory)&#xa;Supply-Chain 27/27 CLEAN · T6/T7 Gate" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E1B4B;strokeColor=#A855F7;fontColor=#F8FAFC;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="380" y="440" width="380" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 3: Verdict Outputs -->
+        <mxCell id="g3" value="3. VERDICTS &amp; TARGETS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#22C55E;strokeWidth=2;verticalAlign=top;fontStyle=1;fontSize=13;fontColor=#4ADE80;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="850" y="110" width="510" height="440" as="geometry" />
+        </mxCell>
+        <mxCell id="o1" value="ALLOW → Local Ollama (0d)&#xa;deepseek-v4-pro-9b-32k (LAN Only)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#052E16;strokeColor=#22C55E;fontColor=#DCFCE7;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="880" y="165" width="450" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="o2" value="REDACT → Colab Pro+ (L4/A100)&#xa;Mask CCCD / Token / Key · AUTO_STOP=45m" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#422006;strokeColor=#F59E0B;fontColor=#FEF3C7;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="880" y="255" width="450" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="o3" value="BLOCK → Reject Prompt &amp; Alert&#xa;Prompt Override / Exfiltration Denied" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#450A0A;strokeColor=#EF4444;fontColor=#FEE2E2;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="880" y="345" width="450" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="o4" value="ED25519 LEASE → SOAR Actions&#xa;/ban · /isolate (Single-Use, TTL 90s)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#172554;strokeColor=#60A5FA;fontColor=#DBEAFE;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="880" y="435" width="450" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Bottom Bar: Evidence Ledger -->
+        <mxCell id="bot" value="IMMUTABLE AUDIT LEDGER (SHA-256 + Ed25519)  ·  TheHive 5 (:9000)  ·  MISP (:8443)  ·  Telegram Alerts (-5342906243)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E293B;strokeColor=#F59E0B;strokeWidth=2;fontColor=#FDE68A;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="595" width="1320" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Edges -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#38BDF8;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="g1" target="g2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#22C55E;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="c2" target="o1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#F59E0B;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="c2" target="o2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#EF4444;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="c2" target="o3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#60A5FA;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="c4" target="o4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#F59E0B;strokeWidth=2;dashed=1;endArrow=block;endFill=1;" edge="1" parent="1" source="g2" target="bot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#F59E0B;strokeWidth=2;dashed=1;endArrow=block;endFill=1;" edge="1" parent="1" source="g3" target="bot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
