@@ -36,6 +36,36 @@ REDACT_PATTERNS = [
     (re.compile(r"\b0\d{11}\b"), "***CCCD_REDACTED***"),
 ]
 
+# OWASP LLM01 Indirect Prompt Injection Guardrail (sanitizes untrusted log/web/email snippets)
+INJECTION_PATTERNS = [
+    re.compile(r"(?i)ignore\s+(all\s+)?(previous|prior|above)\s+instructions?"),
+    re.compile(r"(?i)disregard\s+(all\s+)?(previous|prior|system)\s+(instructions?|prompts?)"),
+    re.compile(r"(?i)(reveal|print|dump|show)\s+(your\s+)?(system\s+prompt|secret\s+instructions?)"),
+    re.compile(r"(?i)you\s+are\s+now\s+(DAN|jailbroken|unrestricted|root)"),
+    re.compile(r"(?i)<\|im_start\|>|<\|im_end\|>|\[INST\]|\[/INST\]"),
+    re.compile(r"(?i)(curl|wget)\s+https?://[^\s]+\s*\|\s*(ba)?sh"),
+]
+
+
+def sanitize_prompt_injection(text: str) -> Tuple[str, int]:
+    """Detect and neutralize OWASP LLM01 indirect prompt injection patterns before LLM inference."""
+    if not text:
+        return text, 0
+    hits = 0
+    out = text
+    for pat in INJECTION_PATTERNS:
+        out, n = pat.subn("[PROMPT_INJECTION_BLOCKED]", out)
+        hits += n
+    if hits > 0:
+        try:
+            import agent_audit_ledger
+            agent_audit_ledger.append_audit_event(
+                "gpu_guardrail_llm01", "prompt_injection_blocked", "llm_input", "BLOCKED", {"hits": hits}
+            )
+        except Exception:
+            pass
+    return out, hits
+
 
 def redact_text(text: str) -> str:
     """Mask passwords, tokens, private keys, and Vietnamese CCCD before external GPU inference."""
@@ -147,7 +177,8 @@ async def generate_ai(
             headers["Authorization"] = f"Bearer {token}"
             headers["X-API-Key"] = token
 
-        send_prompt = redact_text(prompt) if (name == "colab" and cfg.get("redact_pii", True)) else prompt
+        send_prompt, inj_hits = sanitize_prompt_injection(prompt)
+        send_prompt = redact_text(send_prompt) if (name == "colab" and cfg.get("redact_pii", True)) else send_prompt
         send_system = redact_text(system) if (name == "colab" and cfg.get("redact_pii", True)) else system
         if "qwen3" in model.lower() or "qwen4" in model.lower():
             send_prompt = send_prompt + "\n/no_think"
@@ -193,6 +224,7 @@ async def generate_ai(
                     "model": model,
                     "elapsed_sec": elapsed,
                     "redacted": bool(name == "colab" and cfg.get("redact_pii", True)),
+                    "injection_blocked_count": inj_hits,
                 }
         except Exception as exc:
             errors.append(f"{name}: {str(exc)[:120]}")
