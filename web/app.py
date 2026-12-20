@@ -1160,6 +1160,40 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         • <b>Xử lý P0:</b> <code>/soar_ban &lt;IP&gt;</code> → xác nhận <code>/approve &lt;LEASE_ID&gt;</code> → chạy <code>/dfir</code> &amp; mở Case TheHive 5.
       </div>
     </div>
+    <div style="margin-top:12px;border-top:1px solid #1e293b;padding-top:12px;">
+      <h4 style="margin:0 0 8px 0;color:#fbbf24;">📖 HƯỚNG DẪN SỬ DỤNG &amp; QUY TRÌNH THỰC CHIẾN: THEHIVE 5 &amp; MISP (SOC ACEFOODS)</h4>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;font-size:12.2px;line-height:1.58;">
+        <div class="card" style="border-left:3px solid #38bdf8;">
+          <b>1️⃣ Truy cập &amp; Tài khoản (Zero-Secret)</b><br>
+          • <b>MISP (bắt buộc HTTPS):</b> <code>https://10.7.0.3:8443/</code> (mở <code>http://</code> sẽ bị lỗi 400).<br>
+          &nbsp;&nbsp;Email: <code>soc@acefoods.vn</code> · Mật khẩu/Key: <code>sudo cat /opt/misp/.env</code> trên <code>10.7.0.3</code>.<br>
+          • <b>TheHive 5:</b> <code>http://10.7.0.3:9000/login</code> · Mật khẩu/Key: <code>sudo cat /opt/thehive5/.soc_cred</code>.<br>
+          • <b>Lưu ý bản quyền:</b> TheHive 5 mặc định <i>Platinum Trial 10 ngày</i> → bấm <b>Register now</b> lấy <b>Community (0đ)</b> hoặc dùng <b>IR Case Manager miễn phí</b> ở <b>Tab 6</b>.
+        </div>
+        <div class="card" style="border-left:3px solid #22c55e;">
+          <b>2️⃣ Quy trình MISP (Kho Tình báo IOC)</b><br>
+          • <b>B1 (Feeds):</b> <i>Sync Actions → List Feeds</i> → bật &amp; <b>Fetch</b> <code>CIRCL OSINT</code> &amp; <code>Botvrij.eu</code>.<br>
+          • <b>B2 (Tra cứu):</b> Gõ IP/Domain nghi vấn vào ô <b>Search Attributes</b> góc trên.<br>
+          • <b>B3 (Lưu IOC):</b> <i>Event Actions → Add Event</i> → thêm <code>ip-src / domain / sha256</code> (mẫu thật: <code>Event #2</code>).<br>
+          • <b>B4 (Xuất báo cáo):</b> Mở Event → cột trái <b>Download as...</b> → CSV / JSON / Suricata.
+        </div>
+        <div class="card" style="border-left:3px solid #a855f7;">
+          <b>3️⃣ Quy trình TheHive 5 (Hồ sơ Sự cố)</b><br>
+          • <b>B1 (Nhận Alert/Tạo Case):</b> Xem cảnh báo từ <code>:2810</code> (Tab <i>Alerts</i>) hoặc bấm <b>+ Create Case</b>.<br>
+          • <b>B2 (Gắn dấu vết):</b> Tab <b>Observables</b> → thêm IP, domain, URL, hash độc hại.<br>
+          • <b>B3 (Giao việc):</b> Tab <b>Tasks</b> → tạo bước xử lý &amp; tick <b>Completed</b> khi xong.<br>
+          • <b>B4 (Đóng &amp; Xuất):</b> Bấm <b>Close Case</b> (<code>True/False Positive</code>) · ngoài danh sách bấm <b>Export list</b> (CSV/Excel).
+        </div>
+        <div class="card" style="border-left:3px solid #f59e0b;">
+          <b>4️⃣ Phối hợp Chuẩn 1 Phút (E2E)</b><br>
+          • Nhận cảnh báo Telegram (<code>ProxyHA / OpenCanary / Falco</code>)<br>
+          • → Tra IP trên <b>MISP</b> (<code>https://10.7.0.3:8443</code>)<br>
+          • → Đẩy/tạo Case trên <b>TheHive 5</b> (hoặc <b>Tab 6</b>)<br>
+          • → Chạy <code>/soar_ban &lt;IP&gt;</code> → <code>/approve &lt;ID&gt;</code> → <code>/dfir</code><br>
+          • → Kiểm tra sổ cái <code>/ledger</code> (SHA-256 + Ed25519).
+        </div>
+      </div>
+    </div>
   </div>
     <div class="notion-hint" data-hint-id="tab10">
       <div class="notion-hint-ico">🧭</div>
