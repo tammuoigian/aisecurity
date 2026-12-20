@@ -1,0 +1,8 @@
+id: ACE-DLP-VN-PII-01
+title: Rò rỉ dữ liệu cá nhân Việt Nam (CCCD / MST / Mật khẩu) theo Nghị định 13/2023/NĐ-CP
+severity: HIGH
+asvs_chapter: V8
+control_id: V8.3
+target_field: resp_body
+pattern: "(?i)(\"(cccd|cmnd|so_?cmnd|id_?card|bank_?account|mat_?khau|password)\"\\s*:\\s*\"[^\"]{4,}\"|\\b0[0-9]{11}\\b)"
+remediation: Mask dữ liệu PII (CCCD, tài khoản ngân hàng, mật khẩu) ở tầng DTO/API trước khi trả về client. Không trả trường mật khẩu/secret trong JSON response.

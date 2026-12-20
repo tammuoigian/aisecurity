@@ -4508,11 +4508,12 @@ async def api_purple_ai_hunt(request: Request):
     folder = (body.get("folder") or "").strip()
     model = (body.get("model") or "qwen3-vl:8b").strip()
     try:
-        res = await asyncio.to_thread(purple_ai_hunter.run_purple_ai_hunt, question, REPORTS_ROOT, folder, model)
+        ollama_url = os.environ.get("OLLAMA_URL", "http://10.7.0.19:11434").rstrip("/")
+        res = await asyncio.to_thread(purple_ai_hunter.run_purple_ai_hunt, question, REPORTS_ROOT, folder, model, ollama_url)
         res["answer_html"] = markdown.markdown(res.get("answer_md", ""), extensions=["fenced_code", "tables"])
         return res
     except Exception as ex:
-        raise HTTPException(500, f"Purple AI Hunt error: {ex}")
+        raise HTTPException(500, f"Purple AI Hunt error ({type(ex).__name__}): {ex}")
 
 @app.post("/api/reports/{folder}/storyline")
 def api_build_storyline(folder: str, request: Request):

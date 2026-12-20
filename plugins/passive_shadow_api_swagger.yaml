@@ -1,0 +1,8 @@
+id: ACE-EASM-SHADOW-01
+title: OWASP API9:2023 — Lộ Shadow API / OpenAPI / Swagger / GraphQL / .env công khai
+severity: MEDIUM
+asvs_chapter: V14
+control_id: V14.2
+target_field: url
+pattern: "(?i)(/swagger|/openapi\\.json|/api-docs|/graphql|/actuator|/\\.env|/\\.git/|/web\\.config|/phpinfo\\.php)"
+remediation: Chặn truy cập công khai tới Swagger/OpenAPI/GraphQL/.env/.git trên ProxyHA; chỉ cho phép truy cập từ dải quản trị 10.7.0.0/24.

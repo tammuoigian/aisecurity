@@ -9,13 +9,14 @@ and queries local Ollama (VRAM-aware routing: fast=qwen3-vl:8b / deep=qwen3:30b-
 """
 import argparse
 import json
+import os
 import re
 import urllib.request
 from datetime import datetime
 from pathlib import Path
 import ollama_vram
 
-OLLAMA_DEFAULT = "http://127.0.0.1:11434"
+OLLAMA_DEFAULT = os.environ.get("OLLAMA_URL", "http://10.7.0.19:11434").rstrip("/")
 
 
 def _build_folder_digest(folder: Path) -> str:
