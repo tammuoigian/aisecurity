@@ -5697,6 +5697,13 @@ async def v8_api_health():
         "active_gpu": gpu.get("active_provider"),
     }
 
+@app.get("/api/graph/summary")
+def api_dual_graph_summary(request: Request):
+    """ARTEX-inspired Dual Graph Memory summary (Asset Graph + Exploration Graph)."""
+    import dual_graph_memory
+    return dual_graph_memory.get_graph_summary()
+
+
 @app.get("/api/aidr/inventory")
 def api_aidr_inventory(request: Request):
     """Lightweight read-only AIDR-Lite v2 AI-BOM (Skills, Plugins, Models, MCP Policy, Supply-Chain)."""
