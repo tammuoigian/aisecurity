@@ -1202,12 +1202,12 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       </div>
       <div class="grid2" style="margin-top:10px;gap:10px;font-size:12px;">
         <div class="card" style="border-left:3px solid #ec4899;">
-          <b>🛡️ AIDR-Lite v2 · OCSF-lite · 16 MITRE Playbooks</b><br>
-          • <b>AI-BOM &amp; Supply-Chain:</b> <code>GET /api/aidr/inventory</code> (<code>16/16</code> MITRE, <code>11/11</code> Plugins, <code>14</code> MCP Policies, <code>27/27 CLEAN</code>).<br>
-          • <b>Prompt Gateway:</b> <code>POST /api/aidr/inspect</code> — lọc ký tự vô hình / comment HTML ẩn → <code>ALLOW / REDACT / BLOCK</code>.<br>
-          • <b>Semantic DLP (0đ Ollama):</b> <code>scripts/semantic_dlp.py</code> (bảng lương, CCCD, STK, hợp đồng mật).<br>
-          • <b>OCSF-lite v1.3:</b> <code>scripts/ocsf_normalizer.py</code> chuẩn hóa Wazuh / CrowdSec / Falco / OpenCanary / TrueNAS.<br>
-          • <b>SCA Reachability (Trivy):</b> <code>scripts/sca_reachability.py</code> phân loại <code>REACHABLE</code> vs <code>INDIRECT_UNVERIFIED</code>.
+          <b>🛡️ v14.0: Dual Graph · Zero-Intent Planner · AIDR-Lite v2 · OCSF-lite · 16 Playbooks</b><br>
+          • <b>Dual Graph Memory (Chống ảo giác):</b> <code>GET /api/graph/summary</code> (<code>Asset Graph</code> + <code>Fact → proves → Finding</code>).<br>
+          • <b>Planner Zero-Intent (Read-Only):</b> <code>GET /api/graph/plan</code> — chạy trên <code>.3</code>, 0 gap tự dừng (0 token thừa).<br>
+          • <b>AIDR-Lite v2:</b> <code>GET /api/aidr/inventory</code> &amp; <code>POST /api/aidr/inspect</code> (<code>ALLOW / REDACT / BLOCK</code>).<br>
+          • <b>Semantic DLP (0đ Ollama):</b> <code>scripts/semantic_dlp.py</code> · <b>OCSF-lite v1.3:</b> <code>scripts/ocsf_normalizer.py</code>.<br>
+          • <b>SCA Reachability (Trivy):</b> <code>scripts/sca_reachability.py</code> (<code>REACHABLE</code> vs <code>INDIRECT_UNVERIFIED</code>).
         </div>
         <div class="card" style="border-left:3px solid #14b8a6;">
           <b>📋 Ghi chú theo dõi định kỳ (v13.0 — 8 Máy chủ Production)</b><br>
@@ -5702,6 +5702,13 @@ def api_dual_graph_summary(request: Request):
     """ARTEX-inspired Dual Graph Memory summary (Asset Graph + Exploration Graph)."""
     import dual_graph_memory
     return dual_graph_memory.get_graph_summary()
+
+
+@app.get("/api/graph/plan")
+def api_planner_cycle(request: Request):
+    """Read-only v14 Zero-Intent Planner (runs on siemace 10.7.0.3, holds no exec tools)."""
+    import planner_v14
+    return planner_v14.run_planner_cycle(record_to_graph=False)
 
 
 @app.get("/api/aidr/inventory")

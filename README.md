@@ -1,6 +1,6 @@
-# 🛡️ ACEFOODS AI Security Audit & Zero-Trust Agentic SOC Platform (`v13.0`)
+# 🛡️ ACEFOODS AI Security Audit & Zero-Trust Agentic SOC Platform (`v14.0`)
 
-**Nền tảng Kiểm toán Bảo mật Đa tầng & Vận hành SOC Tự động — 100% Phòng thủ (Defensive-Only) · Zero Source-Code Leakage · Zero-Secret Repo · 12 Tabs Web Portal (`http://10.7.0.3:2810`) · Wazuh `v5.0.0` (8/8 Active) · Purple Team 6 AI Agents · 27 Infra-Invariants · SHA-256 + Ed25519 Audit Ledger · OASM EASM · Hot-Reload Plugin Store (11 Rules) · Hybrid GPU (Local Ollama 0đ + Colab Pro+ Auto-Stop 45p).**
+**Nền tảng Kiểm toán Bảo mật Đa tầng & Vận hành SOC Tự động — 100% Phòng thủ (Defensive-Only) · Zero Source-Code Leakage · Zero-Secret Repo · 12 Tabs Web Portal (`http://10.7.0.3:2810`) · Wazuh `v5.0.0` (8/8 Active) · Dual Graph Memory (`Fact → proves → Finding`) · Zero-Intent Planner (`ARTEX`-inspired) · `AIDR-Lite v2` · `OCSF-lite v1.3` · `16` MITRE Playbooks · `11` Hot-Reload Plugins · `SCA Reachability` · `Semantic DLP` · Hybrid GPU (Local Ollama 0đ + Colab Pro+ Auto-Stop 45p).**
 
 > **Phạm vi giám sát Production (chuẩn tách biệt nghiêm ngặt):**
 > - Bao gồm **8 máy chủ Production** (`10.7.0.1`, `.3`, `.5`, `.21`, `.6`, `.7`, `.8`, `.17`), **10 Domain HTTPS**, **6 dịch vụ SOC lõi** và **TrueNAS Vault** (`UDP 514 Syslog`).
@@ -8,22 +8,22 @@
 
 ---
 
-## 1. Sơ Đồ Kiến Trúc Tổng Thể (`v13.0` — 7 Lớp Phòng Thủ & Hạ Tầng Mạng)
+## 1. Sơ Đồ Kiến Trúc Tổng Thể (`v14.0` — 7 Lớp Phòng Thủ & Hạ Tầng Mạng)
 
-### A. Sơ đồ Mạng & Hạ tầng Tổng thể (`v13`)
-![Sơ đồ Mạng & Hạ tầng ACEFOODS v13](docs/images/01_ACEFOODS_So_Do_Mang_Ha_Tang_v13.png)
-> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [01_ACEFOODS_So_Do_Mang_Ha_Tang_v13.drawio](docs/diagrams/01_ACEFOODS_So_Do_Mang_Ha_Tang_v13.drawio)
+### A. Sơ đồ Mạng & Hạ tầng Tổng thể (`v14`)
+![Sơ đồ Mạng & Hạ tầng ACEFOODS v14](docs/images/01_ACEFOODS_So_Do_Mang_Ha_Tang_v14.png)
+> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [01_ACEFOODS_So_Do_Mang_Ha_Tang_v14.drawio](docs/diagrams/01_ACEFOODS_So_Do_Mang_Ha_Tang_v14.drawio)
 
-### B. Mô hình Bảo mật 7 Lớp Phòng thủ Chiều sâu (`v13`)
-![Mô hình Bảo mật 7 Lớp ACEFOODS v13](docs/images/02_ACEFOODS_Mo_Hinh_Bao_Mat_7_Lop_v13.png)
-> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [02_ACEFOODS_Mo_Hinh_Bao_Mat_7_Lop_v13.drawio](docs/diagrams/02_ACEFOODS_Mo_Hinh_Bao_Mat_7_Lop_v13.drawio)
+### B. Mô hình Bảo mật 7 Lớp Phòng thủ Chiều sâu (`v14`)
+![Mô hình Bảo mật 7 Lớp ACEFOODS v14](docs/images/02_ACEFOODS_Mo_Hinh_Bao_Mat_7_Lop_v14.png)
+> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [02_ACEFOODS_Mo_Hinh_Bao_Mat_7_Lop_v14.drawio](docs/diagrams/02_ACEFOODS_Mo_Hinh_Bao_Mat_7_Lop_v14.drawio)
 
 ---
 
-## 2. Luồng Điều Phối Purple Team 6 AI Agents & Hybrid GPU
+## 2. Luồng AI Agent, `Dual Graph Memory` & `Planner Zero-Intent` (`v14`)
 
-![Mô hình AI Agent Zero-Trust ACEFOODS v13](docs/images/03_ACEFOODS_Mo_Hinh_AI_Agent_ZeroTrust_v13.png)
-> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [03_ACEFOODS_Mo_Hinh_AI_Agent_ZeroTrust_v13.drawio](docs/diagrams/03_ACEFOODS_Mo_Hinh_AI_Agent_ZeroTrust_v13.drawio)
+![Mô hình AI Agent Dual-Graph ACEFOODS v14](docs/images/03_ACEFOODS_Mo_Hinh_AI_Agent_DualGraph_v14.png)
+> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [03_ACEFOODS_Mo_Hinh_AI_Agent_DualGraph_v14.drawio](docs/diagrams/03_ACEFOODS_Mo_Hinh_AI_Agent_DualGraph_v14.drawio)
 
 ---
 
