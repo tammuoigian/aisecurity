@@ -463,7 +463,7 @@ async def run_purple_cycle(
         rep_dir.mkdir(parents=True, exist_ok=True)
         easm_data = get_latest_easm()
         md_lines = [
-            f"# BÁO CÁO KIỂM TOÁN AN NINH MẠNG & AI PURPLE TEAM — ACEFOODS (v11)",
+            f"# BÁO CÁO KIỂM TOÁN AN NINH MẠNG & AI PURPLE TEAM — ACEFOODS (v14.0)",
             f"- **Mã phiên:** `{run_id}` | **Thời gian:** `{record['created_at']}` | **Thời lượng:** `{record['elapsed_sec']}s`",
             f"- **AI Engine:** `{ai_meta.get('provider','?').upper()}` · Model: `{ai_meta.get('model','?')}`",
             f"- **Điểm Kiểm định AI Agents (Scorecard):** **{total_score} / 100** — *{grade}*",
@@ -610,7 +610,7 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
     )
 
     lines = [
-        "🛡️ <b>BÁO CÁO AN NINH MẠNG &amp; ZERO-TRUST AI SOC — ACEFOODS (v13)</b>",
+        "🛡️ <b>BÁO CÁO AN NINH MẠNG &amp; ZERO-TRUST AI SOC — ACEFOODS (v14.0)</b>",
         f"🕒 <code>{html_lib.escape(str(record.get('created_at', '')))}</code>  |  ⏱️ <code>{record.get('elapsed_sec', 0)}s</code>",
         f"🏆 <b>ĐIỂM KIỂM ĐỊNH AI AGENTS: {sc.get('total', 0)}/100</b> — <i>{html_lib.escape(str(sc.get('grade', '')))}</i>",
         "━━━━━━━━━━━━━━━━━━━━━━",
