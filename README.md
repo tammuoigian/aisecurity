@@ -14,9 +14,17 @@
 ![Sơ đồ Mạng & Hạ tầng ACEFOODS v14](docs/images/01_ACEFOODS_So_Do_Mang_Ha_Tang_v14.png)
 > 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [01_ACEFOODS_So_Do_Mang_Ha_Tang_v14.drawio](docs/diagrams/01_ACEFOODS_So_Do_Mang_Ha_Tang_v14.drawio)
 
+### A2. Mindmap Hạ tầng Mạng Production (`v14` — Nhìn nhanh 5 giây)
+![Mindmap Hạ tầng Mạng ACEFOODS v14](docs/images/07_ACEFOODS_Network_Mindmap_v14.png)
+> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [07_ACEFOODS_Network_Mindmap_v14.drawio](docs/diagrams/07_ACEFOODS_Network_Mindmap_v14.drawio)
+
 ### B. Mô hình Bảo mật 7 Lớp Phòng thủ Chiều sâu (`v14`)
 ![Mô hình Bảo mật 7 Lớp ACEFOODS v14](docs/images/02_ACEFOODS_Mo_Hinh_Bao_Mat_7_Lop_v14.png)
 > 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [02_ACEFOODS_Mo_Hinh_Bao_Mat_7_Lop_v14.drawio](docs/diagrams/02_ACEFOODS_Mo_Hinh_Bao_Mat_7_Lop_v14.drawio)
+
+### B2. Mindmap Phòng thủ 7 Lớp Chiều sâu (`v14` + `AIDR-Lite v2` + `OWASP AIVSS v1.0`)
+![Mindmap Bảo mật 7 Lớp ACEFOODS v14](docs/images/08_ACEFOODS_7Layer_Security_Mindmap_v14.png)
+> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [08_ACEFOODS_7Layer_Security_Mindmap_v14.drawio](docs/diagrams/08_ACEFOODS_7Layer_Security_Mindmap_v14.drawio)
 
 ---
 
