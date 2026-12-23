@@ -188,3 +188,17 @@ Lấy cảm hứng từ **CrowdStrike Falcon AIDR** và **CyberServal AIDR** nh�
 | **Semantic DLP (Local Ollama 0đ)** | `scripts/semantic_dlp.py` | Phân loại ngữ nghĩa bảng lương, CCCD, STK, hợp đồng mật, secrets (0 byte rời LAN) |
 | **MCP Tool-Call Policy (`T6/T7`)** | `MCP_TOOL_POLICY` | Phân tách rõ tool `READ_ONLY`, `ALLOW_ROE_SCOPED` và **`ED25519_LEASE_REQUIRED`** (`/ban`, `/isolate`) |
 | **SCA Reachability (Trivy)** | `scripts/sca_reachability.py` | Lọc CVE `REACHABLE` vs `INDIRECT_UNVERIFIED` giảm báo động giả |
+| **`OWASP AIVSS v1.0` Scorer** | `GET /api/aivss/fixtures` · `POST /api/aivss/score` | Bảng tra định tính `LC/CP/AP/RH/ES` → `Effect Class (A2>A1>AX>A0)`, `Table 11/12`, `BOD 26-04` (`13/13 PASS`) |
+| **`ASI01–ASI10` & Negative Test `rh_evidence`** | `GET /api/aidr/inventory` → `aivss_v1_summary` | Ánh xạ 10 rủi ro Agentic với nhãn `ES:N/M/W`; thiếu bằng chứng `RH` bắt buộc trả `RH:X` & `reassess_required=true` |
+
+---
+
+## 10. Sơ Đồ Luồng & Mindmap Hệ Thống AI Agent (`v14.0` + `OWASP AIVSS v1.0`)
+
+### A. Sơ đồ Luồng Vận hành Hệ thống AI Agent End-to-End
+![Sơ đồ Luồng AI Agent ACEFOODS v14](docs/images/05_ACEFOODS_AI_Agent_Flow_v14.png)
+> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [05_ACEFOODS_AI_Agent_Flow_v14.drawio](docs/diagrams/05_ACEFOODS_AI_Agent_Flow_v14.drawio)
+
+### B. Mindmap Toàn cảnh Kiến trúc Hệ thống AI Agent (6 Trụ cột)
+![Mindmap Toàn cảnh AI Agent ACEFOODS v14](docs/images/06_ACEFOODS_AI_Agent_Mindmap_v14.png)
+> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [06_ACEFOODS_AI_Agent_Mindmap_v14.drawio](docs/diagrams/06_ACEFOODS_AI_Agent_Mindmap_v14.drawio)
