@@ -5711,6 +5711,31 @@ def api_planner_cycle(request: Request):
     return planner_v14.run_planner_cycle(record_to_graph=False)
 
 
+@app.get("/api/aivss/fixtures")
+def api_aivss_fixtures():
+    """Run all 13 OWASP AIVSS v1.0 Table 15 conformance fixtures."""
+    import aivss_scorer
+    return aivss_scorer.run_conformance_tests()
+
+
+@app.post("/api/aivss/score")
+async def api_aivss_score(request: Request):
+    """Score a vulnerability using OWASP AIVSS v1.0 lookup tables (no arithmetic on ordinal labels)."""
+    import aivss_scorer
+    body = await request.json()
+    try:
+        return aivss_scorer.score_aivss(
+            cvss_score=float(body["cvss_score"]),
+            metrics=body.get("metrics"),
+            vector=body.get("vector"),
+            base_bod_tier=body.get("base_bod_tier"),
+            reassess_by=body.get("reassess_by"),
+            finding_id=body.get("finding_id"),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.get("/api/aidr/inventory")
 def api_aidr_inventory(request: Request):
     """Lightweight read-only AIDR-Lite v2 AI-BOM (Skills, Plugins, Models, MCP Policy, Supply-Chain)."""
