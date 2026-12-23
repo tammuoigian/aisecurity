@@ -1198,53 +1198,76 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       }
     </script>
 
-    <pre style="background:#020617;border:1px solid #1e293b;border-radius:8px;padding:12px;font-size:12px;line-height:1.45;overflow:auto;color:#cbd5e1;">
-┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  👤 QUẢN TRỊ AN NINH / IT SECOPS ──► Telegram (/monitor, /triage, /dfir, /easm, /ledger, /ban)  │
-│                                  ──► Web Portal LAN: http://10.7.0.3:2810 (12 Tabs · PDF/XLSX)  │
-└──────────────────────────────────────────────┬──────────────────────────────────────────────────┘
-                                               ▼ Cổng Zero-Trust (AIDR-Lite v2 → Planner → Ed25519 Lease 90s)
-┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  🟣 AI SECURITY AUDIT v14.0 (10.7.0.3:2810) + 🧠 HYBRID GPU (Ollama Local 0đ + Colab CU Guard)  │
-│     • Mặc định 24/7 (0đ): Ollama Local (qwen3:30b-a3b · qwen3-vl:8b · deepseek-r1:14b)          │
-│     • Tùy chọn mở rộng: Colab Pro+ L4/A100 (AUTO_STOP_MINUTES = 45 + runtime.unassign())        │
-├──────────────────────────────────────────────┬──────────────────────────────────────────────────┤
-│  🛡️ AIDR-LITE v2 &amp; OWASP AIVSS v1.0          │  🕸️ DUAL GRAPH &amp; PURPLE TEAM (6 AGENTS)          │
-│  1. Prompt Gateway (ALLOW / REDACT / BLOCK)  │  4. Dual Graph (Fact --proves--&gt; Finding, 20 nút)│
-│  2. Semantic DLP (0đ) + Negative Test RH:X   │  5. Zero-Intent Planner (chỉ-đọc, 16 Playbooks)  │
-│  3. AIVSS v1.0 (13/13 PASS · BOD 26-04 SLA)  │  6. 27 Invariants + 11 Plugins + Audit Ledger    │
-└──────────────────────┬───────────────────────┴───────────────────────┬──────────────────────────┘
-                       ▼ Thực thi an toàn (RoE Deny-Wins)              ▲ Thu thập Telemetry 24/7 (OCSF v1.3)
-┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  🛡️ HẠ TẦNG MỤC TIÊU 7 LỚP ACEFOODS v14.0 (8 Máy chủ Production · 10/10 Domain · 6/6 SOC UP)    │
-│  • Lớp 1–2 (Edge/WAAP): TPCloud LB → ProxyHA-01 (.5) &amp; ProxyHA-02 (.21) [Nginx + ModSec 3.0.17  │
-│    + CRS 4.28 libinjection + Rate-Limit 4 vùng + CrowdSec HA Sync]                              │
-│  • Lớp 3–4 (App/DB/Kernel): APP-SSE (.7) · API (.6) · DB-SSE (.8) [Win2025, Defender Full,      │
-│    5 ASR (3 Block · 2 Audit), CFA/NP Audit, SMB Signing, SQL Cap 44/56 GB, Sysmon64, chặn 853]  │
-│    Web-Marketing (.17, Falco modern_ebpf) · VPN-Monitor (.1, WireGuard &amp; Zabbix)                │
-│  • Lớp 5–7 (SOC/Vault/AI): Wazuh v5.0.0 (8/8 Active) · TheHive 5 (:9000) · MISP (https://:8443) │
-│    Velociraptor (:8889) · NetAlertX (:20211) · OpenCanary · Audit Ledger Ed25519 ·              │
-│    TrueNAS Pull 02:30 AM → ZFS Hold 30 ngày (UDP 514 Syslog về SIEM)                            │
-└─────────────────────────────────────────────────────────────────────────────────────────────────┘</pre>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:10px;font-size:12.5px;line-height:1.6;">
-      <div class="card">
-        <b>📅 1. Quy trình Vận hành Hàng ngày (5 phút buổi sáng)</b><br>
-        • Mở <b>Tab 11 (NOC Monitor)</b> hoặc gõ <code>/monitor</code> trên Telegram → xác nhận <b>8/8</b> Server Prod UP, <b>10/10</b> Domain HTTP 200, hạn SSL &gt;14 ngày, <b>6/6</b> SOC UP.<br>
-        • Mở <b>Tab 12 (Purple Team)</b> / <b>Tab 6 (PDF &amp; Excel)</b> xem phiên quét đêm <b>01:45 AM (+07:00)</b> (Scorecard 100đ, <b>27 Invariants</b>, Ledger Ed25519).<br>
-        • Gõ <code>/easm</code> hoặc <code>/ledger</code> để kiểm tra bề mặt tấn công mới &amp; tính toàn vẹn sổ cái mật mã.
+    <!-- Sơ đồ Cấu trúc 5 Tầng Hiện Đại (HTML/CSS — thay thế hoàn toàn ASCII cũ) -->
+    <div style="margin-bottom:14px;padding:12px;background:#020617;border:1px solid #1e293b;border-radius:10px;">
+      <div style="font-size:12.5px;font-weight:700;color:#38bdf8;margin-bottom:10px;">⚡ Kiến trúc Vận hành 5 Tầng — ACEFOODS AI Security Audit v14.0 (Zero-Trust · Đã tách Colab · 0đ Local)</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;font-size:12px;line-height:1.5;">
+        <div class="card" style="padding:10px;border-top:3px solid #38bdf8;background:#0f172a;">
+          <b style="color:#7dd3fc;">1️⃣ Cổng Điều khiển &amp; MCP</b><br>
+          • <b>Quản trị An ninh / IT SecOps</b><br>
+          • Web Portal 12 Tabs (<code>:2810</code>)<br>
+          • <b>Antigravity MCP</b> (<b>44 Tools</b>)<br>
+          • Telegram Bot (<code>/monitor</code>, <code>/ban</code>)
+        </div>
+        <div class="card" style="padding:10px;border-top:3px solid #f59e0b;background:#0f172a;">
+          <b style="color:#fcd34d;">2️⃣ Phòng vệ AIDR-Lite v2</b><br>
+          • Prompt Gateway (<code>ALLOW/REDACT/BLOCK</code>)<br>
+          • <b>Semantic DLP Local (0đ)</b><br>
+          • AI-BOM (16 Playbooks · 11 Plugins)<br>
+          • Negative Test <code>rh_evidence</code> (<code>RH:X</code>)
+        </div>
+        <div class="card" style="padding:10px;border-top:3px solid #a855f7;background:#0f172a;">
+          <b style="color:#d8b4fe;">3️⃣ Điều phối &amp; Chống ảo giác</b><br>
+          • <b>Dual Graph</b> (<code>Fact → proves → Finding</code>)<br>
+          • <b>Zero-Intent Planner</b> (chỉ-đọc trên <code>.3</code>)<br>
+          • 6 Purple Agents · <b>27 Invariants</b><br>
+          • <b>Ollama Local (0đ)</b> (<code>qwen3:30b-a3b</code>)
+        </div>
+        <div class="card" style="padding:10px;border-top:3px solid #ec4899;background:#0f172a;">
+          <b style="color:#fbcfe8;">4️⃣ Chấm điểm OWASP AIVSS v1.0</b><br>
+          • 5 chỉ số định tính: <code>LC/CP/AP/RH/ES</code><br>
+          • Thang <code>A2 &gt; A1 &gt; AX &gt; A0</code> (<b>13/13 PASS</b>)<br>
+          • Table 11 (<code>U</code>) &amp; Table 12 (sàn CVSS)<br>
+          • <b>BOD 26-04:</b> <code>FSU→60D→14D→3D</code>
+        </div>
+        <div class="card" style="padding:10px;border-top:3px solid #22c55e;background:#0f172a;">
+          <b style="color:#86efac;">5️⃣ Hạ tầng 7 Lớp &amp; SOC</b><br>
+          • <b>8/8 Prod UP</b> · <b>10/10 Domain 200</b><br>
+          • ProxyHA (ModSec 3.0.17 · CrowdSec)<br>
+          • Win2025 (5 ASR · SMB Sign · SQL 44G)<br>
+          • Wazuh v5 · TheHive · MISP · ZFS 30d
+        </div>
       </div>
-      <div class="card">
-        <b>🚀 2. Định tuyến GPU Local (0đ) &amp; Colab Pro+ (CU Guard 45p)</b><br>
-        • Mặc định khi tách Colab, mọi AI Agent tự gọi về <b>Ollama Local (0đ)</b> với <code>qwen3:30b-a3b</code>.<br>
-        • Khi cần phân tích rất nặng mới bật Notebook Colab (đã gắn chốt <b>AUTO_STOP_MINUTES = 45</b> + <code>runtime.unassign()</code> chống trừ hết CU).<br>
-        • Copy dòng <code>/register_colab ...</code> dán vào Telegram là đồng bộ ngay trong 3 giây.
+    </div>
+
+    <!-- 4 Quy trình Vận hành Thực tế v14.0 -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-top:10px;font-size:12.3px;line-height:1.58;">
+      <div class="card" style="border-left:3px solid #38bdf8;">
+        <b>📅 1. Quy trình Vận hành Sáng (5 phút)</b><br>
+        • Mở <b>Tab 11 (NOC Monitor)</b> hoặc gõ <code>/monitor</code> trên Telegram → xác nhận <b>8/8</b> Server Prod UP, <b>10/10</b> Domain HTTP 200, <b>6/6</b> SOC UP.<br>
+        • Xem <b>Tab 12 (Purple Team)</b> / <b>Digest 07:30</b>: kết quả quét 01:45 AM (<b>27 Invariants</b>, 100/100, bảng RAM 8 máy).<br>
+        • Gõ <code>/ledger</code> xác minh sổ cái SHA-256 + Ed25519 không bị chỉnh sửa.
       </div>
-      <div class="card">
-        <b>🚨 3. Truy cập Công cụ SOC &amp; Ứng cứu P0 (&lt; 15 phút)</b><br>
-        • <b>Wazuh v5.0:</b> <code>https://10.7.0.3/app/login</code> | <b>TheHive 5:</b> <code>http://10.7.0.3:9000/login</code><br>
-        • <b>MISP (bắt buộc HTTPS):</b> <code>https://10.7.0.3:8443/</code> | <b>NetAlertX:</b> <code>http://10.7.0.3:20211/</code><br>
-        • <b>Velociraptor:</b> <code>https://10.7.0.3:8889/</code> | <b>Audit Portal:</b> <code>http://10.7.0.3:2810/</code><br>
-        • <b>Xử lý P0:</b> <code>/soar_ban &lt;IP&gt;</code> → xác nhận <code>/approve &lt;LEASE_ID&gt;</code> (TTL 90s) → chạy <code>/dfir</code> &amp; mở Case TheHive 5.
+      <div class="card" style="border-left:3px solid #a855f7;">
+        <b>🤖 2. AI Local (0đ) &amp; Kết nối MCP Antigravity (44 Tools)</b><br>
+        • <b>Đã tách Colab:</b> mọi AI Agent tự động dùng <b>Ollama Local (0đ)</b> (<code>qwen3:30b-a3b</code>).<br>
+        • <b>Khi cài lại máy SIEM (<code>10.7.0.3</code>):</b><br>
+        &nbsp;&nbsp;1) Lấy key: <code>sudo jq -r '.mcp_api_key' /opt/acefoods-aisecurity-v8/web/auth.json</code><br>
+        &nbsp;&nbsp;2) Dán vào <code>mcp_config.json</code> (<code>AISEC_URL=http://10.7.0.3:2810</code>)<br>
+        &nbsp;&nbsp;3) Test 2s: <code>python mcp/server.py --self-check</code> → <code>ok: true</code>.
+      </div>
+      <div class="card" style="border-left:3px solid #ec4899;">
+        <b>🛡️ 3. Kiểm định AI (AIDR-Lite v2 &amp; OWASP AIVSS v1.0)</b><br>
+        • Kiểm soát mọi prompt qua <code>POST /api/aidr/inspect</code> (<code>ALLOW / REDACT / BLOCK</code> + Semantic DLP 0đ).<br>
+        • Chấm điểm lỗ hổng Agentic bằng <code>POST /api/aivss/score</code> (đảm bảo thiếu bằng chứng <code>RH</code> bắt buộc trả <code>RH:X</code>).<br>
+        • Bấm 2 nút kiểm định nhanh phía dưới để chạy <b>AIVSS 13/13</b> &amp; <b>Negative Test RH:X</b> bất cứ lúc nào.
+      </div>
+      <div class="card" style="border-left:3px solid #ef4444;">
+        <b>🚨 4. Công cụ SOC &amp; Ứng cứu P0 (&lt; 15 phút)</b><br>
+        • <b>Wazuh v5.0:</b> <code>https://10.7.0.3/app/login</code> · <b>TheHive 5:</b> <code>http://10.7.0.3:9000/login</code><br>
+        • <b>MISP (HTTPS):</b> <code>https://10.7.0.3:8443/</code> · <b>Velociraptor:</b> <code>https://10.7.0.3:8889/</code><br>
+        • <b>NetAlertX:</b> <code>http://10.7.0.3:20211/</code><br>
+        • <b>Ứng cứu P0:</b> <code>/soar_ban &lt;IP&gt;</code> → duyệt <code>/approve &lt;LEASE_ID&gt;</code> (Ed25519 TTL 90s) → mở Case TheHive 5.
       </div>
     </div>
     <div style="margin-top:12px;border-top:1px solid #1e293b;padding-top:12px;">
