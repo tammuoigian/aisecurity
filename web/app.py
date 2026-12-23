@@ -493,7 +493,7 @@ threading.Thread(target=_scheduler_loop, daemon=True).start()
 app = FastAPI(title="AI Security Audit Platform v7.14.0")
 
 LOGIN_HTML = """<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>ACEFOODS AI Security Audit v14.0 — Đăng nhập</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}
 .card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:380px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
@@ -512,7 +512,7 @@ button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;bo
 </form></div></body></html>"""
 
 MAIN_HTML = r"""<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>ACEFOODS AI Security Audit v14.0 — Port 2810</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:14px}
