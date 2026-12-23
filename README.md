@@ -10,6 +10,10 @@
 
 ## 1. Sơ Đồ Kiến Trúc Tổng Thể (`v14.0` — 7 Lớp Phòng Thủ & Hạ Tầng Mạng)
 
+### 0. Mindmap Tổng thể Nền tảng AI Security Audit (`v14.0` — `http://10.7.0.3:2810`)
+![Mindmap Tổng thể AI Security Audit ACEFOODS v14](docs/images/09_ACEFOODS_AI_Security_Audit_Mindmap_v14.png)
+> 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [09_ACEFOODS_AI_Security_Audit_Mindmap_v14.drawio](docs/diagrams/09_ACEFOODS_AI_Security_Audit_Mindmap_v14.drawio)
+
 ### A. Sơ đồ Mạng & Hạ tầng Tổng thể (`v14`)
 ![Sơ đồ Mạng & Hạ tầng ACEFOODS v14](docs/images/01_ACEFOODS_So_Do_Mang_Ha_Tang_v14.png)
 > 📐 File gốc Draw.io (chỉnh sửa trực tiếp): [01_ACEFOODS_So_Do_Mang_Ha_Tang_v14.drawio](docs/diagrams/01_ACEFOODS_So_Do_Mang_Ha_Tang_v14.drawio)

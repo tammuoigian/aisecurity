@@ -617,7 +617,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v13.0 Zero-Trust &amp; OASM EASM <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v14.0 — Zero-Trust · AIDR-Lite v2 · OWASP AIVSS v1.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 8 Prod UP</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">Dual Graph · Zero-Intent Planner · OCSF v1.3 · 16 Playbooks · 11 Plugins</span><span class="badge badge-push">AIVSS 13/13</span><span class="badge">Ollama Local 0đ · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1116,55 +1116,135 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 
 <div id="tab-guide" class="hidden">
   <div class="card" style="border-color:#38bdf8;margin-bottom:14px;">
-    <h3 style="margin-top:0;color:#38bdf8;">🏛️ SƠ ĐỒ KIẾN TRÚC TỔNG QUAN &amp; QUY TRÌNH VẬN HÀNH AI SECURITY SECOPS (ACEFOODS v13.0 ZERO-TRUST)</h3>
+    <h3 style="margin-top:0;color:#38bdf8;">🏛️ SƠ ĐỒ KIẾN TRÚC TỔNG QUAN &amp; MINDMAP HỆ THỐNG AI SECURITY AUDIT (ACEFOODS v14.0)</h3>
+
+    <!-- Thư viện 5 Sơ đồ & Mindmap Trực quan v14.0 (HD PNG + Draw.io + Lightbox) -->
+    <div style="margin-bottom:14px;padding:12px;background:#020617;border:1px solid #1e293b;border-radius:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <b style="color:#f472b6;font-size:13.5px;">🗺️ Bộ 5 Sơ Đồ Luồng &amp; Mindmap Chuẩn v14.0 (Bấm ảnh để phóng to · Tải file gốc Draw.io)</b>
+        <span style="font-size:11.5px;color:#94a3b8;">Đồng bộ thực tế: 8 Máy chủ Prod · 10 Domain HTTP 200 · 6 SOC · AIDR-Lite v2 · OWASP AIVSS v1.0</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
+        <div class="card" style="padding:10px;border-color:#ec4899;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#fbcfe8;font-size:12.5px;">🏛️ Mindmap Tổng thể AI Security Audit v14.0</b>
+            <a href="/api/diagrams/09_ACEFOODS_AI_Security_Audit_Mindmap_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/09_ACEFOODS_AI_Security_Audit_Mindmap_v14.png" alt="Mindmap Tổng thể AI Security Audit v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+        <div class="card" style="padding:10px;border-color:#9333ea;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#e9d5ff;font-size:12.5px;">⚙️ Sơ đồ Luồng Vận hành AI Agent v14.0</b>
+            <a href="/api/diagrams/05_ACEFOODS_AI_Agent_Flow_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/05_ACEFOODS_AI_Agent_Flow_v14.png" alt="Sơ đồ Luồng AI Agent v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+        <div class="card" style="padding:10px;border-color:#6366f1;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#c7d2fe;font-size:12.5px;">🧠 Mindmap Toàn cảnh AI Agent v14.0</b>
+            <a href="/api/diagrams/06_ACEFOODS_AI_Agent_Mindmap_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/06_ACEFOODS_AI_Agent_Mindmap_v14.png" alt="Mindmap Toàn cảnh AI Agent v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+        <div class="card" style="padding:10px;border-color:#0284c7;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#bae6fd;font-size:12.5px;">🌐 Mindmap Hạ tầng Mạng Production v14.0</b>
+            <a href="/api/diagrams/07_ACEFOODS_Network_Mindmap_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/07_ACEFOODS_Network_Mindmap_v14.png" alt="Mindmap Hạ tầng Mạng Production v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+        <div class="card" style="padding:10px;border-color:#16a34a;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#bbf7d0;font-size:12.5px;">🛡️ Mindmap Bảo mật 7 Lớp Chiều sâu v14.0</b>
+            <a href="/api/diagrams/08_ACEFOODS_7Layer_Security_Mindmap_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/08_ACEFOODS_7Layer_Security_Mindmap_v14.png" alt="Mindmap Bảo mật 7 Lớp Chiều sâu v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+      </div>
+    </div>
+
+    <!-- Lightbox Modal phóng to sơ đồ -->
+    <div id="diagLightbox" onclick="this.style.display='none'" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.92);padding:24px;align-items:center;justify-content:center;flex-direction:column;cursor:zoom-out;">
+      <div id="diagLightboxTitle" style="color:#f8fafc;font-weight:700;font-size:15px;margin-bottom:10px;"></div>
+      <img id="diagLightboxImg" src="" alt="" style="max-width:96vw;max-height:86vh;border-radius:10px;border:1px solid #475569;box-shadow:0 20px 60px rgba(0,0,0,0.8);">
+      <div style="color:#94a3b8;font-size:12px;margin-top:8px;">Bấm bất kỳ đâu để đóng</div>
+    </div>
+    <script>
+      function openDiagramLightbox(src, title){
+        const lb = document.getElementById('diagLightbox');
+        document.getElementById('diagLightboxImg').src = src;
+        document.getElementById('diagLightboxTitle').textContent = title || '';
+        lb.style.display = 'flex';
+      }
+      async function runQuickAivssCheck(){
+        const box = document.getElementById('v14QuickCheckOut');
+        box.textContent = '⏳ Đang chạy 13 bài kiểm định chuẩn OWASP AIVSS v1.0...';
+        try {
+          const r = await fetch('/api/aivss/fixtures');
+          const d = await r.json();
+          box.innerHTML = `<span style="color:${d.all_pass?'#4ade80':'#f87171'}"><b>OWASP AIVSS v1.0:</b> ${d.passed}/${d.total} PASS · table11_no_value_4=${d.invariants.table11_no_value_4} · bod2604_ok=${d.invariants.bod2604_tier_advance_ok}</span>`;
+        } catch(e){ box.textContent = '❌ Lỗi: ' + e; }
+      }
+      async function runQuickAidrCheck(){
+        const box = document.getElementById('v14QuickCheckOut');
+        box.textContent = '⏳ Đang kiểm tra AIDR-Lite v2 & Negative Test RH:X...';
+        try {
+          const r = await fetch('/api/aidr/inventory');
+          const d = await r.json();
+          const av = d.aivss_v1_summary || {};
+          const nt = av.rh_evidence_negative_test || {};
+          box.innerHTML = `<span style="color:#4ade80"><b>${d.version}:</b> ${d.skills_summary.total} Playbooks · ${d.plugins_summary.enabled}/${d.plugins_summary.total} Plugins · Supply=${d.supply_chain_scan.status} · NEG-TEST RH=${nt.actual_rh} (${nt.pass?'PASS':'FAIL'})</span>`;
+        } catch(e){ box.textContent = '❌ Lỗi: ' + e; }
+      }
+    </script>
+
     <pre style="background:#020617;border:1px solid #1e293b;border-radius:8px;padding:12px;font-size:12px;line-height:1.45;overflow:auto;color:#cbd5e1;">
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
 │  👤 QUẢN TRỊ AN NINH / IT SECOPS ──► Telegram (/monitor, /triage, /dfir, /easm, /ledger, /ban)  │
 │                                  ──► Web Portal LAN: http://10.7.0.3:2810 (12 Tabs · PDF/XLSX)  │
 └──────────────────────────────────────────────┬──────────────────────────────────────────────────┘
-                                               ▼ Cổng Zero-Trust (Planner → Ed25519 Lease 90s → /approve)
+                                               ▼ Cổng Zero-Trust (AIDR-Lite v2 → Planner → Ed25519 Lease 90s)
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  🟣 PURPLE TEAM ORCHESTRATOR (10.7.0.3:2810) + 🧠 HYBRID GPU (OWASP LLM01 + PII Masking)        │
-│     • Chính (Nặng): Colab Pro+ L4/A100 (Nemotron-30B · Muse-Glimmer-30B · qwen2.5:72b)          │
-│     • Dự phòng 24/7 (0đ): Local Ollama 10.7.0.19 RTX 3050 (deepseek-9b + qwen3-vl, xả VRAM 60s) │
+│  🟣 AI SECURITY AUDIT v14.0 (10.7.0.3:2810) + 🧠 HYBRID GPU (Ollama Local 0đ + Colab CU Guard)  │
+│     • Mặc định 24/7 (0đ): Ollama Local (qwen3:30b-a3b · qwen3-vl:8b · deepseek-r1:14b)          │
+│     • Tùy chọn mở rộng: Colab Pro+ L4/A100 (AUTO_STOP_MINUTES = 45 + runtime.unassign())        │
 ├──────────────────────────────────────────────┬──────────────────────────────────────────────────┤
-│  🔴 RED TEAM CLUSTER (Safe-Sim 01:45 AM)     │  🔵 BLUE TEAM CLUSTER (24/7 Telemetry &amp; SOAR)    │
-│  1. Edge WAAP (8 CVE + 4 biến thể mới)       │  4. SOC Triage (Wazuh v5.0, Canary, DNS HA)      │
-│  2. App, SAST &amp; ARTEX (10.7.0.19:8787)       │  5. DFIR Hunt (Velociraptor :8889, MISP :8443)   │
-│  3. DB, Canary (10 cổng) &amp; TrueNAS 514       │  6. Scorecard 100đ + 28 Invariants + Ledger      │
+│  🛡️ AIDR-LITE v2 &amp; OWASP AIVSS v1.0          │  🕸️ DUAL GRAPH &amp; PURPLE TEAM (6 AGENTS)          │
+│  1. Prompt Gateway (ALLOW / REDACT / BLOCK)  │  4. Dual Graph (Fact --proves--&gt; Finding, 20 nút)│
+│  2. Semantic DLP (0đ) + Negative Test RH:X   │  5. Zero-Intent Planner (chỉ-đọc, 16 Playbooks)  │
+│  3. AIVSS v1.0 (13/13 PASS · BOD 26-04 SLA)  │  6. 27 Invariants + 11 Plugins + Audit Ledger    │
 └──────────────────────┬───────────────────────┴───────────────────────┬──────────────────────────┘
-                       ▼ Thực thi an toàn (RoE)                        ▲ Thu thập Telemetry 24/7
+                       ▼ Thực thi an toàn (RoE Deny-Wins)              ▲ Thu thập Telemetry 24/7 (OCSF v1.3)
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  🛡️ HẠ TẦNG MỤC TIÊU 7 LỚP ACEFOODS v13 (10.7.0.0/24 &amp; 20.0.0.0/24 · Tách biệt smokyace.vn)     │
-│  • Lớp 1–2 (Edge/WAAP): TPCloud LB → ProxyHA-01 (.5) &amp; ProxyHA-02 (.21) [Nginx 1.30.7 +         │
-│    ModSec 3.0.17 + CRS 4.28 + Virtual Patch v2 + CrowdSec + AI Labyrinth + DNS Secondary :53]   │
-│  • Lớp 3–4 (App/DB/Kernel): APP-SSE (.7) · API (.6) · DB-SSE (.8) [Win2025 KB5143580, Sysmon64, │
-│    4 ASR, SQL DLP 33205, chặn 8.8.8.8 &amp; DoT 853] · Mailcow (.22, SPF+DMARC OK, Micro-seg) ·     │
-│    Web-Marketing (.17, Falco modern_ebpf 5 luật, 5 OWASP Headers) · VPN-Monitor (.1, 18 Peers)  │
-│  • Lớp 5–7 (SOC/EASM/Vault): Wazuh v5.0.0 (8/8 · 3.000+ WCS + 46 Sigma) · TheHive 5 (:9000) ·   │
-│    MISP (https://:8443) · Velociraptor (:8889) · NetAlertX L2 (:20211) · OpenCanary (10 cổng) · │
-│    OASM EASM (14.633 Nuclei CVE · 0 Takeover) · Audit Ledger Ed25519 · Backup SOC 02:15 AM ·    │
-│    TrueNAS ZFS Hold 30 ngày (20.0.0.134 ──► UDP 514 Syslog về 20.0.0.108)                       │
+│  🛡️ HẠ TẦNG MỤC TIÊU 7 LỚP ACEFOODS v14.0 (8 Máy chủ Production · 10/10 Domain · 6/6 SOC UP)    │
+│  • Lớp 1–2 (Edge/WAAP): TPCloud LB → ProxyHA-01 (.5) &amp; ProxyHA-02 (.21) [Nginx + ModSec 3.0.17  │
+│    + CRS 4.28 libinjection + Rate-Limit 4 vùng + CrowdSec HA Sync]                              │
+│  • Lớp 3–4 (App/DB/Kernel): APP-SSE (.7) · API (.6) · DB-SSE (.8) [Win2025, Defender Full,      │
+│    5 ASR (3 Block · 2 Audit), CFA/NP Audit, SMB Signing, SQL Cap 44/56 GB, Sysmon64, chặn 853]  │
+│    Web-Marketing (.17, Falco modern_ebpf) · VPN-Monitor (.1, WireGuard &amp; Zabbix)                │
+│  • Lớp 5–7 (SOC/Vault/AI): Wazuh v5.0.0 (8/8 Active) · TheHive 5 (:9000) · MISP (https://:8443) │
+│    Velociraptor (:8889) · NetAlertX (:20211) · OpenCanary · Audit Ledger Ed25519 ·              │
+│    TrueNAS Pull 02:30 AM → ZFS Hold 30 ngày (UDP 514 Syslog về SIEM)                            │
 └─────────────────────────────────────────────────────────────────────────────────────────────────┘</pre>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:10px;font-size:12.5px;line-height:1.6;">
       <div class="card">
         <b>📅 1. Quy trình Vận hành Hàng ngày (5 phút buổi sáng)</b><br>
-        • Mở <b>Tab 11 (NOC Monitor)</b> hoặc gõ <code>/monitor</code> trên Telegram → xác nhận 9/9 Server UP, 10/10 Domain HTTP 200, hạn SSL &gt;14 ngày, 6/6 SOC UP.<br>
-        • Mở <b>Tab 12 (Purple Team)</b> / <b>Tab 6 (PDF &amp; Excel)</b> xem kết quả phiên quét đêm <b>01:45 AM (+07:00)</b> (Scorecard 100đ, 28 Invariants, Ledger Ed25519).<br>
+        • Mở <b>Tab 11 (NOC Monitor)</b> hoặc gõ <code>/monitor</code> trên Telegram → xác nhận <b>8/8</b> Server Prod UP, <b>10/10</b> Domain HTTP 200, hạn SSL &gt;14 ngày, <b>6/6</b> SOC UP.<br>
+        • Mở <b>Tab 12 (Purple Team)</b> / <b>Tab 6 (PDF &amp; Excel)</b> xem phiên quét đêm <b>01:45 AM (+07:00)</b> (Scorecard 100đ, <b>27 Invariants</b>, Ledger Ed25519).<br>
         • Gõ <code>/easm</code> hoặc <code>/ledger</code> để kiểm tra bề mặt tấn công mới &amp; tính toàn vẹn sổ cái mật mã.
       </div>
       <div class="card">
-        <b>🚀 2. Quy trình Kích hoạt GPU Colab Pro+ (v12 Master)</b><br>
-        • Chỉ bật Colab khi cần phân tích sâu để tiết kiệm 500 CU/tháng (khi tắt tự về Local <code>10.7.0.19</code> 0đ).<br>
-        • Mở <code>ACEFOODS_Colab_ProPlus_L4_24GB_v12_Master.ipynb</code> → chọn <b>Nemotron-30B</b> / <b>Muse-Glimmer-30B</b> / <b>qwen2.5:72b</b> → bấm <b>Run all (Ctrl+F9)</b>.<br>
-        • Copy dòng <code>/register_colab ...</code> ở Bước 4 dán vào Telegram là đồng bộ ngay trong 3 giây.
+        <b>🚀 2. Định tuyến GPU Local (0đ) &amp; Colab Pro+ (CU Guard 45p)</b><br>
+        • Mặc định khi tách Colab, mọi AI Agent tự gọi về <b>Ollama Local (0đ)</b> với <code>qwen3:30b-a3b</code>.<br>
+        • Khi cần phân tích rất nặng mới bật Notebook Colab (đã gắn chốt <b>AUTO_STOP_MINUTES = 45</b> + <code>runtime.unassign()</code> chống trừ hết CU).<br>
+        • Copy dòng <code>/register_colab ...</code> dán vào Telegram là đồng bộ ngay trong 3 giây.
       </div>
       <div class="card">
         <b>🚨 3. Truy cập Công cụ SOC &amp; Ứng cứu P0 (&lt; 15 phút)</b><br>
         • <b>Wazuh v5.0:</b> <code>https://10.7.0.3/app/login</code> | <b>TheHive 5:</b> <code>http://10.7.0.3:9000/login</code><br>
         • <b>MISP (bắt buộc HTTPS):</b> <code>https://10.7.0.3:8443/</code> | <b>NetAlertX:</b> <code>http://10.7.0.3:20211/</code><br>
-        • <b>Velociraptor:</b> <code>https://10.7.0.3:8889/</code> | <b>ARTEX Cô lập:</b> <code>http://10.7.0.19:8787/</code><br>
-        • <b>Xử lý P0:</b> <code>/soar_ban &lt;IP&gt;</code> → xác nhận <code>/approve &lt;LEASE_ID&gt;</code> → chạy <code>/dfir</code> &amp; mở Case TheHive 5.
+        • <b>Velociraptor:</b> <code>https://10.7.0.3:8889/</code> | <b>Audit Portal:</b> <code>http://10.7.0.3:2810/</code><br>
+        • <b>Xử lý P0:</b> <code>/soar_ban &lt;IP&gt;</code> → xác nhận <code>/approve &lt;LEASE_ID&gt;</code> (TTL 90s) → chạy <code>/dfir</code> &amp; mở Case TheHive 5.
       </div>
     </div>
     <div style="margin-top:12px;border-top:1px solid #1e293b;padding-top:12px;">
@@ -1202,19 +1282,23 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       </div>
       <div class="grid2" style="margin-top:10px;gap:10px;font-size:12px;">
         <div class="card" style="border-left:3px solid #ec4899;">
-          <b>🛡️ v14.0: Dual Graph · Zero-Intent Planner · AIDR-Lite v2 · OCSF-lite · 16 Playbooks</b><br>
-          • <b>Dual Graph Memory (Chống ảo giác):</b> <code>GET /api/graph/summary</code> (<code>Asset Graph</code> + <code>Fact → proves → Finding</code>).<br>
-          • <b>Planner Zero-Intent (Read-Only):</b> <code>GET /api/graph/plan</code> — chạy trên <code>.3</code>, 0 gap tự dừng (0 token thừa).<br>
-          • <b>AIDR-Lite v2:</b> <code>GET /api/aidr/inventory</code> &amp; <code>POST /api/aidr/inspect</code> (<code>ALLOW / REDACT / BLOCK</code>).<br>
-          • <b>Semantic DLP (0đ Ollama):</b> <code>scripts/semantic_dlp.py</code> · <b>OCSF-lite v1.3:</b> <code>scripts/ocsf_normalizer.py</code>.<br>
-          • <b>SCA Reachability (Trivy):</b> <code>scripts/sca_reachability.py</code> (<code>REACHABLE</code> vs <code>INDIRECT_UNVERIFIED</code>).
+          <b>🛡️ Tính năng mới v14.0: OWASP AIVSS v1.0 · AIDR-Lite v2 · Dual Graph · OCSF v1.3</b><br>
+          • <b>OWASP AIVSS v1.0:</b> <code>GET /api/aivss/fixtures</code> (<code>13/13 PASS</code>) &amp; <code>POST /api/aivss/score</code> (<code>LC/CP/AP/RH/ES</code>, <code>Table 11/12</code>, <code>BOD 26-04</code>, <code>RH:X</code>).<br>
+          • <b>AIDR-Lite v2:</b> <code>GET /api/aidr/inventory</code> (<code>ASI01–ASI10</code> + Negative Test <code>RH:X</code>) &amp; <code>POST /api/aidr/inspect</code> (<code>ALLOW/REDACT/BLOCK</code>).<br>
+          • <b>Dual Graph &amp; Planner:</b> <code>GET /api/graph/summary</code> (<code>Fact → proves → Finding</code>) &amp; <code>GET /api/graph/plan</code> (chỉ-đọc trên <code>.3</code>).<br>
+          • <b>Semantic DLP (0đ) · OCSF-lite v1.3 · SCA Reachability:</b> lọc PII nội bộ, chuẩn hóa log đa nguồn &amp; lọc CVE gián tiếp.<br>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn" style="padding:4px 10px;font-size:11.5px;background:#be185d;" onclick="runQuickAivssCheck()">📐 Kiểm định AIVSS 13/13</button>
+            <button type="button" class="btn" style="padding:4px 10px;font-size:11.5px;background:#0f766e;" onclick="runQuickAidrCheck()">🛡️ Kiểm tra AIDR-Lite v2 &amp; RH:X</button>
+            <span id="v14QuickCheckOut" style="font-size:11.5px;color:#94a3b8;"></span>
+          </div>
         </div>
         <div class="card" style="border-left:3px solid #14b8a6;">
-          <b>📋 Ghi chú theo dõi định kỳ (v13.0 — 8 Máy chủ Production)</b><br>
+          <b>📋 Ghi chú theo dõi định kỳ (v14.0 — 8 Máy chủ Production)</b><br>
           • <b>Windows Server 2025 (<code>.6/.7/.8</code>):</b> <code>ASR c1db55ab</code>, <code>CFA</code> &amp; <code>Network Protection</code> đang ở <b>AuditMode (2)</b> — theo dõi log Defender <code>~7 ngày</code> trên Wazuh <code>v5.0.0</code> trước khi chuyển <b>Block (1)</b>.<br>
-          • <b>DB-SSE (<code>10.7.0.8</code>):</b> Đã khóa trần SQL <code>max server memory = 45056 MB (44 GB)</code>, <code>SMB Signing = True</code>.<br>
-          • <b>VPN-Monitor (<code>10.7.0.1</code>):</b> Đĩa đang <b>71.2%</b> — kiểm tra/dọn log định kỳ.<br>
-          • <b>Tách biệt phạm vi:</b> Lab <code>10.7.0.19</code> (giữ kết nối Ollama 0đ) &amp; <code>smokyace.vn</code> tách riêng khỏi NOC/Telegram.
+          • <b>DB-SSE (<code>10.7.0.8</code>):</b> Đã khóa trần SQL <code>max server memory = 45056 MB (44 GB)</code> trên 56 GB RAM, <code>SMB Signing = True</code>.<br>
+          • <b>VPN-Monitor (<code>10.7.0.1</code>):</b> Theo dõi dung lượng ổ đĩa định kỳ.<br>
+          • <b>Tách biệt phạm vi:</b> Hệ thống Lab thử nghiệm &amp; domain ngoài phạm vi ACEFOODS tách riêng khỏi NOC/Telegram Production.
         </div>
       </div>
     </div>
@@ -5691,11 +5775,38 @@ async def v8_api_health():
     gpu = await gpu_router_v8.get_gpu_status()
     return {
         "ok": True,
-        "version": "8.0.0-purple",
+        "version": "14.0.0-purple",
         "tabs": 12,
         "monitor_summary": mon.get("summary", {}),
         "active_gpu": gpu.get("active_provider"),
     }
+
+
+_ALLOWED_DIAGRAMS = {
+    "05_ACEFOODS_AI_Agent_Flow_v14.png": ("images", "image/png"),
+    "05_ACEFOODS_AI_Agent_Flow_v14.drawio": ("diagrams", "application/xml"),
+    "06_ACEFOODS_AI_Agent_Mindmap_v14.png": ("images", "image/png"),
+    "06_ACEFOODS_AI_Agent_Mindmap_v14.drawio": ("diagrams", "application/xml"),
+    "07_ACEFOODS_Network_Mindmap_v14.png": ("images", "image/png"),
+    "07_ACEFOODS_Network_Mindmap_v14.drawio": ("diagrams", "application/xml"),
+    "08_ACEFOODS_7Layer_Security_Mindmap_v14.png": ("images", "image/png"),
+    "08_ACEFOODS_7Layer_Security_Mindmap_v14.drawio": ("diagrams", "application/xml"),
+    "09_ACEFOODS_AI_Security_Audit_Mindmap_v14.png": ("images", "image/png"),
+    "09_ACEFOODS_AI_Security_Audit_Mindmap_v14.drawio": ("diagrams", "application/xml"),
+}
+
+
+@app.get("/api/diagrams/{filename}")
+def api_get_diagram(filename: str):
+    """Serve whitelisted v14.0 HD PNG and Draw.io diagrams for Tab 10 Hướng dẫn."""
+    spec = _ALLOWED_DIAGRAMS.get(filename)
+    if not spec:
+        raise HTTPException(status_code=404, detail="Diagram not found")
+    sub, media = spec
+    fpath = Path(LAB_ROOT) / "docs" / sub / filename
+    if not fpath.is_file():
+        raise HTTPException(status_code=404, detail="Diagram file missing on server")
+    return FileResponse(str(fpath), media_type=media, filename=filename)
 
 @app.get("/api/graph/summary")
 def api_dual_graph_summary(request: Request):
