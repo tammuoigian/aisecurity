@@ -1,5 +1,5 @@
 """
-mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v7.8.0)
+mcp-aisecurityaudit — Model Context Protocol (MCP) Server for AI Security Audit Platform (v14.0 — 44 Tools)
 Connects Claude Code, Antigravity, Codex, OpenCode, Cursor, Windsurf, Cline, Freebuf/Cherry Studio
 directly to your 100% On-Premise AI Security Audit server (Port 2810).
 
@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -516,12 +517,89 @@ def aisec_gpu_provider_switch(
     return _api("GET", "/api/gpu-provider/status", timeout=20)
 
 
+@mcp.tool()
+def aisec_aivss_fixtures() -> dict:
+    """Run all 13 OWASP AIVSS v1.0 Table 15 conformance fixtures (ASI01-ASI10, LOW-1, AX-1, NONE-1) on the SIEM portal (v14.0)."""
+    return _api("GET", "/api/aivss/fixtures", timeout=20)
+
+
+@mcp.tool()
+def aisec_aivss_score(
+    cvss_score: float,
+    vector: str,
+    base_bod_tier: str = "",
+    reassess_by: str = "",
+    finding_id: str = "",
+) -> dict:
+    """Score a vulnerability using OWASP AIVSS v1.0 categorical lookup tables (LC/CP/AP/RH/ES -> Effect Class A2>A1>AX>A0, Table 11 U, Table 12 Score, BOD 26-04 overlay)."""
+    body = {"cvss_score": cvss_score, "vector": vector}
+    if base_bod_tier:
+        body["base_bod_tier"] = base_bod_tier
+    if reassess_by:
+        body["reassess_by"] = reassess_by
+    if finding_id:
+        body["finding_id"] = finding_id
+    return _api("POST", "/api/aivss/score", body, timeout=20)
+
+
+@mcp.tool()
+def aisec_aidr_inventory() -> dict:
+    """Retrieve AIDR-Lite v2 AI-BOM inventory: 16 MITRE playbooks, 11 plugins, supply-chain scan, ASI01-ASI10 catalog, and RH:X negative test (v14.0)."""
+    return _api("GET", "/api/aidr/inventory", timeout=20)
+
+
+@mcp.tool()
+def aisec_aidr_inspect(text: str, destination: str = "external_colab", use_llm: bool = False) -> dict:
+    """Inspect a prompt/payload through AIDR-Lite v2 Prompt Gateway returning ALLOW / REDACT / BLOCK verdict with OWASP AIVSS v1.0 tag (v14.0)."""
+    return _api("POST", "/api/aidr/inspect", {"text": text, "destination": destination, "use_llm": use_llm}, timeout=45)
+
+
+@mcp.tool()
+def aisec_dual_graph_summary() -> dict:
+    """Return ARTEX-inspired Dual Graph Memory summary (Asset Graph + Exploration Graph + Fact->proves->Finding anti-hallucination gate) (v14.0)."""
+    return _api("GET", "/api/graph/summary", timeout=20)
+
+
+@mcp.tool()
+def aisec_planner_cycle() -> dict:
+    """Run read-only Zero-Intent Planner v14 cycle on siemace (holds no execution tools) to identify real verification gaps (v14.0)."""
+    return _api("GET", "/api/graph/plan", timeout=25)
+
+
+@mcp.tool()
+def aisec_noc_monitor(refresh: bool = False) -> dict:
+    """Get live NOC 24/7 telemetry for 8 Production servers, 10 HTTPS domains, and 6 SOC services (v14.0)."""
+    path = "/api/monitor?refresh=true" if refresh else "/api/monitor"
+    return _api("GET", path, timeout=45 if refresh else 20)
+
+
+def _run_self_check() -> int:
+    """Verify connectivity and authentication to AISEC_URL without printing any secrets."""
+    health = _api("GET", "/api/health", timeout=10)
+    fx = _api("GET", "/api/aivss/fixtures", timeout=10)
+    mon = _api("GET", "/api/monitor", timeout=10)
+    ok = bool(health.get("ok")) and bool(fx.get("all_pass")) and isinstance(mon.get("summary"), dict)
+    out = {
+        "ok": ok,
+        "server": AISEC_URL,
+        "api_key_configured": bool(AISEC_API_KEY),
+        "health_version": health.get("version"),
+        "aivss_fixtures": f"{fx.get('passed')}/{fx.get('total')}",
+        "noc_summary": mon.get("summary"),
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0 if ok else 1
+
+
 def main():
-    ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server")
+    ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server (v14.0 — 44 Tools)")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=2811)
+    ap.add_argument("--self-check", action="store_true", help="Verify live connection to AISEC_URL and exit")
     args = ap.parse_args()
+    if args.self_check:
+        sys.exit(_run_self_check())
     if args.transport == "streamable-http":
         mcp.settings.host = args.host
         mcp.settings.port = args.port

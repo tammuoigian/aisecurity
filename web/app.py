@@ -493,18 +493,18 @@ threading.Thread(target=_scheduler_loop, daemon=True).start()
 app = FastAPI(title="AI Security Audit Platform v7.14.0")
 
 LOGIN_HTML = """<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
+<html lang="vi"><head><meta charset="utf-8"><title>ACEFOODS AI Security Audit v14.0 — Đăng nhập</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}
-.card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:360px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:380px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
 h1{font-size:20px;margin:0 0 8px;color:#38bdf8} p{color:#94a3b8;font-size:13px;margin:0 0 20px}
 label{display:block;font-size:12px;color:#94a3b8;margin:12px 0 4px}
 input{width:100%;box-sizing:border-box;padding:10px 12px;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#f8fafc;font-size:14px}
 button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;border-radius:8px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}
 .err{color:#f87171;font-size:13px;margin-top:10px}
 </style></head><body><div class="card">
-<h1>AI Security Audit v7.4</h1>
-<p>15 Ecosystems · Agentless SSH · 1-Line Push Collector (Port 2810)</p>
+<h1>🛡️ ACEFOODS AI Security Audit v14.0</h1>
+<p>Zero-Trust · AIDR-Lite v2 · OWASP AIVSS v1.0 · Dual Graph (Port 2810)</p>
 <form method="post" action="/login">
 <label>Username</label><input name="username" value="admin" required>
 <label>Password</label><input name="password" type="password" required autofocus>
@@ -512,7 +512,7 @@ button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;bo
 </form></div></body></html>"""
 
 MAIN_HTML = r"""<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4 — Port 2810</title>
+<html lang="vi"><head><meta charset="utf-8"><title>ACEFOODS AI Security Audit v14.0 — Port 2810</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:14px}
@@ -3384,6 +3384,27 @@ function initNotionHoverEngine(){
 initNotionHints();
 init();
 </script></body></html>"""
+
+ACEFOODS_FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="55%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 4 L56 13 V31 C56 46 45 56 32 61 C19 56 8 46 8 31 V13 Z" fill="url(#g)" stroke="#e0f2fe" stroke-width="2.5"/>
+  <path d="M32 16 L43 44 H37.5 L35.3 38 H28.7 L26.5 44 H21 L32 16 Z M30.3 33.2 H33.7 L32 28.2 Z" fill="#ffffff"/>
+  <circle cx="48" cy="48" r="9" fill="#16a34a" stroke="#0b1120" stroke-width="2.2"/>
+  <path d="M44.2 48.2 L46.9 50.8 L52.2 45.2" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>"""
+
+
+@app.get("/favicon.svg")
+@app.get("/favicon.ico")
+def serve_favicon():
+    return PlainTextResponse(ACEFOODS_FAVICON_SVG, media_type="image/svg+xml")
+
 
 @app.get("/login", response_class=HTMLResponse)
 def login_page():
