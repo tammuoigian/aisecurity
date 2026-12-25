@@ -617,7 +617,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v14.0 — Zero-Trust · AIDR-Lite v2 · OWASP AIVSS v1.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 8 Prod UP</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">Dual Graph · Zero-Intent Planner · OCSF v1.3 · 16 Playbooks · 11 Plugins</span><span class="badge badge-push">AIVSS 13/13</span><span class="badge">Ollama Local 0đ · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v14.0 — Zero-Trust · AIDR-Lite v2 · OWASP AIVSS v1.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 8 Prod UP</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">Dual Graph · Wazuh v5 Bridge · 17 Playbooks · 15 Plugins · 48 MCP</span><span class="badge badge-push">AIVSS 13/13</span><span class="badge">Ollama Local 0đ · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1206,14 +1206,14 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
           <b style="color:#7dd3fc;">1️⃣ Cổng Điều khiển &amp; MCP</b><br>
           • <b>Quản trị An ninh / IT SecOps</b><br>
           • Web Portal 12 Tabs (<code>:2810</code>)<br>
-          • <b>Antigravity MCP</b> (<b>44 Tools</b>)<br>
+          • <b>Antigravity MCP</b> (<b>48 Tools</b> · Wazuh v5 Read-Only)<br>
           • Telegram Bot (<code>/monitor</code>, <code>/ban</code>)
         </div>
         <div class="card" style="padding:10px;border-top:3px solid #f59e0b;background:#0f172a;">
           <b style="color:#fcd34d;">2️⃣ Phòng vệ AIDR-Lite v2</b><br>
           • Prompt Gateway (<code>ALLOW/REDACT/BLOCK</code>)<br>
           • <b>Semantic DLP Local (0đ)</b><br>
-          • AI-BOM (16 Playbooks · 11 Plugins)<br>
+          • AI-BOM (17 Playbooks · 15 Plugins)<br>
           • Negative Test <code>rh_evidence</code> (<code>RH:X</code>)
         </div>
         <div class="card" style="padding:10px;border-top:3px solid #a855f7;background:#0f172a;">
@@ -1249,7 +1249,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         • Gõ <code>/ledger</code> xác minh sổ cái SHA-256 + Ed25519 không bị chỉnh sửa.
       </div>
       <div class="card" style="border-left:3px solid #a855f7;">
-        <b>🤖 2. AI Local (0đ) &amp; Kết nối MCP Antigravity (44 Tools)</b><br>
+        <b>🤖 2. AI Local (0đ) &amp; Kết nối MCP Antigravity (48 Tools)</b><br>
         • <b>Đã tách Colab:</b> mọi AI Agent tự động dùng <b>Ollama Local (0đ)</b> (<code>qwen3:30b-a3b</code>).<br>
         • <b>Khi cài lại máy SIEM (<code>10.7.0.3</code>):</b><br>
         &nbsp;&nbsp;1) Lấy key: <code>sudo jq -r '.mcp_api_key' /opt/acefoods-aisecurity-v8/web/auth.json</code><br>

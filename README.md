@@ -1,6 +1,6 @@
 # 🛡️ ACEFOODS AI Security Audit & Zero-Trust Agentic SOC Platform (`v14.0`)
 
-**Nền tảng Kiểm toán Bảo mật Đa tầng & Vận hành SOC Tự động — 100% Phòng thủ (Defensive-Only) · Zero Source-Code Leakage · Zero-Secret Repo · 12 Tabs Web Portal (`http://10.7.0.3:2810`) · Wazuh `v5.0.0` (8/8 Active) · Dual Graph Memory (`Fact → proves → Finding`) · Zero-Intent Planner (`ARTEX`-inspired) · `AIDR-Lite v2` · `OCSF-lite v1.3` · `16` MITRE Playbooks · `11` Hot-Reload Plugins · `SCA Reachability` · `Semantic DLP` · Hybrid GPU (Local Ollama 0đ + Colab Pro+ Auto-Stop 45p).**
+**Nền tảng Kiểm toán Bảo mật Đa tầng & Vận hành SOC Tự động — 100% Phòng thủ (Defensive-Only) · Zero Source-Code Leakage · Zero-Secret Repo · 12 Tabs Web Portal (`http://10.7.0.3:2810`) · `48` MCP Tools (`Wazuh v5.0.0` Read-Only Bridge 8/8 Active) · `OWASP AIVSS v1.0` (`13/13` PASS · `RH:X`) · Dual Graph Memory (`Fact → proves → Finding`) · Zero-Intent Planner · `AIDR-Lite v2` · `OCSF-lite v1.3` · `17` MITRE Playbooks · `15` Hot-Reload Plugins · `SCA Reachability` · `Semantic DLP` · `X-ACEFOODS-Audit` & Consent Receipt · Ollama Local (0đ).**
 
 > **Phạm vi giám sát Production (chuẩn tách biệt nghiêm ngặt):**
 > - Bao gồm **8 máy chủ Production** (`10.7.0.1`, `.3`, `.5`, `.21`, `.6`, `.7`, `.8`, `.17`), **10 Domain HTTPS**, **6 dịch vụ SOC lõi** và **TrueNAS Vault** (`UDP 514 Syslog`).
@@ -91,7 +91,7 @@ sequenceDiagram
 
 ---
 
-## 5. Bộ 11 Plugin Store Tích Hợp Sẵn (`plugins/`)
+## 5. Bộ 15 Plugin Store Tích Hợp Sẵn (`plugins/`)
 
 | Tên Plugin | Loại | Chuẩn áp dụng |
 | :--- | :---: | :--- |
@@ -195,13 +195,15 @@ Lấy cảm hứng từ **CrowdStrike Falcon AIDR** và **CyberServal AIDR** nh�
 ### Thành phần & API chính (`scripts/aidr_lite.py`)
 | Tính năng | Endpoint / Module | Cơ chế bảo vệ |
 | :--- | :--- | :--- |
-| **AI Asset Inventory (`AI-BOM`)** | `GET /api/aidr/inventory` | Kiểm kê sống `16` MITRE playbooks, `11` plugins (`sha256`), trạng thái Ollama & supply-chain (`27/27 CLEAN`) |
+| **AI Asset Inventory (`AI-BOM`)** | `GET /api/aidr/inventory` | Kiểm kê sống `17` MITRE playbooks (gồm ERP Business Logic), `15` plugins (`sha256`), trạng thái Ollama & supply-chain (`CLEAN`) |
 | **Prompt Gateway (3 phán quyết)** | `POST /api/aidr/inspect` | Lọc ký tự vô hình / comment HTML ẩn → trả **`ALLOW` / `REDACT` / `BLOCK`** trước khi rời LAN |
 | **Semantic DLP (Local Ollama 0đ)** | `scripts/semantic_dlp.py` | Phân loại ngữ nghĩa bảng lương, CCCD, STK, hợp đồng mật, secrets (0 byte rời LAN) |
 | **MCP Tool-Call Policy (`T6/T7`)** | `MCP_TOOL_POLICY` | Phân tách rõ tool `READ_ONLY`, `ALLOW_ROE_SCOPED` và **`ED25519_LEASE_REQUIRED`** (`/ban`, `/isolate`) |
 | **SCA Reachability (Trivy)** | `scripts/sca_reachability.py` | Lọc CVE `REACHABLE` vs `INDIRECT_UNVERIFIED` giảm báo động giả |
 | **`OWASP AIVSS v1.0` Scorer** | `GET /api/aivss/fixtures` · `POST /api/aivss/score` | Bảng tra định tính `LC/CP/AP/RH/ES` → `Effect Class (A2>A1>AX>A0)`, `Table 11/12`, `BOD 26-04` (`13/13 PASS`) |
 | **`ASI01–ASI10` & Negative Test `rh_evidence`** | `GET /api/aidr/inventory` → `aivss_v1_summary` | Ánh xạ 10 rủi ro Agentic với nhãn `ES:N/M/W`; thiếu bằng chứng `RH` bắt buộc trả `RH:X` & `reassess_required=true` |
+| **Wazuh `v5.0.0` Read-Only Bridge (`48` MCP)** | `GET /api/wazuh/{agents,alerts,vulnerabilities,fim}` | Hấp thụ tinh hoa `wazuh:read` của `Wazuh-MCP-Server` trực tiếp vào `mcp-aisecurityaudit` (không cần container riêng) |
+| **Traffic Tagging & Consent Receipt** | `POST /api/katana-scan` → `Audit Ledger` | Gắn header `X-ACEFOODS-Audit` (chỉ nhận diện log, không bypass WAF) & lưu `ACTIVE_SCAN_CONSENT_RECEIPT` SHA-256 |
 
 ---
 
