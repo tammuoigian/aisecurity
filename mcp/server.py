@@ -573,6 +573,31 @@ def aisec_noc_monitor(refresh: bool = False) -> dict:
     return _api("GET", path, timeout=45 if refresh else 20)
 
 
+@mcp.tool()
+def aisec_wazuh_agents() -> dict:
+    """Read-only Wazuh v5.0.0 agent inventory (status, IP, OS, version across 8/8 Production hosts; wazuh:read scope only)."""
+    return _api("GET", "/api/wazuh/agents", timeout=20)
+
+
+@mcp.tool()
+def aisec_wazuh_alerts(hours: int = 24, min_level: int = 7, limit: int = 30) -> dict:
+    """Read-only Wazuh v5.0.0 alert query filtered by hours, minimum rule level, and MITRE ATT&CK metadata (wazuh:read scope only)."""
+    return _api("GET", f"/api/wazuh/alerts?hours={int(hours)}&min_level={int(min_level)}&limit={int(limit)}", timeout=20)
+
+
+@mcp.tool()
+def aisec_wazuh_vulnerabilities(severity: str = "Critical,High", limit: int = 30) -> dict:
+    """Read-only Wazuh v5.0.0 vulnerability summary across Production agents (wazuh:read scope only)."""
+    q = urllib.parse.urlencode({"severity": severity, "limit": int(limit)})
+    return _api("GET", f"/api/wazuh/vulnerabilities?{q}", timeout=20)
+
+
+@mcp.tool()
+def aisec_wazuh_fim_events(hours: int = 24, limit: int = 30) -> dict:
+    """Read-only Wazuh v5.0.0 File Integrity Monitoring (syscheck) events on Production hosts (wazuh:read scope only)."""
+    return _api("GET", f"/api/wazuh/fim?hours={int(hours)}&limit={int(limit)}", timeout=20)
+
+
 def _run_self_check() -> int:
     """Verify connectivity and authentication to AISEC_URL without printing any secrets."""
     health = _api("GET", "/api/health", timeout=10)

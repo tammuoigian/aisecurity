@@ -1,0 +1,23 @@
+rules:
+  - id: acefoods-erp-mass-assignment
+    languages: [csharp]
+    severity: WARNING
+    message: "Phát hiện action [HttpPost]/[HttpPut] cập nhật trực tiếp Entity Model (Order/Invoice/User) từ [FromBody] mà không qua DTO whitelist — nguy cơ Mass Assignment (tự sửa Price, Discount, IsApproved, Role). Hãy dùng DTO tách biệt."
+    metadata:
+      owasp: "API3:2023-Broken-Object-Property-Level-Authorization"
+      asvs: "V4.1.5"
+      stack: "ASP.NET / ERP / DMS"
+    patterns:
+      - pattern-either:
+          - pattern: |
+              [HttpPost]
+              public $RET $FUNC([FromBody] Order $M) { ... }
+          - pattern: |
+              [HttpPut]
+              public $RET $FUNC([FromBody] Order $M) { ... }
+          - pattern: |
+              [HttpPost]
+              public $RET $FUNC([FromBody] Invoice $M) { ... }
+          - pattern: |
+              [HttpPost]
+              public $RET $FUNC([FromBody] User $M) { ... }

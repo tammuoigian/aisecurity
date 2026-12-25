@@ -5896,6 +5896,34 @@ def api_aivss_fixtures():
     return aivss_scorer.run_conformance_tests()
 
 
+@app.get("/api/wazuh/agents")
+def api_wazuh_agents():
+    """Read-only Wazuh v5.0.0 agent inventory (wazuh:read scope only)."""
+    import wazuh_v5_bridge
+    return wazuh_v5_bridge.get_wazuh_agents()
+
+
+@app.get("/api/wazuh/alerts")
+def api_wazuh_alerts(hours: int = 24, min_level: int = 7, limit: int = 30):
+    """Read-only Wazuh v5.0.0 alert query filtered by hours and rule level."""
+    import wazuh_v5_bridge
+    return wazuh_v5_bridge.get_wazuh_alerts(hours=hours, min_level=min_level, limit=limit)
+
+
+@app.get("/api/wazuh/vulnerabilities")
+def api_wazuh_vulnerabilities(severity: str = "Critical,High", limit: int = 30):
+    """Read-only Wazuh v5.0.0 vulnerability detector summary."""
+    import wazuh_v5_bridge
+    return wazuh_v5_bridge.get_wazuh_vulnerabilities(severity=severity, limit=limit)
+
+
+@app.get("/api/wazuh/fim")
+def api_wazuh_fim(hours: int = 24, limit: int = 30):
+    """Read-only Wazuh v5.0.0 File Integrity Monitoring (syscheck) events."""
+    import wazuh_v5_bridge
+    return wazuh_v5_bridge.get_wazuh_fim_events(hours=hours, limit=limit)
+
+
 @app.post("/api/aivss/score")
 async def api_aivss_score(request: Request):
     """Score a vulnerability using OWASP AIVSS v1.0 lookup tables (no arithmetic on ordinal labels)."""

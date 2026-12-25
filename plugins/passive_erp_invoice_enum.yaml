@@ -1,0 +1,8 @@
+id: ACE-ERP-INVOICE-ENUM-01
+title: OWASP API1:2023 — Đường dẫn xuất Hóa đơn / PDF chứa ID tuần tự (nguy cơ dò BOLA/IDOR)
+severity: MEDIUM
+asvs_chapter: V4
+control_id: V4.2
+target_field: url
+pattern: "(?i)(invoiceid=|orderid=|hoadonid=|/pdf/[0-9]{3,}|/export/[0-9]{3,})"
+remediation: Dùng UUID/signed token có thời hạn cho đường dẫn tải PDF/Hóa đơn, xác thực quyền chi nhánh phía Server và gắn Cache-Control: no-store.

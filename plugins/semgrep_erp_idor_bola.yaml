@@ -1,0 +1,23 @@
+rules:
+  - id: acefoods-erp-idor-bola-anonymous
+    languages: [csharp]
+    severity: ERROR
+    message: "Phát hiện endpoint ASP.NET/ERP có [AllowAnonymous] nhận trực tiếp orderId/invoiceId/customerId/companyId — nguy cơ BOLA/IDOR rò rỉ dữ liệu đơn hàng/hóa đơn DMS. Bắt buộc xác thực và đối chiếu quyền chi nhánh từ Claims."
+    metadata:
+      owasp: "API1:2023-Broken-Object-Level-Authorization"
+      asvs: "V4.2.1"
+      stack: "ASP.NET / ERP / DMS"
+    patterns:
+      - pattern-either:
+          - pattern: |
+              [AllowAnonymous]
+              public $RET $FUNC(..., $T orderId, ...) { ... }
+          - pattern: |
+              [AllowAnonymous]
+              public $RET $FUNC(..., $T invoiceId, ...) { ... }
+          - pattern: |
+              [AllowAnonymous]
+              public $RET $FUNC(..., $T customerId, ...) { ... }
+          - pattern: |
+              [AllowAnonymous]
+              public $RET $FUNC(..., $T companyId, ...) { ... }
