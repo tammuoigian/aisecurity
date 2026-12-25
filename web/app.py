@@ -4439,11 +4439,33 @@ async def api_katana_scan(request: Request):
         except Exception:
             pass
     tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_katana_{name}"
+    engagement_id = f"ace_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(3)}"
+    engagement_hdr = f"X-ACEFOODS-Audit: {engagement_id}"
+    receipt_seq = None
+    try:
+        import agent_audit_ledger
+        rec = agent_audit_ledger.append_audit_event(
+            actor=actor,
+            action="ACTIVE_SCAN_CONSENT_RECEIPT",
+            target=url,
+            outcome="APPROVED_ROE_SCOPED",
+            details={
+                "engagement_header": engagement_hdr,
+                "host": host_only,
+                "report_tag": tag,
+                "with_nuclei": with_nuclei,
+                "with_nmap": with_nmap,
+                "with_subfinder": with_subfinder,
+            },
+        )
+        receipt_seq = rec.get("seq")
+    except Exception:
+        pass
     wsl_rep = f"/mnt/f/ERP-Audit-Lab/reports/{tag}"
     nuc_part = (
         f"echo '[3/3] Running Nuclei Safe Profile (CVE / Misconfig / Exposure, -rl 10)...' && "
         f"if command -v nuclei >/dev/null 2>&1; then "
-        f"nuclei -u '{url}' -severity critical,high,medium -tags cve,misconfig,exposure,panel,default-login -rl 10 -c 5 -timeout 8 -silent -nc -o '{wsl_rep}/nuclei.txt' 2>/dev/null || true; "
+        f"nuclei -u '{url}' -H '{engagement_hdr}' -severity critical,high,medium -tags cve,misconfig,exposure,panel,default-login -rl 10 -c 5 -timeout 8 -silent -nc -o '{wsl_rep}/nuclei.txt' 2>/dev/null || true; "
         f"else echo 'Nuclei chưa cài đặt' > '{wsl_rep}/nuclei.txt'; fi; "
     ) if with_nuclei else ""
     nmap_part = (
@@ -4456,15 +4478,16 @@ async def api_katana_scan(request: Request):
     sub_part = (
         f"echo '[5/5] Running Subfinder + httpx Subdomain Discovery ({root_dom})...' && "
         f"if command -v subfinder >/dev/null 2>&1; then "
-        f"timeout 45s subfinder -d '{root_dom}' -silent 2>/dev/null | head -n 60 | httpx -silent -status-code -title -tech-detect -o '{wsl_rep}/subdomains_live.txt' 2>/dev/null || true; "
+        f"timeout 45s subfinder -d '{root_dom}' -silent 2>/dev/null | head -n 60 | httpx -H '{engagement_hdr}' -silent -status-code -title -tech-detect -o '{wsl_rep}/subdomains_live.txt' 2>/dev/null || true; "
         f"else echo 'Subfinder chưa cài đặt' > '{wsl_rep}/subdomains_live.txt'; fi; "
     ) if with_subfinder else ""
     bash_cmd = (
         f"mkdir -p '{wsl_rep}' && "
+        f"echo '[0/3] Engagement Tag: {engagement_hdr} (Consent Receipt #{receipt_seq})' && "
         f"echo '[1/3] Running httpx fingerprint & TLS/Header probe...' && "
-        f"echo '{url}' | httpx -title -status-code -tech-detect -server -tls-grab -silent > '{wsl_rep}/httpx.txt' 2>&1 || true; "
+        f"echo '{url}' | httpx -H '{engagement_hdr}' -title -status-code -tech-detect -server -tls-grab -silent > '{wsl_rep}/httpx.txt' 2>&1 || true; "
         f"echo '[2/3] Running Katana safe crawl (depth={depth}, rate-limit=10/s)...' && "
-        f"katana -u '{url}' -d {depth} -c 3 -rl 10 -jc -kf all -silent -o '{wsl_rep}/katana_urls.txt' 2>/dev/null || true; "
+        f"katana -u '{url}' -H '{engagement_hdr}' -d {depth} -c 3 -rl 10 -jc -kf all -silent -o '{wsl_rep}/katana_urls.txt' 2>/dev/null || true; "
         f"{nuc_part}{nmap_part}{sub_part}"
         f"{{ echo '# Báo Cáo Khám Phá Bề Mặt Web, Nuclei & Nmap TLS ({url})'; echo ''; echo '## 0. High-Value Targets — Endpoint Nhạy Cảm Ưu Tiên (BugHunter Surface Ranking)'; echo '```text'; (grep -iE '(graphql|swagger|api-docs|openapi|admin|login|auth|token|oauth|\\.env|\\.git|actuator|phpinfo|wp-admin|upload|mcp|debug|metrics)' '{wsl_rep}/katana_urls.txt' 2>/dev/null | sort -u | head -n 40 || true); echo '```'; "
         f"echo '## 1. HTTPX Fingerprint (Tech Stack / Server / TLS / Status)'; echo '```text'; cat '{wsl_rep}/httpx.txt'; echo '```'; "
@@ -4496,7 +4519,7 @@ async def api_katana_scan(request: Request):
         )
         steps.append(("AI Shadow API & Exposure Analysis (Ollama Local)", [WIN_PY, "-c", py_ai]))
     jid = start_job(f"Web Surface (Katana): {url}", steps)
-    return {"job_id": jid, "report_tag": tag}
+    return {"job_id": jid, "report_tag": tag, "engagement_header": engagement_hdr, "consent_receipt_seq": receipt_seq}
 
 @app.get("/api/reports/{folder}/export/{fmt}")
 def api_export_report(folder: str, fmt: str, request: Request):
