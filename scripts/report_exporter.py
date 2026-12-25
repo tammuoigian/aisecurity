@@ -797,14 +797,16 @@ pre {{ background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radi
     tmp_html = out_pdf.with_suffix(".tmp.html")
     tmp_html.write_text(html, encoding="utf-8")
     browser = _find_edge()
-    if not browser:
-        raise RuntimeError("Microsoft Edge/Chrome not found for PDF rendering")
     try:
-        subprocess.run(
-            [browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
-             f"--print-to-pdf={out_pdf}", tmp_html.as_uri()],
-            check=True, timeout=60, capture_output=True
-        )
+        if browser:
+            subprocess.run(
+                [browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
+                 f"--print-to-pdf={out_pdf}", tmp_html.as_uri()],
+                check=True, timeout=60, capture_output=True
+            )
+        else:
+            import weasyprint  # Linux native HTML -> PDF (full UTF-8 Vietnamese support)
+            weasyprint.HTML(filename=str(tmp_html)).write_pdf(str(out_pdf))
     finally:
         if tmp_html.exists():
             tmp_html.unlink(missing_ok=True)

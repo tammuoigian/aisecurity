@@ -1,3 +1,14 @@
+---
+id: tls-pqc-cryptography
+name: TLS, Cipher Suites & PQC/CBOM Cryptography
+description: Audit TLS 1.0/1.1 deprecation, weak ciphers, certificate expiry, HSTS, and post-quantum readiness (CBOM).
+stacks: [nginx, haproxy, tls]
+mitre_attack: [T1040, T1557, T1600]
+mitre_d3fend: [D3-ET, D3-KM]
+nist_csf: [PR.DS-02, ID.AM-02]
+asvs_focus: [V6, V9]
+triggers: [tls, ssl, cipher, hsts, cert, pqc, cbom]
+---
 # Defensive Audit Skill: TLS Cross-Chain, Cipher Hygiene & CBOM/PQC Readiness
 - **Triggers:** `07c_osint_domain_tls_hygiene.md`, `ssl_protocols`, CBOM/PQC reports, `.pem`/`.crt`.
 - **Static Checklist:**

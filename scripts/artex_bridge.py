@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-DEFAULT_ARTEX_URL = os.environ.get("ARTEX_URL", "http://127.0.0.1:8787").rstrip("/")
+DEFAULT_ARTEX_URL = os.environ.get("ARTEX_URL", "http://10.7.0.19:8787").rstrip("/")
 
 SECRET_REDACT_RE = re.compile(
     r"(?i)(password|passwd|secret|token|api_?key|authorization|cookie)\s*[:=]\s*([^\s,;\"']{6,})"

@@ -1,8 +1,13 @@
 ---
 id: truenas-smb-zfs
-name: TrueNAS / Storage SMB & ZFS Infrastructure Audit
-stacks: [ubuntu, docker, powershell]
-asvs_focus: [V1, V2, V6, V10, V12]
+name: TrueNAS Vault, Immutable ZFS & SMB Hardening
+description: Verify read-only pull backup, ZFS Hold/snapshot immutability, SMB disabling/signing, and syslog UDP 514 forwarding.
+stacks: [truenas, zfs, smb, backup]
+mitre_attack: [T1490, T1485, T1021.002]
+mitre_d3fend: [D3-RBR, D3-FE, D3-NTF]
+nist_csf: [PR.DS-11, RC.RP-03]
+asvs_focus: [V8]
+triggers: [truenas, zfs, immutable, backup, snapshot, syslog, 20.0.0.134]
 ---
 # TrueNAS / Storage SMB & ZFS Infrastructure Audit Skill
 

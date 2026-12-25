@@ -1,8 +1,13 @@
 ---
 id: owasp-api-top10
-name: OWASP API Security Top 10 (2023) Audit
-stacks: [api, owasp, nodejs, nextjs, python, golang, dotnet]
-asvs_focus: [V2, V3, V4, V5, V7, V13, V14]
+name: OWASP API Top 10 (2023) Defensive Audit
+description: Check BOLA/IDOR, broken auth, mass assignment, SSRF, shadow APIs, Swagger/OpenAPI exposure, and rate limits.
+stacks: [api, owasp, dotnet, nodejs]
+mitre_attack: [T1190, T1550, T1212]
+mitre_d3fend: [D3-AC, D3-NTF, D3-SICA]
+nist_csf: [PR.AA-05, PR.DS-01, DE.AE-02]
+asvs_focus: [V2, V3, V4, V13]
+triggers: [api, bola, idor, swagger, openapi, graphql, shadow api]
 ---
 # OWASP API Security Top 10 (2023) Defensive Audit Skill
 

@@ -213,7 +213,7 @@ def run_vql_hunt(
     }
 
 
-def generate_offline_collector_script(target_os: str = "windows", server_url: str = "http://10.7.0.19:2810") -> Dict[str, Any]:
+def generate_offline_collector_script(target_os: str = "windows", server_url: str = "http://10.7.0.3:2810") -> Dict[str, Any]:
     """Generate a ready-to-run Zero-Agent Offline Collector command/script for Windows or Linux endpoints."""
     target_os = (target_os or "windows").lower().strip()
     if target_os == "linux":

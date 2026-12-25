@@ -60,6 +60,10 @@ import web_xray_auditor
 import defensive_patch_generator
 import netalert_lan_inventory
 import remote_gpu_switcher
+import noc_monitor_v8
+import gpu_router_v8
+import secops_agents_v8
+import purple_orchestrator
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 WEB_DIR = LAB_ROOT / "web"
@@ -89,7 +93,7 @@ GPU_CFG_FILE = WEB_DIR / "gpu_provider.json"
 KEY_PRIV = KEYS_DIR / "ace_audit_ed25519"
 KEY_PUB = KEYS_DIR / "ace_audit_ed25519.pub"
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
-WIN_PY = r"F:\ERP-Audit-Lab\web-venv\Scripts\python.exe"
+WIN_PY = _sys.executable
 
 ALL_STACKS = [
     "owasp", "api", "golang", "python", "react", "typescript", "sqlite", "windows-app", "powershell",
@@ -107,6 +111,18 @@ def ensure_ssh_key():
 PUB_KEY_STR = ensure_ssh_key()
 
 def load_auth():
+    if not AUTH_FILE.exists():
+        salt = secrets.token_hex(16)
+        default_pw = os.environ.get("AISEC_ADMIN_PASS", "ChangeMe!2026")
+        dk = hashlib.pbkdf2_hmac("sha256", default_pw.encode("utf-8"), bytes.fromhex(salt), 120000).hex()
+        AUTH_FILE.write_text(json.dumps({
+            "username": "admin",
+            "salt": salt,
+            "password_hash": dk,
+            "session_secret": secrets.token_hex(32),
+            "collector_token": secrets.token_hex(20),
+            "mcp_api_key": "aisec_" + secrets.token_hex(24),
+        }, indent=2), encoding="utf-8")
     cfg = json.loads(AUTH_FILE.read_text(encoding="utf-8"))
     changed = False
     if "collector_token" not in cfg:
@@ -177,7 +193,7 @@ def load_projects():
             "id": "default-local-repo",
             "name": "Default Local Repository",
             "mode": "local",
-            "path": r"F:\ERP-Audit-Lab\repo",
+            "path": str(LAB_ROOT / "repo"),
             "stacks": ["owasp", "api", "dotnet", "mssql", "nginx", "ubuntu"],
             "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
         }]
@@ -398,7 +414,7 @@ def _build_scan_steps_for_project(proj: dict, mode: str, audit_model: str = "qwe
             "local_path": proj["path"],
         }
         cfg_file.write_text(json.dumps(cfg_data), encoding="utf-8")
-        steps.append((f"Agentless SSH Sync ({proj['ssh_user']}@{proj['ssh_host']})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\agentless_collector.py", "--config-json", str(cfg_file)]))
+        steps.append((f"Agentless SSH Sync ({proj['ssh_user']}@{proj['ssh_host']})", [WIN_PY, str(LAB_ROOT / "scripts" / "agentless_collector.py"), "--config-json", str(cfg_file)]))
     bash_sast = (
         f"mkdir -p '{wsl_rep}' && "
         f"([ -f '{wsl_src}/live_system_audit.md' ] && cp '{wsl_src}/live_system_audit.md' '{wsl_rep}/00_live_system_audit.md' || true) && "
@@ -412,7 +428,7 @@ def _build_scan_steps_for_project(proj: dict, mode: str, audit_model: str = "qwe
     )
     steps.append(("SAST + Secret + SCA + OS CVE", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
     if mode == "full":
-        steps.append(("AI Deep Audit (14 Playbooks + 7-Q Gate)", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\ai_auditor.py", "--mode", "full", "--repo", proj["path"], "--reports", rf"F:\ERP-Audit-Lab\reports\{tag}", "--audit-model", audit_model, "--critic-model", critic_model]))
+        steps.append(("AI Deep Audit (14 Playbooks + 7-Q Gate)", [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", proj["path"], "--reports", str(REPORTS_ROOT / tag), "--audit-model", audit_model, "--critic-model", critic_model]))
     return tag, steps
 
 def _scheduler_loop():
@@ -463,7 +479,7 @@ def _scheduler_loop():
                 proj = projs.get(sc.get("project_id"))
                 if proj:
                     tag, steps = _build_scan_steps_for_project(proj, sc.get("mode", "quick"), sc.get("audit_model", "qwen3-vl:8b"))
-                    steps.append(("Edge CVE, Ransomware, Redis & MSSQL Audit", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\edge_cve_auditor.py", "--dir", rf"F:\ERP-Audit-Lab\reports\{tag}"]))
+                    steps.append(("Edge CVE, Ransomware, Redis & MSSQL Audit", [WIN_PY, str(LAB_ROOT / "scripts" / "edge_cve_auditor.py"), "--dir", str(REPORTS_ROOT / tag)]))
                     start_job(f"[Lịch 23h T3/T7] {proj['name']}", steps, report_tag=tag)
                     sc["last_run"] = today
                     changed = True
@@ -477,18 +493,18 @@ threading.Thread(target=_scheduler_loop, daemon=True).start()
 app = FastAPI(title="AI Security Audit Platform v7.14.0")
 
 LOGIN_HTML = """<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}
-.card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:360px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;width:380px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
 h1{font-size:20px;margin:0 0 8px;color:#38bdf8} p{color:#94a3b8;font-size:13px;margin:0 0 20px}
 label{display:block;font-size:12px;color:#94a3b8;margin:12px 0 4px}
 input{width:100%;box-sizing:border-box;padding:10px 12px;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#f8fafc;font-size:14px}
 button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;border-radius:8px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}
 .err{color:#f87171;font-size:13px;margin-top:10px}
 </style></head><body><div class="card">
-<h1>AI Security Audit v7.4</h1>
-<p>15 Ecosystems · Agentless SSH · 1-Line Push Collector (Port 2810)</p>
+<h1>🛡️ ACEFOODS AI Security Audit v14.0</h1>
+<p>Zero-Trust · AIDR-Lite v2 · OWASP AIVSS v1.0 · Dual Graph (Port 2810)</p>
 <form method="post" action="/login">
 <label>Username</label><input name="username" value="admin" required>
 <label>Password</label><input name="password" type="password" required autofocus>
@@ -496,7 +512,7 @@ button{margin-top:20px;width:100%;padding:11px;background:#0284c7;border:none;bo
 </form></div></body></html>"""
 
 MAIN_HTML = r"""<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit v7.4 — Port 2810</title>
+<html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:14px}
@@ -601,7 +617,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v7.14.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 23h T3/T7</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">NetAlertX MAC/ARP · Colab Pro+ GPU · Web X-Ray · The Stele · Velociraptor</span><span class="badge badge-push">All-Models Sync</span><span class="badge">25 MCP · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v14.0 — Zero-Trust · AIDR-Lite v2 · OWASP AIVSS v1.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 8 Prod UP</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">Dual Graph · Wazuh v5 Bridge · 17 Playbooks · 15 Plugins · 48 MCP</span><span class="badge badge-push">AIVSS 13/13</span><span class="badge">Ollama Local 0đ · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -615,6 +631,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
   <button onclick="showTab('passive',this)">8. Passive HAR &amp; OPPLAN</button>
   <button onclick="showTab('plugins',this)">9. Plugin Store</button>
   <button onclick="showTab('guide',this)">10. Hướng dẫn</button>
+    <button onclick="showTab('noc',this)">11. NOC Monitor</button>
+    <button onclick="showTab('purple',this)">12. Purple Team</button>
 </div>
 <div class="wrap">
   <div id="tab-projects">
@@ -1008,7 +1026,306 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div id="repIntelBox" class="card hidden" style="border-color:#0284c7"></div>
     <div class="card"><div id="repContent" class="md">Chọn đợt báo cáo và file ở trên để xem chi tiết...</div></div>
   </div>
-  <div id="tab-guide" class="hidden">
+  <div id="tab-noc" class="hidden">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3>📊 Trung tâm Giám sát NOC 24/7 (8 Máy chủ Production · 10 Domain/SSL · 6 Dịch vụ SOC · 0 CU)</h3>
+      <button class="btn" onclick="v8LoadNoc(true)">↻ Quét trực tiếp ngay</button>
+    </div>
+    <div id="v8-noc-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;margin-bottom:12px;">
+      <div class="card"><h4>🗺️ Sơ đồ Kiến trúc 7 Lớp Trực tiếp (Đèn LED Trạng thái Thật)</h4><div id="v8-noc-svg-map" style="overflow-x:auto;">Đang vẽ sơ đồ...</div></div>
+      <div class="card"><h4>📈 Biểu đồ Tài nguyên SIEM &amp; Độ trễ 10 Domain Production</h4><div id="v8-noc-charts">Đang vẽ biểu đồ...</div></div>
+    </div>
+    <div id="v8-noc-alerts" style="margin-bottom:12px;"></div>
+    <div class="card" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h4 style="margin:0;">📊 Biểu đồ Tài nguyên Toàn bộ 8 Máy chủ Production (CPU · RAM · Ổ cứng · Kết nối TCP)</h4>
+        <span style="font-size:11.5px;opacity:.75;">🟢 &lt;70% Tốt &nbsp; 🟡 70–85% Theo dõi &nbsp; 🔴 &gt;85% Cao</span>
+      </div>
+      <div id="v8-noc-fleet-bars">Đang tải biểu đồ 8 máy chủ...</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;">
+      <div class="card"><h4>🖥️ Máy chủ LAN/VPN (10.7.0.0/24)</h4><div id="v8-noc-srv">Đang tải...</div></div>
+      <div class="card"><h4>🌐 10/10 Domain Production &amp; Chứng chỉ SSL</h4><div id="v8-noc-dom">Đang tải...</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;margin-top:12px;">
+      <div class="card"><h4>🐝 Dịch vụ Lõi SOC trên 10.7.0.3</h4><div id="v8-noc-soc">Đang tải...</div></div>
+      <div class="card">
+        <h4>🧠 Hybrid GPU Auto-Failover (Colab Pro+ L4/A100 ↔ Local 10.7.0.19)</h4>
+        <div id="v8-gpu-status" style="margin-bottom:8px;font-size:13px;">Đang tải...</div>
+        <input id="v8-colab-url" placeholder="COLAB_OLLAMA_URL (https://xxxx.trycloudflare.com)" style="width:100%;margin-bottom:6px;">
+        <input id="v8-colab-tok" placeholder="ACEFOODS_COLAB_TOKEN (acefoods_...)" style="width:100%;margin-bottom:6px;">
+        <input id="v8-colab-mod" placeholder="Model Colab (mặc định: hf.co/unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS)" style="width:100%;margin-bottom:8px;">
+        <div style="display:flex;gap:8px;">
+          <button class="btn" onclick="v8SaveGpu()">💾 Lưu cấu hình GPU</button>
+          <button class="btn" onclick="v8TestGpu()">⚡ Test AI Ping</button>
+        </div>
+        <pre id="v8-gpu-out" style="margin-top:8px;display:none;white-space:pre-wrap;font-size:12px;"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-purple" class="hidden">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+      <div>
+        <h3>🟣 PURPLE TEAM ORCHESTRATOR (6 Agents: 3 Red + 3 Blue · Safe-Simulation RoE · Lịch 01:45 AM +07:00)</h3>
+        <div style="font-size:12px;opacity:.8;">Điều phối luồng kiểm thử phòng thủ an toàn 7 lớp &amp; đối chiếu Detection Coverage % + sinh bản vá Unified Diff + TheHive 5</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="v8-btn-purple" onclick="v8RunPurple()">🚀 Chạy Purple Exercise ngay (Safe-Sim)</button>
+        <button class="btn" onclick="v8LoadPurpleRuns()">↻ Lịch sử</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;margin-bottom:14px;">
+      <div class="card" style="border-left:3px solid #ef4444;">
+        <h4>🔴 RED TEAM AGENT CLUSTER (Safe-Simulation 01:45 AM +07:00)</h4>
+        <ul style="font-size:13px;line-height:1.8;margin:6px 0;">
+          <li><b>1. Edge &amp; WAAP Evasion Agent:</b> Test ProxyHA, ModSecurity, Virtual Patch v2, AI Labyrinth, CrowdSec (rate-limit an toàn).</li>
+          <li><b>2. App, SAST &amp; Internal Recon Agent:</b> Quét APP-SSE, API, đối chiếu báo cáo SAST v7.14.0 &amp; ARTEX (:8787).</li>
+          <li><b>3. Core Data &amp; Canary Bypass Agent:</b> Xác minh bẫy OpenCanary v3, chính sách SQL DLP 33205 &amp; TrueNAS ZFS Hold (Read-Only).</li>
+        </ul>
+      </div>
+      <div class="card" style="border-left:3px solid #38bdf8;">
+        <h4>🔵 BLUE TEAM AGENT CLUSTER (Telemetry &amp; Response)</h4>
+        <ul style="font-size:13px;line-height:1.8;margin:6px 0;">
+          <li><b>4. SOC Triage &amp; Alert Agent:</b> Đọc log Wazuh SIEM, OpenCanary, AdGuard DNS C2, NetAlertX &amp; NOC.</li>
+          <li><b>5. DFIR &amp; Threat Hunting Agent:</b> Kiểm tra Velociraptor (:8889), MISP (:8443) &amp; truy vấn VQL tiền-Ransomware.</li>
+          <li><b>6. SOAR &amp; Hardening Agent:</b> Chấm Detection Coverage %, sinh Unified Diff ModSec/ASR/IIS &amp; mở Case TheHive 5.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:12px;">
+      <h4>📋 Kết quả Purple Orchestrator &amp; Morning Brief</h4>
+      <div id="v8-purple-meta" style="font-size:12px;opacity:.8;margin-bottom:6px;"></div>
+      <div id="v8-purple-pills" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:10px;"></div>
+      <pre id="v8-purple-out" style="white-space:pre-wrap;font-size:13px;max-height:420px;overflow:auto;">Bấm "Chạy Purple Exercise ngay" để thực thi đủ 6 Agents Red/Blue và xem Detection Coverage %...</pre>
+      <details style="margin-top:10px;background:#020617;border:1px solid #1e293b;border-radius:8px;padding:10px;">
+        <summary style="cursor:pointer;font-weight:600;color:#38bdf8;">🔍 Xem Bằng Chứng Gốc (Chống Ảo Giác — Raw HTTP / Nmap / Wazuh v5.0 / TrueNAS / OpenCanary JSON)</summary>
+        <pre id="v8-purple-raw" style="white-space:pre-wrap;font-size:11.5px;max-height:360px;overflow:auto;margin-top:8px;color:#94a3b8;">Chưa có dữ liệu bằng chứng...</pre>
+      </details>
+    </div>
+    <div class="card">
+      <h4>📜 Lịch sử các phiên Purple Team</h4>
+      <div id="v8-purple-list" style="font-size:13px;">Đang tải...</div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-guide" class="hidden">
+  <div class="card" style="border-color:#38bdf8;margin-bottom:14px;">
+    <h3 style="margin-top:0;color:#38bdf8;">🏛️ SƠ ĐỒ KIẾN TRÚC TỔNG QUAN &amp; MINDMAP HỆ THỐNG AI SECURITY AUDIT (ACEFOODS v14.0)</h3>
+
+    <!-- Thư viện 5 Sơ đồ & Mindmap Trực quan v14.0 (HD PNG + Draw.io + Lightbox) -->
+    <div style="margin-bottom:14px;padding:12px;background:#020617;border:1px solid #1e293b;border-radius:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <b style="color:#f472b6;font-size:13.5px;">🗺️ Bộ 5 Sơ Đồ Luồng &amp; Mindmap Chuẩn v14.0 (Bấm ảnh để phóng to · Tải file gốc Draw.io)</b>
+        <span style="font-size:11.5px;color:#94a3b8;">Đồng bộ thực tế: 8 Máy chủ Prod · 10 Domain HTTP 200 · 6 SOC · AIDR-Lite v2 · OWASP AIVSS v1.0</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
+        <div class="card" style="padding:10px;border-color:#ec4899;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#fbcfe8;font-size:12.5px;">🏛️ Mindmap Tổng thể AI Security Audit v14.0</b>
+            <a href="/api/diagrams/09_ACEFOODS_AI_Security_Audit_Mindmap_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/09_ACEFOODS_AI_Security_Audit_Mindmap_v14.png" alt="Mindmap Tổng thể AI Security Audit v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+        <div class="card" style="padding:10px;border-color:#9333ea;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#e9d5ff;font-size:12.5px;">⚙️ Sơ đồ Luồng Vận hành AI Agent v14.0</b>
+            <a href="/api/diagrams/05_ACEFOODS_AI_Agent_Flow_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/05_ACEFOODS_AI_Agent_Flow_v14.png" alt="Sơ đồ Luồng AI Agent v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+        <div class="card" style="padding:10px;border-color:#6366f1;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#c7d2fe;font-size:12.5px;">🧠 Mindmap Toàn cảnh AI Agent v14.0</b>
+            <a href="/api/diagrams/06_ACEFOODS_AI_Agent_Mindmap_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/06_ACEFOODS_AI_Agent_Mindmap_v14.png" alt="Mindmap Toàn cảnh AI Agent v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+        <div class="card" style="padding:10px;border-color:#0284c7;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#bae6fd;font-size:12.5px;">🌐 Mindmap Hạ tầng Mạng Production v14.0</b>
+            <a href="/api/diagrams/07_ACEFOODS_Network_Mindmap_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/07_ACEFOODS_Network_Mindmap_v14.png" alt="Mindmap Hạ tầng Mạng Production v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+        <div class="card" style="padding:10px;border-color:#16a34a;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <b style="color:#bbf7d0;font-size:12.5px;">🛡️ Mindmap Bảo mật 7 Lớp Chiều sâu v14.0</b>
+            <a href="/api/diagrams/08_ACEFOODS_7Layer_Security_Mindmap_v14.drawio" download style="font-size:11px;color:#38bdf8;text-decoration:none;white-space:nowrap;">⬇ .drawio</a>
+          </div>
+          <img src="/api/diagrams/08_ACEFOODS_7Layer_Security_Mindmap_v14.png" alt="Mindmap Bảo mật 7 Lớp Chiều sâu v14.0" onclick="openDiagramLightbox(this.src, this.alt)" style="width:100%;border-radius:8px;border:1px solid #334155;cursor:zoom-in;" loading="lazy">
+        </div>
+      </div>
+    </div>
+
+    <!-- Lightbox Modal phóng to sơ đồ -->
+    <div id="diagLightbox" onclick="this.style.display='none'" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.92);padding:24px;align-items:center;justify-content:center;flex-direction:column;cursor:zoom-out;">
+      <div id="diagLightboxTitle" style="color:#f8fafc;font-weight:700;font-size:15px;margin-bottom:10px;"></div>
+      <img id="diagLightboxImg" src="" alt="" style="max-width:96vw;max-height:86vh;border-radius:10px;border:1px solid #475569;box-shadow:0 20px 60px rgba(0,0,0,0.8);">
+      <div style="color:#94a3b8;font-size:12px;margin-top:8px;">Bấm bất kỳ đâu để đóng</div>
+    </div>
+    <script>
+      function openDiagramLightbox(src, title){
+        const lb = document.getElementById('diagLightbox');
+        document.getElementById('diagLightboxImg').src = src;
+        document.getElementById('diagLightboxTitle').textContent = title || '';
+        lb.style.display = 'flex';
+      }
+      async function runQuickAivssCheck(){
+        const box = document.getElementById('v14QuickCheckOut');
+        box.textContent = '⏳ Đang chạy 13 bài kiểm định chuẩn OWASP AIVSS v1.0...';
+        try {
+          const r = await fetch('/api/aivss/fixtures');
+          const d = await r.json();
+          box.innerHTML = `<span style="color:${d.all_pass?'#4ade80':'#f87171'}"><b>OWASP AIVSS v1.0:</b> ${d.passed}/${d.total} PASS · table11_no_value_4=${d.invariants.table11_no_value_4} · bod2604_ok=${d.invariants.bod2604_tier_advance_ok}</span>`;
+        } catch(e){ box.textContent = '❌ Lỗi: ' + e; }
+      }
+      async function runQuickAidrCheck(){
+        const box = document.getElementById('v14QuickCheckOut');
+        box.textContent = '⏳ Đang kiểm tra AIDR-Lite v2 & Negative Test RH:X...';
+        try {
+          const r = await fetch('/api/aidr/inventory');
+          const d = await r.json();
+          const av = d.aivss_v1_summary || {};
+          const nt = av.rh_evidence_negative_test || {};
+          box.innerHTML = `<span style="color:#4ade80"><b>${d.version}:</b> ${d.skills_summary.total} Playbooks · ${d.plugins_summary.enabled}/${d.plugins_summary.total} Plugins · Supply=${d.supply_chain_scan.status} · NEG-TEST RH=${nt.actual_rh} (${nt.pass?'PASS':'FAIL'})</span>`;
+        } catch(e){ box.textContent = '❌ Lỗi: ' + e; }
+      }
+    </script>
+
+    <!-- Sơ đồ Cấu trúc 5 Tầng Hiện Đại (HTML/CSS — thay thế hoàn toàn ASCII cũ) -->
+    <div style="margin-bottom:14px;padding:12px;background:#020617;border:1px solid #1e293b;border-radius:10px;">
+      <div style="font-size:12.5px;font-weight:700;color:#38bdf8;margin-bottom:10px;">⚡ Kiến trúc Vận hành 5 Tầng — ACEFOODS AI Security Audit v14.0 (Zero-Trust · Đã tách Colab · 0đ Local)</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;font-size:12px;line-height:1.5;">
+        <div class="card" style="padding:10px;border-top:3px solid #38bdf8;background:#0f172a;">
+          <b style="color:#7dd3fc;">1️⃣ Cổng Điều khiển &amp; MCP</b><br>
+          • <b>Quản trị An ninh / IT SecOps</b><br>
+          • Web Portal 12 Tabs (<code>:2810</code>)<br>
+          • <b>Antigravity MCP</b> (<b>48 Tools</b> · Wazuh v5 Read-Only)<br>
+          • Telegram Bot (<code>/monitor</code>, <code>/ban</code>)
+        </div>
+        <div class="card" style="padding:10px;border-top:3px solid #f59e0b;background:#0f172a;">
+          <b style="color:#fcd34d;">2️⃣ Phòng vệ AIDR-Lite v2</b><br>
+          • Prompt Gateway (<code>ALLOW/REDACT/BLOCK</code>)<br>
+          • <b>Semantic DLP Local (0đ)</b><br>
+          • AI-BOM (17 Playbooks · 15 Plugins)<br>
+          • Negative Test <code>rh_evidence</code> (<code>RH:X</code>)
+        </div>
+        <div class="card" style="padding:10px;border-top:3px solid #a855f7;background:#0f172a;">
+          <b style="color:#d8b4fe;">3️⃣ Điều phối &amp; Chống ảo giác</b><br>
+          • <b>Dual Graph</b> (<code>Fact → proves → Finding</code>)<br>
+          • <b>Zero-Intent Planner</b> (chỉ-đọc trên <code>.3</code>)<br>
+          • 6 Purple Agents · <b>27 Invariants</b><br>
+          • <b>Ollama Local (0đ)</b> (<code>qwen3:30b-a3b</code>)
+        </div>
+        <div class="card" style="padding:10px;border-top:3px solid #ec4899;background:#0f172a;">
+          <b style="color:#fbcfe8;">4️⃣ Chấm điểm OWASP AIVSS v1.0</b><br>
+          • 5 chỉ số định tính: <code>LC/CP/AP/RH/ES</code><br>
+          • Thang <code>A2 &gt; A1 &gt; AX &gt; A0</code> (<b>13/13 PASS</b>)<br>
+          • Table 11 (<code>U</code>) &amp; Table 12 (sàn CVSS)<br>
+          • <b>BOD 26-04:</b> <code>FSU→60D→14D→3D</code>
+        </div>
+        <div class="card" style="padding:10px;border-top:3px solid #22c55e;background:#0f172a;">
+          <b style="color:#86efac;">5️⃣ Hạ tầng 7 Lớp &amp; SOC</b><br>
+          • <b>8/8 Prod UP</b> · <b>10/10 Domain 200</b><br>
+          • ProxyHA (ModSec 3.0.17 · CrowdSec)<br>
+          • Win2025 (5 ASR · SMB Sign · SQL 44G)<br>
+          • Wazuh v5 · TheHive · MISP · ZFS 30d
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 Quy trình Vận hành Thực tế v14.0 -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-top:10px;font-size:12.3px;line-height:1.58;">
+      <div class="card" style="border-left:3px solid #38bdf8;">
+        <b>📅 1. Quy trình Vận hành Sáng (5 phút)</b><br>
+        • Mở <b>Tab 11 (NOC Monitor)</b> hoặc gõ <code>/monitor</code> trên Telegram → xác nhận <b>8/8</b> Server Prod UP, <b>10/10</b> Domain HTTP 200, <b>6/6</b> SOC UP.<br>
+        • Xem <b>Tab 12 (Purple Team)</b> / <b>Digest 07:30</b>: kết quả quét 01:45 AM (<b>27 Invariants</b>, 100/100, bảng RAM 8 máy).<br>
+        • Gõ <code>/ledger</code> xác minh sổ cái SHA-256 + Ed25519 không bị chỉnh sửa.
+      </div>
+      <div class="card" style="border-left:3px solid #a855f7;">
+        <b>🤖 2. AI Local (0đ) &amp; Kết nối MCP Antigravity (48 Tools)</b><br>
+        • <b>Đã tách Colab:</b> mọi AI Agent tự động dùng <b>Ollama Local (0đ)</b> (<code>qwen3:30b-a3b</code>).<br>
+        • <b>Khi cài lại máy SIEM (<code>10.7.0.3</code>):</b><br>
+        &nbsp;&nbsp;1) Lấy key: <code>sudo jq -r '.mcp_api_key' /opt/acefoods-aisecurity-v8/web/auth.json</code><br>
+        &nbsp;&nbsp;2) Dán vào <code>mcp_config.json</code> (<code>AISEC_URL=http://10.7.0.3:2810</code>)<br>
+        &nbsp;&nbsp;3) Test 2s: <code>python mcp/server.py --self-check</code> → <code>ok: true</code>.
+      </div>
+      <div class="card" style="border-left:3px solid #ec4899;">
+        <b>🛡️ 3. Kiểm định AI (AIDR-Lite v2 &amp; OWASP AIVSS v1.0)</b><br>
+        • Kiểm soát mọi prompt qua <code>POST /api/aidr/inspect</code> (<code>ALLOW / REDACT / BLOCK</code> + Semantic DLP 0đ).<br>
+        • Chấm điểm lỗ hổng Agentic bằng <code>POST /api/aivss/score</code> (đảm bảo thiếu bằng chứng <code>RH</code> bắt buộc trả <code>RH:X</code>).<br>
+        • Bấm 2 nút kiểm định nhanh phía dưới để chạy <b>AIVSS 13/13</b> &amp; <b>Negative Test RH:X</b> bất cứ lúc nào.
+      </div>
+      <div class="card" style="border-left:3px solid #ef4444;">
+        <b>🚨 4. Công cụ SOC &amp; Ứng cứu P0 (&lt; 15 phút)</b><br>
+        • <b>Wazuh v5.0:</b> <code>https://10.7.0.3/app/login</code> · <b>TheHive 5:</b> <code>http://10.7.0.3:9000/login</code><br>
+        • <b>MISP (HTTPS):</b> <code>https://10.7.0.3:8443/</code> · <b>Velociraptor:</b> <code>https://10.7.0.3:8889/</code><br>
+        • <b>NetAlertX:</b> <code>http://10.7.0.3:20211/</code><br>
+        • <b>Ứng cứu P0:</b> <code>/soar_ban &lt;IP&gt;</code> → duyệt <code>/approve &lt;LEASE_ID&gt;</code> (Ed25519 TTL 90s) → mở Case TheHive 5.
+      </div>
+    </div>
+    <div style="margin-top:12px;border-top:1px solid #1e293b;padding-top:12px;">
+      <h4 style="margin:0 0 8px 0;color:#fbbf24;">📖 HƯỚNG DẪN SỬ DỤNG &amp; QUY TRÌNH THỰC CHIẾN: THEHIVE 5 &amp; MISP (SOC ACEFOODS)</h4>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;font-size:12.2px;line-height:1.58;">
+        <div class="card" style="border-left:3px solid #38bdf8;">
+          <b>1️⃣ Truy cập &amp; Tài khoản (Zero-Secret)</b><br>
+          • <b>MISP (bắt buộc HTTPS):</b> <code>https://10.7.0.3:8443/</code> (mở <code>http://</code> sẽ bị lỗi 400).<br>
+          &nbsp;&nbsp;Email: <code>soc@acefoods.vn</code> · Mật khẩu/Key: <code>sudo cat /opt/misp/.env</code> trên <code>10.7.0.3</code>.<br>
+          • <b>TheHive 5:</b> <code>http://10.7.0.3:9000/login</code> · Mật khẩu/Key: <code>sudo cat /opt/thehive5/.soc_cred</code>.<br>
+          • <b>Lưu ý bản quyền:</b> TheHive 5 mặc định <i>Platinum Trial 10 ngày</i> → bấm <b>Register now</b> lấy <b>Community (0đ)</b> hoặc dùng <b>IR Case Manager miễn phí</b> ở <b>Tab 6</b>.
+        </div>
+        <div class="card" style="border-left:3px solid #22c55e;">
+          <b>2️⃣ Quy trình MISP (Kho Tình báo IOC)</b><br>
+          • <b>B1 (Feeds):</b> <i>Sync Actions → List Feeds</i> → bật &amp; <b>Fetch</b> <code>CIRCL OSINT</code> &amp; <code>Botvrij.eu</code>.<br>
+          • <b>B2 (Tra cứu):</b> Gõ IP/Domain nghi vấn vào ô <b>Search Attributes</b> góc trên.<br>
+          • <b>B3 (Lưu IOC):</b> <i>Event Actions → Add Event</i> → thêm <code>ip-src / domain / sha256</code> (mẫu thật: <code>Event #2</code>).<br>
+          • <b>B4 (Xuất báo cáo):</b> Mở Event → cột trái <b>Download as...</b> → CSV / JSON / Suricata.
+        </div>
+        <div class="card" style="border-left:3px solid #a855f7;">
+          <b>3️⃣ Quy trình TheHive 5 (Hồ sơ Sự cố)</b><br>
+          • <b>B1 (Nhận Alert/Tạo Case):</b> Xem cảnh báo từ <code>:2810</code> (Tab <i>Alerts</i>) hoặc bấm <b>+ Create Case</b>.<br>
+          • <b>B2 (Gắn dấu vết):</b> Tab <b>Observables</b> → thêm IP, domain, URL, hash độc hại.<br>
+          • <b>B3 (Giao việc):</b> Tab <b>Tasks</b> → tạo bước xử lý &amp; tick <b>Completed</b> khi xong.<br>
+          • <b>B4 (Đóng &amp; Xuất):</b> Bấm <b>Close Case</b> (<code>True/False Positive</code>) · ngoài danh sách bấm <b>Export list</b> (CSV/Excel).
+        </div>
+        <div class="card" style="border-left:3px solid #f59e0b;">
+          <b>4️⃣ Phối hợp Chuẩn 1 Phút (E2E)</b><br>
+          • Nhận cảnh báo Telegram (<code>ProxyHA / OpenCanary / Falco</code>)<br>
+          • → Tra IP trên <b>MISP</b> (<code>https://10.7.0.3:8443</code>)<br>
+          • → Đẩy/tạo Case trên <b>TheHive 5</b> (hoặc <b>Tab 6</b>)<br>
+          • → Chạy <code>/soar_ban &lt;IP&gt;</code> → <code>/approve &lt;ID&gt;</code> → <code>/dfir</code><br>
+          • → Kiểm tra sổ cái <code>/ledger</code> (SHA-256 + Ed25519).
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:10px;gap:10px;font-size:12px;">
+        <div class="card" style="border-left:3px solid #ec4899;">
+          <b>🛡️ Tính năng mới v14.0: OWASP AIVSS v1.0 · AIDR-Lite v2 · Dual Graph · OCSF v1.3</b><br>
+          • <b>OWASP AIVSS v1.0:</b> <code>GET /api/aivss/fixtures</code> (<code>13/13 PASS</code>) &amp; <code>POST /api/aivss/score</code> (<code>LC/CP/AP/RH/ES</code>, <code>Table 11/12</code>, <code>BOD 26-04</code>, <code>RH:X</code>).<br>
+          • <b>AIDR-Lite v2:</b> <code>GET /api/aidr/inventory</code> (<code>ASI01–ASI10</code> + Negative Test <code>RH:X</code>) &amp; <code>POST /api/aidr/inspect</code> (<code>ALLOW/REDACT/BLOCK</code>).<br>
+          • <b>Dual Graph &amp; Planner:</b> <code>GET /api/graph/summary</code> (<code>Fact → proves → Finding</code>) &amp; <code>GET /api/graph/plan</code> (chỉ-đọc trên <code>.3</code>).<br>
+          • <b>Semantic DLP (0đ) · OCSF-lite v1.3 · SCA Reachability:</b> lọc PII nội bộ, chuẩn hóa log đa nguồn &amp; lọc CVE gián tiếp.<br>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn" style="padding:4px 10px;font-size:11.5px;background:#be185d;" onclick="runQuickAivssCheck()">📐 Kiểm định AIVSS 13/13</button>
+            <button type="button" class="btn" style="padding:4px 10px;font-size:11.5px;background:#0f766e;" onclick="runQuickAidrCheck()">🛡️ Kiểm tra AIDR-Lite v2 &amp; RH:X</button>
+            <span id="v14QuickCheckOut" style="font-size:11.5px;color:#94a3b8;"></span>
+          </div>
+        </div>
+        <div class="card" style="border-left:3px solid #14b8a6;">
+          <b>📋 Ghi chú theo dõi định kỳ (v14.0 — 8 Máy chủ Production)</b><br>
+          • <b>Windows Server 2025 (<code>.6/.7/.8</code>):</b> <code>ASR c1db55ab</code>, <code>CFA</code> &amp; <code>Network Protection</code> đang ở <b>AuditMode (2)</b> — theo dõi log Defender <code>~7 ngày</code> trên Wazuh <code>v5.0.0</code> trước khi chuyển <b>Block (1)</b>.<br>
+          • <b>DB-SSE (<code>10.7.0.8</code>):</b> Đã khóa trần SQL <code>max server memory = 45056 MB (44 GB)</code> trên 56 GB RAM, <code>SMB Signing = True</code>.<br>
+          • <b>VPN-Monitor (<code>10.7.0.1</code>):</b> Theo dõi dung lượng ổ đĩa định kỳ.<br>
+          • <b>Tách biệt phạm vi:</b> Hệ thống Lab thử nghiệm &amp; domain ngoài phạm vi ACEFOODS tách riêng khỏi NOC/Telegram Production.
+        </div>
+      </div>
+    </div>
+  </div>
     <div class="notion-hint" data-hint-id="tab10">
       <div class="notion-hint-ico">🧭</div>
       <div class="notion-hint-body">
@@ -1413,6 +1730,199 @@ function fallbackCopy(txt){
   try { document.execCommand('copy'); alert('Đã copy!'); } catch(e) { prompt('Copy thủ công (Ctrl+C):', txt); }
   document.body.removeChild(ta);
 }
+
+function v8SvgGauge(label, pct, sub){
+  const r=34, c=2*Math.PI*r, p=Math.max(0,Math.min(100,Number(pct)||0));
+  const off=c*(1-p/100);
+  const col = p>=85 ? '#ef4444' : (p>=70 ? '#f59e0b' : '#22c55e');
+  return `<div style="text-align:center;min-width:110px;">
+    <svg width="86" height="86" viewBox="0 0 86 86">
+      <circle cx="43" cy="43" r="${r}" fill="none" stroke="#1e293b" stroke-width="8"/>
+      <circle cx="43" cy="43" r="${r}" fill="none" stroke="${col}" stroke-width="8" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 43 43)"/>
+      <text x="43" y="47" text-anchor="middle" fill="#f8fafc" font-size="15" font-weight="700">${p}%</text>
+    </svg>
+    <div style="font-size:12px;font-weight:600;">${label}</div>
+    <div style="font-size:11px;opacity:.7;">${sub}</div>
+  </div>`;
+}
+function v8RenderTopoSvg(d){
+  const sm = {}; (d.servers||[]).forEach(x=>sm[x.ip]=x.status);
+  const col = ip => sm[ip]==='UP' ? '#22c55e' : (sm[ip]==='DEGRADED' ? '#f59e0b' : '#ef4444');
+  return `<svg viewBox="0 0 640 225" width="100%" style="background:#020617;border-radius:10px;border:1px solid #1e293b;">
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker></defs>
+    <!-- Edge Layer -->
+    <rect x="12" y="16" width="175" height="82" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="24" y="36" fill="#38bdf8" font-size="11" font-weight="700">LỚP 1–2: EDGE / WAAP</text>
+    <circle cx="28" cy="56" r="5" fill="${col('10.7.0.5')}"/><text x="40" y="60" fill="#e2e8f0" font-size="11">ProxyHA-01 (10.7.0.5)</text>
+    <circle cx="28" cy="78" r="5" fill="${col('10.7.0.21')}"/><text x="40" y="82" fill="#e2e8f0" font-size="11">ProxyHA-02 (10.7.0.21)</text>
+    <!-- App & DB Layer -->
+    <rect x="225" y="16" width="190" height="106" rx="10" fill="#0f172a" stroke="#a855f7" stroke-width="1.5"/>
+    <text x="237" y="36" fill="#c084fc" font-size="11" font-weight="700">LỚP 3–4: APP · API · DB</text>
+    <circle cx="241" cy="56" r="5" fill="${col('10.7.0.7')}"/><text x="253" y="60" fill="#e2e8f0" font-size="11">APP-SSE (10.7.0.7 · KB5143580)</text>
+    <circle cx="241" cy="78" r="5" fill="${col('10.7.0.6')}"/><text x="253" y="82" fill="#e2e8f0" font-size="11">API-ACEFOODS (.6 · KB5143580)</text>
+    <circle cx="241" cy="100" r="5" fill="${col('10.7.0.8')}"/><text x="253" y="104" fill="#e2e8f0" font-size="11">DB-SSE (10.7.0.8 · DLP 33205)</text>
+    <!-- SOC Central -->
+    <rect x="450" y="16" width="178" height="106" rx="10" fill="#0f172a" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="462" y="36" fill="#4ade80" font-size="11" font-weight="700">LỚP 5–7: SOC (10.7.0.3)</text>
+    <circle cx="466" cy="56" r="5" fill="${col('10.7.0.3')}"/><text x="478" y="60" fill="#e2e8f0" font-size="11">Wazuh v5.0.0 (8/8 Active)</text>
+    <circle cx="466" cy="76" r="5" fill="${col('10.7.0.1')}"/><text x="478" y="80" fill="#e2e8f0" font-size="10.5">VPN-Monitor (.1 · WG+Zabbix)</text>
+    <circle cx="466" cy="96" r="5" fill="${col('10.7.0.17')}"/><text x="478" y="100" fill="#e2e8f0" font-size="10.5">Web-Marketing (.17 · demo/qr)</text>
+    <text x="462" y="114" fill="#94a3b8" font-size="10">• TheHive·MISP·Velo·TrueNAS 514</text>
+    <!-- AI GPU Layer -->
+    <rect x="12" y="142" width="616" height="66" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="26" y="164" fill="#fbbf24" font-size="11.5" font-weight="700">🟣 PURPLE TEAM ORCHESTRATOR (6 AGENTS) &amp; 🧠 HYBRID GPU AUTO-FAILOVER</text>
+    <circle cx="28" cy="186" r="5" fill="${col('10.7.0.3')}"/><text x="40" y="190" fill="#e2e8f0" font-size="11">All-in-One siemace 10.7.0.3 (Telegram Bot + 12 Tabs) ↔ Hybrid AI GPU (Local Ollama / Colab Pro+ L4·A100)</text>
+    <!-- Arrows -->
+    <line x1="187" y1="58" x2="223" y2="58" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="415" y1="68" x2="448" y2="68" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="538" y1="122" x2="538" y2="140" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arr)"/>
+  </svg>`;
+}
+async function v8LoadNoc(refresh=false){
+  try{
+    const r = await fetch('/api/monitor?refresh='+refresh);
+    const d = await r.json();
+    const s = d.summary||{}, h = d.siem_host||{};
+    document.getElementById('v8-noc-kpis').innerHTML = `
+      <div class="card"><div style="font-size:11px;opacity:.7">MÁY CHỦ LAN</div><div style="font-size:22px;font-weight:700;color:#4ade80">${s.servers_up||0}/${s.servers_total||0} UP</div></div>
+      <div class="card"><div style="font-size:11px;opacity:.7">DOMAIN PROD</div><div style="font-size:22px;font-weight:700;color:#38bdf8">${s.domains_ok||0}/${s.domains_total||0} OK</div></div>
+      <div class="card"><div style="font-size:11px;opacity:.7">DỊCH VỤ SOC</div><div style="font-size:22px;font-weight:700;color:#c084fc">${s.soc_up||0}/${s.soc_total||0} UP</div></div>
+      <div class="card"><div style="font-size:11px;opacity:.7">SIEM 10.7.0.3</div><div style="font-size:14px;font-weight:700">Load ${h.load_1m||0} · RAM ${h.ram_pct||0}% · Disk ${h.disk_pct||0}% (${h.disk_free_gb||0}G trống)</div></div>`;
+    document.getElementById('v8-noc-alerts').innerHTML = (d.alerts&&d.alerts.length)
+      ? `<div class="card" style="border:1px solid #f59e0b">⚠️ Cảnh báo NOC: ${d.alerts.join(' | ')}</div>` : '';
+    const mapEl = document.getElementById('v8-noc-svg-map');
+    if(mapEl) mapEl.innerHTML = v8RenderTopoSvg(d);
+    const chEl = document.getElementById('v8-noc-charts');
+    if(chEl){
+      const cpuPct = Math.min(100, Math.round(((h.load_1m||0)/(h.cpu_cores||6))*100));
+      const gauges = `<div style="display:flex;justify-content:space-around;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        ${v8SvgGauge('CPU SIEM', cpuPct, (h.cpu_cores||6)+' vCPU')}
+        ${v8SvgGauge('RAM SIEM', h.ram_pct||0, Math.round((h.ram_used_mb||0)/1024*10)/10+' / '+Math.round((h.ram_total_mb||0)/1024)+' GiB')}
+        ${v8SvgGauge('Ổ Đĩa /', h.disk_pct||0, 'Trống '+(h.disk_free_gb||0)+' GB')}
+      </div>`;
+      const bars = (d.domains||[]).map(x=>{
+        const w = Math.min(100, Math.max(8, Math.round((x.latency_ms||0)/5)));
+        const c = x.health==='OK' ? '#22c55e' : (x.health==='WARN' ? '#f59e0b' : '#ef4444');
+        return `<div style="display:grid;grid-template-columns:115px 1fr 62px 58px;gap:6px;align-items:center;font-size:11.5px;margin:3px 0;">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${x.name}</span>
+          <div style="background:#0f172a;height:9px;border-radius:4px;overflow:hidden;"><div style="width:${w}%;height:100%;background:${c};"></div></div>
+          <span style="text-align:right;opacity:.85;">${x.latency_ms}ms</span>
+          <span style="text-align:right;color:#38bdf8;">SSL ${x.ssl_days??'-'}d</span>
+        </div>`;
+      }).join('');
+      chEl.innerHTML = gauges + bars;
+    }
+    const barColor = p => p>=85 ? '#ef4444' : (p>=70 ? '#f59e0b' : '#22c55e');
+    const miniBar = (p, label) => (p===null||p===undefined) ? `<span style="opacity:.45">—</span>`
+      : `<div style="min-width:110px;"><div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:2px;"><b>${p}%</b><span style="opacity:.75">${label}</span></div><div style="background:#0f172a;height:7px;border-radius:4px;overflow:hidden;"><div style="width:${Math.min(100,Math.max(2,p))}%;height:100%;background:${barColor(p)};"></div></div></div>`;
+    const fbEl = document.getElementById('v8-noc-fleet-bars');
+    if(fbEl){
+      fbEl.innerHTML = `<div style="overflow-x:auto;"><table style="width:100%;font-size:12px;border-collapse:collapse;">
+        <thead><tr style="text-align:left;border-bottom:1px solid #1e293b;color:#94a3b8;">
+          <th style="padding:6px;">Máy chủ</th><th style="padding:6px;">IP</th><th style="padding:6px;">Ping</th>
+          <th style="padding:6px;">CPU</th><th style="padding:6px;">RAM (Used/Total)</th><th style="padding:6px;">Ổ đĩa (Trống)</th><th style="padding:6px;">TCP Est.</th><th style="padding:6px;">OS / Cổng</th>
+        </tr></thead><tbody>` + (d.servers||[]).map(x=>{
+          const m = x.metrics||{};
+          const ramLbl = m.ram_total_gb ? `${m.ram_used_gb}/${m.ram_total_gb}G` : '';
+          const dskLbl = m.disk_total_gb ? `trống ${m.disk_free_gb}G` : '';
+          const cpuLbl = m.cpu_cores ? `${m.cpu_cores} vCPU` : '';
+          return `<tr style="border-bottom:1px solid rgba(255,255,255,.06);">
+            <td style="padding:6px;white-space:nowrap;"><b>${x.name}</b></td>
+            <td style="padding:6px;font-family:monospace;">${x.ip}</td>
+            <td style="padding:6px;"><b style="color:${x.status==='UP'?'#4ade80':'#f59e0b'}">${x.status}</b> <span style="opacity:.7">${x.latency_ms??'-'}ms</span></td>
+            <td style="padding:6px;">${miniBar(m.cpu_pct, cpuLbl)}</td>
+            <td style="padding:6px;">${miniBar(m.ram_pct, ramLbl)}</td>
+            <td style="padding:6px;">${miniBar(m.disk_pct, dskLbl)}</td>
+            <td style="padding:6px;text-align:center;"><b>${m.tcp_est??'—'}</b></td>
+            <td style="padding:6px;font-size:11px;opacity:.8;">${m.os||'-'} · ${(x.open_ports||[]).join(',')}</td>
+          </tr>`;
+        }).join('') + `</tbody></table></div>`;
+    }
+    document.getElementById('v8-noc-srv').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.servers||[]).map(x=>`<tr><td>${x.name}</td><td>${x.ip}</td><td><b style="color:${x.status==='UP'?'#4ade80':'#f59e0b'}">${x.status}</b></td><td>${(x.open_ports||[]).join(',')}</td><td>${x.latency_ms??'-'}ms</td></tr>`).join('')+'</table>';
+    document.getElementById('v8-noc-dom').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.domains||[]).map(x=>`<tr><td>${x.name}</td><td>HTTP ${x.status}</td><td>${x.latency_ms}ms</td><td>SSL ${x.ssl_days??'-'}d</td><td><b style="color:${x.health==='OK'?'#4ade80':'#ef4444'}">${x.health}</b></td></tr>`).join('')+'</table>';
+    document.getElementById('v8-noc-soc').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.soc_services||[]).map(x=>`<tr><td>${x.name}</td><td>:${x.port}</td><td><b style="color:${x.status==='UP'?'#4ade80':'#ef4444'}">${x.status}</b></td></tr>`).join('')+'</table>';
+  }catch(e){ console.error(e); }
+  v8LoadGpu();
+}
+async function v8LoadGpu(){
+  try{
+    const r = await fetch('/api/gpu/status');
+    const d = await r.json();
+    const c = d.config||{};
+    document.getElementById('v8-colab-url').value = c.colab_url||'';
+    document.getElementById('v8-colab-tok').value = c.colab_token||'';
+    document.getElementById('v8-colab-mod').value = c.colab_model||'';
+    document.getElementById('v8-gpu-status').innerHTML = `Active: <b>${(d.active_provider||'none').toUpperCase()}</b> | Colab: ${d.colab.online?'🟢 ONLINE':'🔴 OFFLINE'} | Local 10.7.0.19: ${d.local.online?'🟢 ONLINE':'🔴 OFFLINE'}`;
+  }catch(e){}
+}
+async function v8SaveGpu(){
+  await fetch('/api/gpu/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    colab_url:document.getElementById('v8-colab-url').value,
+    colab_token:document.getElementById('v8-colab-tok').value,
+    colab_model:document.getElementById('v8-colab-mod').value
+  })});
+  await v8LoadGpu();
+  alert('Đã lưu cấu hình Hybrid GPU Auto-Failover!');
+}
+async function v8TestGpu(){
+  const box = document.getElementById('v8-gpu-out');
+  box.style.display='block'; box.textContent='Đang kiểm tra GPU...';
+  const r = await fetch('/api/gpu/test',{method:'POST'});
+  const d = await r.json();
+  box.textContent = `[${d.meta.provider} | ${d.meta.model} | ${d.meta.elapsed_sec}s]\n`+d.reply;
+}
+async function v8RunPurple(){
+  const btn = document.getElementById('v8-btn-purple');
+  btn.disabled=true;
+  document.getElementById('v8-purple-out').textContent='⏳ Đang chạy đủ 6 Agents Red/Blue (Safe-Simulation) & đối chiếu Detection Coverage %...';
+  try{
+    const r = await fetch('/api/purple/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope_note:'Manual 7-Layer Purple Exercise'})});
+    const d = await r.json();
+    v8RenderPurpleDetail(d);
+    v8LoadPurpleRuns();
+  }catch(e){ document.getElementById('v8-purple-out').textContent='Lỗi: '+e; }
+  btn.disabled=false;
+}
+async function v8LoadPurpleRuns(){
+  try{
+    const r = await fetch('/api/purple/runs');
+    const d = await r.json();
+    document.getElementById('v8-purple-list').innerHTML = (d.runs||[]).map(x=>
+      `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;"><span><b>${x.id}</b> · ${x.created_at} · Edge Block: <b>${x.edge_block_rate_pct}%</b> · ${x.provider} (${x.elapsed_sec}s)</span><button class="btn" onclick="v8ViewPurple('${x.id}')">Xem</button></div>`
+    ).join('') || 'Chưa có phiên chạy nào.';
+  }catch(e){}
+}
+function v8RenderPurpleDetail(d){
+  const sc = d.scorecard || null;
+  const scTxt = sc ? ` | 🏆 ĐIỂM: ${sc.total}/${sc.max} (${sc.grade})` : '';
+  const invTxt = d.invariants ? ` | ✅ Invariants: ${d.invariants.passed}/${d.invariants.total}` : '';
+  const ledTxt = d.ledger ? ` | ⛓️ Ledger Ed25519: ${d.ledger.intact}/${d.ledger.total} (${d.ledger.ok?'INTACT':'TAMPERED'})` : '';
+  document.getElementById('v8-purple-meta').textContent = `Run ID: ${d.id}${scTxt}${invTxt}${ledTxt} | Edge Block: ${d.edge_block_rate_pct}% | Wazuh 5.0: ${d.wazuh5_active||'-'} | GPU: ${d.ai_meta?.provider||'?'} (${d.ai_meta?.model||'?'}) | ${d.elapsed_sec||0}s`;
+  document.getElementById('v8-purple-out').textContent = d.report||'';
+  const allA = [...(d.red_cluster||[]), ...(d.blue_cluster||[])];
+  const pills = document.getElementById('v8-purple-pills');
+  if(pills){
+    const scBar = sc ? `<div style="grid-column:1/-1;background:#0b1220;border:1px solid #38bdf8;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
+      <div><b style="font-size:16px;color:#4ade80;">🏆 ${sc.total} / 100 điểm</b> <span style="font-size:12px;opacity:.85;">— ${sc.grade}</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;">${(sc.pillars||[]).map(p=>`<span style="background:#1e293b;padding:4px 8px;border-radius:6px;">${p.name}: <b>${p.score}/${p.max}</b></span>`).join('')}</div>
+    </div>` : '';
+    pills.innerHTML = scBar + allA.map(a=>{
+      const st = a.status || 'PASS';
+      const col = st==='PASS' ? '#22c55e' : (st==='WARN' ? '#f59e0b' : '#ef4444');
+      return `<div style="background:#0f172a;border:1px solid ${col};border-radius:8px;padding:7px 10px;font-size:12px;">
+        <b style="color:${col};">● ${st}</b><br><span>${a.agent||''}</span>
+      </div>`;
+    }).join('');
+  }
+  const rawEl = document.getElementById('v8-purple-raw');
+  if(rawEl) rawEl.textContent = JSON.stringify({red_cluster:d.red_cluster, blue_cluster:d.blue_cluster}, null, 2);
+}
+async function v8ViewPurple(id){
+  const r = await fetch('/api/purple/runs/'+id);
+  const d = await r.json();
+  v8RenderPurpleDetail(d);
+}
+
 function showTab(name, btn){
   document.querySelectorAll('[id^="tab-"]').forEach(el=>el.classList.add('hidden'));
   document.getElementById('tab-'+name).classList.remove('hidden');
@@ -1425,6 +1935,8 @@ function showTab(name, btn){
   if(name==='att'){ loadRoePanel(); loadAttList(); }
   if(name==='passive'){ loadOpplanMeta(); }
   if(name==='plugins'){ loadPluginsUI(); }
+  if(name==='noc'){ v8LoadNoc(false); }
+  if(name==='purple'){ v8LoadPurpleRuns(); }
 }
 function toggleMode(){
   const m = document.getElementById('pMode').value;
@@ -2896,6 +3408,27 @@ initNotionHints();
 init();
 </script></body></html>"""
 
+ACEFOODS_FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="55%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 4 L56 13 V31 C56 46 45 56 32 61 C19 56 8 46 8 31 V13 Z" fill="url(#g)" stroke="#e0f2fe" stroke-width="2.5"/>
+  <path d="M32 16 L43 44 H37.5 L35.3 38 H28.7 L26.5 44 H21 L32 16 Z M30.3 33.2 H33.7 L32 28.2 Z" fill="#ffffff"/>
+  <circle cx="48" cy="48" r="9" fill="#16a34a" stroke="#0b1120" stroke-width="2.2"/>
+  <path d="M44.2 48.2 L46.9 50.8 L52.2 45.2" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>"""
+
+
+@app.get("/favicon.svg")
+@app.get("/favicon.ico")
+def serve_favicon():
+    return PlainTextResponse(ACEFOODS_FAVICON_SVG, media_type="image/svg+xml")
+
+
 @app.get("/login", response_class=HTMLResponse)
 def login_page():
     return LOGIN_HTML.replace("{ERR}", "")
@@ -3123,14 +3656,14 @@ async def api_push_source(request: Request, token: str = "", name: str = "local-
     )
     steps = [
         ("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]),
-        ("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\yara_hunter.py", "--dir", str(dest), "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]),
-        ("Agentless DFIR Super-Timeline", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\dfir_timeline.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]),
-        ("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\storyline_graph.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]),
+        ("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, str(LAB_ROOT / "scripts" / "yara_hunter.py"), "--dir", str(dest), "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]),
+        ("Agentless DFIR Super-Timeline", [WIN_PY, str(LAB_ROOT / "scripts" / "dfir_timeline.py"), "--folder", str(REPORTS_ROOT / tag)]),
+        ("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(REPORTS_ROOT / tag)]),
     ]
     if mode == "full":
         steps.append((
             "AI 3-Agent Deep Audit (Ollama Local)",
-            [WIN_PY, r"F:\ERP-Audit-Lab\scripts\ai_auditor.py", "--mode", "full", "--repo", str(dest), "--reports", rf"F:\ERP-Audit-Lab\reports\{tag}", "--audit-model", "qwen3-vl:8b", "--critic-model", "deepseek-r1:14b"]
+            [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", str(dest), "--reports", str(REPORTS_ROOT / tag), "--audit-model", "qwen3-vl:8b", "--critic-model", "deepseek-r1:14b"]
         ))
     jid = start_job(f"1-Line Source Push ({mode}): {clean_name}", steps, report_tag=tag)
     return {"ok": True, "project_id": pid, "saved_files": saved, "detected_stacks": detected, "job_id": jid, "report_tag": tag}
@@ -3366,7 +3899,7 @@ async def api_collector_upload(request: Request, token: str = "", host: str = "u
     )
     jid = start_job(f"1-Line Push Audit: {host}", [
         ("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_cmd]),
-        ("AI System Security Audit (qwen3-vl:8b)", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\ai_auditor.py", "--mode", "system", "--repo", str(dest), "--reports", rf"F:\ERP-Audit-Lab\reports\{tag}", "--audit-model", "qwen3-vl:8b"]),
+        ("AI System Security Audit (qwen3-vl:8b)", [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "system", "--repo", str(dest), "--reports", str(REPORTS_ROOT / tag), "--audit-model", "qwen3-vl:8b"]),
     ])
     return {"ok": True, "project_id": pid, "job_id": jid, "report_tag": tag}
 
@@ -3645,7 +4178,7 @@ async def api_scan(request: Request):
         cfg_file.write_text(json.dumps(cfg_data), encoding="utf-8")
         steps.append((
             f"Agentless SSH Sync ({proj['ssh_user']}@{proj['ssh_host']})",
-            [WIN_PY, r"F:\ERP-Audit-Lab\scripts\agentless_collector.py", "--config-json", str(cfg_file)]
+            [WIN_PY, str(LAB_ROOT / "scripts" / "agentless_collector.py"), "--config-json", str(cfg_file)]
         ))
 
     bash_sast = (
@@ -3660,13 +4193,13 @@ async def api_scan(request: Request):
         f"echo 'SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
     )
     steps.append(("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
-    steps.append(("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\yara_hunter.py", "--dir", proj["path"], "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]))
-    steps.append(("Agentless DFIR Super-Timeline", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\dfir_timeline.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]))
-    steps.append(("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\storyline_graph.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]))
+    steps.append(("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, str(LAB_ROOT / "scripts" / "yara_hunter.py"), "--dir", proj["path"], "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]))
+    steps.append(("Agentless DFIR Super-Timeline", [WIN_PY, str(LAB_ROOT / "scripts" / "dfir_timeline.py"), "--folder", str(REPORTS_ROOT / tag)]))
+    steps.append(("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(REPORTS_ROOT / tag)]))
     if mode == "full":
         steps.append((
             "AI 3-Agent Deep Audit (Ollama Local)",
-            [WIN_PY, r"F:\ERP-Audit-Lab\scripts\ai_auditor.py", "--mode", "full", "--repo", proj["path"], "--reports", rf"F:\ERP-Audit-Lab\reports\{tag}", "--audit-model", body.get("audit_model", "qwen3-vl:8b"), "--critic-model", body.get("critic_model", "deepseek-r1:14b")]
+            [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", proj["path"], "--reports", str(REPORTS_ROOT / tag), "--audit-model", body.get("audit_model", "qwen3-vl:8b"), "--critic-model", body.get("critic_model", "deepseek-r1:14b")]
         ))
         jid = start_job(f"Full AI Audit: {proj['name']}", steps, report_tag=tag)
     else:
@@ -3906,11 +4439,33 @@ async def api_katana_scan(request: Request):
         except Exception:
             pass
     tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_katana_{name}"
+    engagement_id = f"ace_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(3)}"
+    engagement_hdr = f"X-ACEFOODS-Audit: {engagement_id}"
+    receipt_seq = None
+    try:
+        import agent_audit_ledger
+        rec = agent_audit_ledger.append_audit_event(
+            actor=actor,
+            action="ACTIVE_SCAN_CONSENT_RECEIPT",
+            target=url,
+            outcome="APPROVED_ROE_SCOPED",
+            details={
+                "engagement_header": engagement_hdr,
+                "host": host_only,
+                "report_tag": tag,
+                "with_nuclei": with_nuclei,
+                "with_nmap": with_nmap,
+                "with_subfinder": with_subfinder,
+            },
+        )
+        receipt_seq = rec.get("seq")
+    except Exception:
+        pass
     wsl_rep = f"/mnt/f/ERP-Audit-Lab/reports/{tag}"
     nuc_part = (
         f"echo '[3/3] Running Nuclei Safe Profile (CVE / Misconfig / Exposure, -rl 10)...' && "
         f"if command -v nuclei >/dev/null 2>&1; then "
-        f"nuclei -u '{url}' -severity critical,high,medium -tags cve,misconfig,exposure,panel,default-login -rl 10 -c 5 -timeout 8 -silent -nc -o '{wsl_rep}/nuclei.txt' 2>/dev/null || true; "
+        f"nuclei -u '{url}' -H '{engagement_hdr}' -severity critical,high,medium -tags cve,misconfig,exposure,panel,default-login -rl 10 -c 5 -timeout 8 -silent -nc -o '{wsl_rep}/nuclei.txt' 2>/dev/null || true; "
         f"else echo 'Nuclei chưa cài đặt' > '{wsl_rep}/nuclei.txt'; fi; "
     ) if with_nuclei else ""
     nmap_part = (
@@ -3923,15 +4478,16 @@ async def api_katana_scan(request: Request):
     sub_part = (
         f"echo '[5/5] Running Subfinder + httpx Subdomain Discovery ({root_dom})...' && "
         f"if command -v subfinder >/dev/null 2>&1; then "
-        f"timeout 45s subfinder -d '{root_dom}' -silent 2>/dev/null | head -n 60 | httpx -silent -status-code -title -tech-detect -o '{wsl_rep}/subdomains_live.txt' 2>/dev/null || true; "
+        f"timeout 45s subfinder -d '{root_dom}' -silent 2>/dev/null | head -n 60 | httpx -H '{engagement_hdr}' -silent -status-code -title -tech-detect -o '{wsl_rep}/subdomains_live.txt' 2>/dev/null || true; "
         f"else echo 'Subfinder chưa cài đặt' > '{wsl_rep}/subdomains_live.txt'; fi; "
     ) if with_subfinder else ""
     bash_cmd = (
         f"mkdir -p '{wsl_rep}' && "
+        f"echo '[0/3] Engagement Tag: {engagement_hdr} (Consent Receipt #{receipt_seq})' && "
         f"echo '[1/3] Running httpx fingerprint & TLS/Header probe...' && "
-        f"echo '{url}' | httpx -title -status-code -tech-detect -server -tls-grab -silent > '{wsl_rep}/httpx.txt' 2>&1 || true; "
+        f"echo '{url}' | httpx -H '{engagement_hdr}' -title -status-code -tech-detect -server -tls-grab -silent > '{wsl_rep}/httpx.txt' 2>&1 || true; "
         f"echo '[2/3] Running Katana safe crawl (depth={depth}, rate-limit=10/s)...' && "
-        f"katana -u '{url}' -d {depth} -c 3 -rl 10 -jc -kf all -silent -o '{wsl_rep}/katana_urls.txt' 2>/dev/null || true; "
+        f"katana -u '{url}' -H '{engagement_hdr}' -d {depth} -c 3 -rl 10 -jc -kf all -silent -o '{wsl_rep}/katana_urls.txt' 2>/dev/null || true; "
         f"{nuc_part}{nmap_part}{sub_part}"
         f"{{ echo '# Báo Cáo Khám Phá Bề Mặt Web, Nuclei & Nmap TLS ({url})'; echo ''; echo '## 0. High-Value Targets — Endpoint Nhạy Cảm Ưu Tiên (BugHunter Surface Ranking)'; echo '```text'; (grep -iE '(graphql|swagger|api-docs|openapi|admin|login|auth|token|oauth|\\.env|\\.git|actuator|phpinfo|wp-admin|upload|mcp|debug|metrics)' '{wsl_rep}/katana_urls.txt' 2>/dev/null | sort -u | head -n 40 || true); echo '```'; "
         f"echo '## 1. HTTPX Fingerprint (Tech Stack / Server / TLS / Status)'; echo '```text'; cat '{wsl_rep}/httpx.txt'; echo '```'; "
@@ -3942,15 +4498,15 @@ async def api_katana_scan(request: Request):
     )
     steps = [
         (f"Katana + httpx + Nuclei + Nmap + Subfinder ({url})", ["wsl", "-u", "root", "bash", "-c", bash_cmd]),
-        (f"Proof-Based Safe DAST Verification ({url})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\dast_verifier.py", "--url", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07b_proof_based_dast.md"]),
-        (f"Passive OSINT · SPF/DMARC · TLS Android ({url})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\osint_recon.py", "--target", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07c_osint_domain_tls_hygiene.md"]),
-        (f"SentinelOne Storyline + ARTEX Dual-Graph ({url})", [WIN_PY, r"F:\ERP-Audit-Lab\scripts\storyline_graph.py", "--folder", rf"F:\ERP-Audit-Lab\reports\{tag}"]),
+        (f"Proof-Based Safe DAST Verification ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "dast_verifier.py"), "--url", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07b_proof_based_dast.md"]),
+        (f"Passive OSINT · SPF/DMARC · TLS Android ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "osint_recon.py"), "--target", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07c_osint_domain_tls_hygiene.md"]),
+        (f"SentinelOne Storyline + ARTEX Dual-Graph ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(REPORTS_ROOT / tag)]),
     ]
     if with_ai:
         k_model = re.sub(r"[^a-zA-Z0-9_.:-]+", "", body.get("audit_model", "qwen3-vl:8b")) or "qwen3-vl:8b"
         py_ai = (
             f"import json, re, urllib.request; from pathlib import Path; "
-            f"rep = Path(r'F:\\ERP-Audit-Lab\\reports\\{tag}'); "
+            f"rep = Path(str(REPORTS_ROOT / tag)); "
             f"surf = (rep / '07_web_surface_katana.md').read_text(encoding='utf-8', errors='ignore'); "
             f"payload = {{'model':'{k_model}','stream':False,'keep_alive':0,'options':{{'temperature':0.1,'num_ctx':16384}},'messages':["
             f"{{'role':'system','content':'Ban la Chuyen gia AppSec. Phan tich danh sach endpoint & fingerprint tu Katana/httpx de chi ra Shadow API, duong dan quan tri/nhay cam lo ra ngoai, thieu security header, va de xuat hardening/ModSecurity rule bang tieng Viet.'}},"
@@ -3963,7 +4519,7 @@ async def api_katana_scan(request: Request):
         )
         steps.append(("AI Shadow API & Exposure Analysis (Ollama Local)", [WIN_PY, "-c", py_ai]))
     jid = start_job(f"Web Surface (Katana): {url}", steps)
-    return {"job_id": jid, "report_tag": tag}
+    return {"job_id": jid, "report_tag": tag, "engagement_header": engagement_hdr, "consent_receipt_seq": receipt_seq}
 
 @app.get("/api/reports/{folder}/export/{fmt}")
 def api_export_report(folder: str, fmt: str, request: Request):
@@ -4120,11 +4676,12 @@ async def api_purple_ai_hunt(request: Request):
     folder = (body.get("folder") or "").strip()
     model = (body.get("model") or "qwen3-vl:8b").strip()
     try:
-        res = await asyncio.to_thread(purple_ai_hunter.run_purple_ai_hunt, question, REPORTS_ROOT, folder, model)
+        ollama_url = os.environ.get("OLLAMA_URL", "http://10.7.0.19:11434").rstrip("/")
+        res = await asyncio.to_thread(purple_ai_hunter.run_purple_ai_hunt, question, REPORTS_ROOT, folder, model, ollama_url)
         res["answer_html"] = markdown.markdown(res.get("answer_md", ""), extensions=["fenced_code", "tables"])
         return res
     except Exception as ex:
-        raise HTTPException(500, f"Purple AI Hunt error: {ex}")
+        raise HTTPException(500, f"Purple AI Hunt error ({type(ex).__name__}): {ex}")
 
 @app.post("/api/reports/{folder}/storyline")
 def api_build_storyline(folder: str, request: Request):
@@ -5243,3 +5800,252 @@ async def api_gpu_provider_config(request: Request):
     body = await request.json()
     remote_gpu_switcher.save_gpu_config(GPU_CFG_FILE, body)
     return await asyncio.to_thread(remote_gpu_switcher.resolve_effective_gpu, GPU_CFG_FILE)
+
+
+# =============================================================================
+# v8.0 PURPLE EDITION — NOC MONITOR 24/7 + HYBRID GPU + PURPLE ORCHESTRATOR
+# =============================================================================
+_v8_bg_started = False
+
+async def _v8_background_worker():
+    last_purple_day = ""
+    last_digest_day = ""
+    while True:
+        try:
+            await noc_monitor_v8.run_monitor_cycle()
+        except Exception:
+            pass
+        try:
+            pcfg = purple_orchestrator.load_purple_config()
+            now = datetime.now()
+            day_key = now.strftime("%Y-%m-%d")
+            if pcfg.get("enabled") and now.hour == int(pcfg.get("schedule_hour", 1)) and int(pcfg.get("schedule_minute", 45)) <= now.minute < int(pcfg.get("schedule_minute", 45)) + 5 and last_purple_day != day_key:
+                last_purple_day = day_key
+                await purple_orchestrator.run_purple_cycle(REPORTS_ROOT, scope_note="Scheduled 01:45 AM (+07:00) Nightly Purple Exercise (Pre-TrueNAS Pull)", notify_telegram=True)
+            if pcfg.get("send_telegram_morning_brief", True) and now.hour == 7 and 30 <= now.minute < 35 and last_digest_day != day_key:
+                last_digest_day = day_key
+                await asyncio.to_thread(purple_orchestrator.send_latest_morning_digest)
+        except Exception:
+            pass
+        await asyncio.sleep(60)
+
+@app.on_event("startup")
+async def _v8_startup():
+    global _v8_bg_started
+    if not _v8_bg_started:
+        _v8_bg_started = True
+        asyncio.create_task(_v8_background_worker())
+
+@app.get("/api/health")
+async def v8_api_health():
+    mon = noc_monitor_v8.get_cached_monitor()
+    gpu = await gpu_router_v8.get_gpu_status()
+    return {
+        "ok": True,
+        "version": "14.0.0-purple",
+        "tabs": 12,
+        "monitor_summary": mon.get("summary", {}),
+        "active_gpu": gpu.get("active_provider"),
+    }
+
+
+_ALLOWED_DIAGRAMS = {
+    "05_ACEFOODS_AI_Agent_Flow_v14.png": ("images", "image/png"),
+    "05_ACEFOODS_AI_Agent_Flow_v14.drawio": ("diagrams", "application/xml"),
+    "06_ACEFOODS_AI_Agent_Mindmap_v14.png": ("images", "image/png"),
+    "06_ACEFOODS_AI_Agent_Mindmap_v14.drawio": ("diagrams", "application/xml"),
+    "07_ACEFOODS_Network_Mindmap_v14.png": ("images", "image/png"),
+    "07_ACEFOODS_Network_Mindmap_v14.drawio": ("diagrams", "application/xml"),
+    "08_ACEFOODS_7Layer_Security_Mindmap_v14.png": ("images", "image/png"),
+    "08_ACEFOODS_7Layer_Security_Mindmap_v14.drawio": ("diagrams", "application/xml"),
+    "09_ACEFOODS_AI_Security_Audit_Mindmap_v14.png": ("images", "image/png"),
+    "09_ACEFOODS_AI_Security_Audit_Mindmap_v14.drawio": ("diagrams", "application/xml"),
+}
+
+
+@app.get("/api/diagrams/{filename}")
+def api_get_diagram(filename: str):
+    """Serve whitelisted v14.0 HD PNG and Draw.io diagrams for Tab 10 Hướng dẫn."""
+    spec = _ALLOWED_DIAGRAMS.get(filename)
+    if not spec:
+        raise HTTPException(status_code=404, detail="Diagram not found")
+    sub, media = spec
+    fpath = Path(LAB_ROOT) / "docs" / sub / filename
+    if not fpath.is_file():
+        raise HTTPException(status_code=404, detail="Diagram file missing on server")
+    return FileResponse(str(fpath), media_type=media, filename=filename)
+
+@app.get("/api/graph/summary")
+def api_dual_graph_summary(request: Request):
+    """ARTEX-inspired Dual Graph Memory summary (Asset Graph + Exploration Graph)."""
+    import dual_graph_memory
+    return dual_graph_memory.get_graph_summary()
+
+
+@app.get("/api/graph/plan")
+def api_planner_cycle(request: Request):
+    """Read-only v14 Zero-Intent Planner (runs on siemace 10.7.0.3, holds no exec tools)."""
+    import planner_v14
+    return planner_v14.run_planner_cycle(record_to_graph=False)
+
+
+@app.get("/api/aivss/fixtures")
+def api_aivss_fixtures():
+    """Run all 13 OWASP AIVSS v1.0 Table 15 conformance fixtures."""
+    import aivss_scorer
+    return aivss_scorer.run_conformance_tests()
+
+
+@app.get("/api/wazuh/agents")
+def api_wazuh_agents():
+    """Read-only Wazuh v5.0.0 agent inventory (wazuh:read scope only)."""
+    import wazuh_v5_bridge
+    return wazuh_v5_bridge.get_wazuh_agents()
+
+
+@app.get("/api/wazuh/alerts")
+def api_wazuh_alerts(hours: int = 24, min_level: int = 7, limit: int = 30):
+    """Read-only Wazuh v5.0.0 alert query filtered by hours and rule level."""
+    import wazuh_v5_bridge
+    return wazuh_v5_bridge.get_wazuh_alerts(hours=hours, min_level=min_level, limit=limit)
+
+
+@app.get("/api/wazuh/vulnerabilities")
+def api_wazuh_vulnerabilities(severity: str = "Critical,High", limit: int = 30):
+    """Read-only Wazuh v5.0.0 vulnerability detector summary."""
+    import wazuh_v5_bridge
+    return wazuh_v5_bridge.get_wazuh_vulnerabilities(severity=severity, limit=limit)
+
+
+@app.get("/api/wazuh/fim")
+def api_wazuh_fim(hours: int = 24, limit: int = 30):
+    """Read-only Wazuh v5.0.0 File Integrity Monitoring (syscheck) events."""
+    import wazuh_v5_bridge
+    return wazuh_v5_bridge.get_wazuh_fim_events(hours=hours, limit=limit)
+
+
+@app.post("/api/aivss/score")
+async def api_aivss_score(request: Request):
+    """Score a vulnerability using OWASP AIVSS v1.0 lookup tables (no arithmetic on ordinal labels)."""
+    import aivss_scorer
+    body = await request.json()
+    try:
+        return aivss_scorer.score_aivss(
+            cvss_score=float(body["cvss_score"]),
+            metrics=body.get("metrics"),
+            vector=body.get("vector"),
+            base_bod_tier=body.get("base_bod_tier"),
+            reassess_by=body.get("reassess_by"),
+            finding_id=body.get("finding_id"),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/aidr/inventory")
+def api_aidr_inventory(request: Request):
+    """Lightweight read-only AIDR-Lite v2 AI-BOM (Skills, Plugins, Models, MCP Policy, Supply-Chain)."""
+    import aidr_lite
+    return aidr_lite.build_ai_asset_inventory(Path(LAB_ROOT))
+
+
+@app.post("/api/aidr/inspect")
+async def api_aidr_inspect(request: Request):
+    """AIDR-Lite v2 Prompt Gateway returning ALLOW / REDACT / BLOCK verdict."""
+    import aidr_lite
+    body = await request.json()
+    return aidr_lite.inspect_prompt_gateway(
+        text=str(body.get("text") or ""),
+        destination=str(body.get("destination") or "external_colab"),
+        use_llm=bool(body.get("use_llm", False)),
+    )
+
+
+@app.get("/api/monitor")
+async def v8_api_monitor(refresh: bool = False):
+    if refresh or not noc_monitor_v8.get_cached_monitor().get("updated_at"):
+        return await noc_monitor_v8.run_monitor_cycle()
+    return noc_monitor_v8.get_cached_monitor()
+
+@app.get("/api/gpu/status")
+async def v8_api_gpu_status():
+    return await gpu_router_v8.get_gpu_status()
+
+@app.post("/api/gpu/config")
+async def v8_api_gpu_config(request: Request):
+    body = await request.json()
+    tok = body.get("colab_token", "")
+    if tok == "" or "..." in str(tok) or tok == "***":
+        body.pop("colab_token", None)
+    gpu_router_v8.save_gpu_config(body)
+    return await gpu_router_v8.get_gpu_status()
+
+@app.post("/api/gpu/test")
+async def v8_api_gpu_test():
+    reply, meta = await gpu_router_v8.generate_ai(
+        "Xin chào, hãy trả lời ngắn gọn 1 câu tiếng Việt xác nhận bạn đang sẵn sàng hỗ trợ SOC & Purple Team ACEFOODS.",
+        prefer_colab=True,
+    )
+    return {"reply": reply, "meta": meta}
+
+@app.post("/api/agents/soc-triage")
+async def v8_api_soc_triage(request: Request):
+    body = await request.json()
+    return await secops_agents_v8.run_soc_triage(int(body.get("hours", 24)), str(body.get("extra_logs", "")))
+
+@app.post("/api/agents/dfir-hunt")
+async def v8_api_dfir_hunt(request: Request):
+    body = await request.json()
+    return await secops_agents_v8.run_dfir_hunt(str(body.get("scope", "10.7.0.0/24")), str(body.get("indicators", "")))
+
+@app.get("/api/purple/config")
+async def v8_purple_get_cfg():
+    return purple_orchestrator.load_purple_config()
+
+@app.post("/api/purple/config")
+async def v8_purple_set_cfg(request: Request):
+    body = await request.json()
+    return purple_orchestrator.save_purple_config(body)
+
+@app.post("/api/purple/run")
+async def v8_purple_run(request: Request):
+    body = await request.json()
+    return await purple_orchestrator.run_purple_cycle(REPORTS_ROOT, scope_note=str(body.get("scope_note", "Manual Purple Exercise")))
+
+@app.get("/api/purple/runs")
+async def v8_purple_runs():
+    return {"runs": purple_orchestrator.list_purple_runs(30)}
+
+@app.get("/api/purple/runs/{run_id}")
+async def v8_purple_run_detail(run_id: str):
+    rep = purple_orchestrator.get_purple_run(run_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="Not found")
+    return rep
+
+
+@app.get("/api/ledger/verify")
+async def v10_ledger_verify():
+    import agent_audit_ledger
+    return agent_audit_ledger.verify_ledger(limit_recent=20)
+
+
+@app.get("/api/easm/latest")
+async def v11_easm_latest():
+    import easm_oasm_scanner
+    return easm_oasm_scanner.get_latest_easm()
+
+
+@app.post("/api/easm/run")
+async def v11_easm_run(request: Request):
+    import easm_oasm_scanner
+    body = {}
+    try:
+        body = await request.json()
+    except Exception:
+        pass
+    return await easm_oasm_scanner.run_easm_pipeline(
+        root_domain=str(body.get("root_domain", "acefoods.vn")),
+        run_nuclei=bool(body.get("run_nuclei", True)),
+        crawl_demo=bool(body.get("crawl_demo", True)),
+    )

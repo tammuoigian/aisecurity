@@ -310,10 +310,31 @@ def compute_anti_ai_defense(live_md: str = "", dast_md: str = "") -> dict:
     """
     low_live = (live_md or "").lower()
     low_dast = (dast_md or "").lower()
+    has_live_snapshot = bool(low_live.strip())
     checks = []
 
     def add(cid, title, status, weight, detail, fix):
         checks.append({"id": cid, "title": title, "status": status, "weight": weight, "detail": detail, "fix": fix})
+
+    if not has_live_snapshot:
+        # Avoid false WARN/69/100 grades when report folder lacks an OS live config snapshot
+        na = "Chưa có snapshot OS/Nginx trong thư mục báo cáo này — không thể chấm tĩnh (xem kết quả sống tại Tab 11 & Tab 12)."
+        add("AI-DEF-01", "Giới hạn tốc độ chống AI Agent quét đa luồng (Rate Limiting)", "SKIP", 25, na, "Kiểm tra trực tiếp trên ProxyHA / Tab 12.")
+        add("AI-DEF-02", "WAF / Fail2Ban / SIEM chặn chuỗi 404/403 tốc độ cao", "SKIP", 20, na, "Kiểm tra trực tiếp trên ProxyHA & Wazuh v5.0.0.")
+        exposed_recon = bool(re.search(r"(\.env|\.git/head|swagger\.json|openapi\.json|graphql.*introspection|actuator/env)", low_dast))
+        add("AI-DEF-03", "Đóng bề mặt Recon nuôi Đồ thị AI Planner (/.env, /.git, Swagger, GraphQL)",
+            "FAIL" if exposed_recon else "PASS", 25,
+            "Phát hiện tệp/schema nhạy cảm lộ công khai [PROOF-VERIFIED]" if exposed_recon else "Không phát hiện lộ /.env, /.git, Swagger hoặc GraphQL Introspection",
+            "Chặn cứng trên Nginx: location ~ /\\.(env|git) { deny all; } và tắt Swagger/GraphQL Introspection trên Production.")
+        add("AI-DEF-04", "Chống AI Brute-Force SSH & Lộ cổng Quản trị", "SKIP", 15, na, "Kiểm tra trực tiếp sshd_config trên máy chủ Linux.")
+        add("AI-DEF-05", "Khả năng ghi vết & Phát hiện hành vi (Auditd / ScriptBlock / Sigma)", "SKIP", 15, na, "Xem trạng thái Wazuh v5.0.0 & Sysmon64 tại Tab 12.")
+        return {
+            "score": None,
+            "grade": "N/A (Thiếu snapshot OS)",
+            "checks": checks,
+            "note": "Thư mục báo cáo này chưa kèm snapshot cấu hình OS nên không chấm điểm tĩnh để tránh báo ảo.",
+            "sigma_rule": "",
+        }
 
     has_rate_limit = bool(re.search(r"limit_req_zone|limit_conn_zone|stick-table|rate-limit", low_live))
     add("AI-DEF-01", "Giới hạn tốc độ chống AI Agent quét đa luồng (Rate Limiting)",

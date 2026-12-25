@@ -1,0 +1,8 @@
+id: ACE-DOTNET-TRACE-01
+title: Lộ ASP.NET Stack Trace / SQL Server Exception / Connection String
+severity: HIGH
+asvs_chapter: V7
+control_id: V7.4
+target_field: resp_body
+pattern: "(?i)(Server Error in '/' Application|System\\.Data\\.SqlClient\\.SqlException|ConnectionString|Initial Catalog=|Integrated Security=|__VIEWSTATEGENERATOR)"
+remediation: Đặt <customErrors mode="On" /> và <compilation debug="false" /> trong web.config trên APP-SSE/API-ACEFOODS; trả thông báo lỗi chung cho client và ghi chi tiết vào log nội bộ.
