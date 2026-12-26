@@ -225,23 +225,44 @@ JOBS_HISTORY_FILE = JOBS_DIR / "jobs_history.json"
 JOB_PROCS = {}
 
 def load_jobs_store():
-    if not JOBS_HISTORY_FILE.exists():
-        return {}
+    data = {}
     try:
-        data = json.loads(JOBS_HISTORY_FILE.read_text(encoding="utf-8"))
-        changed = False
-        for j in data.values():
-            if j.get("status") == "RUNNING":
-                j["status"] = "INTERRUPTED"
-                j["finished"] = j.get("finished") or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                changed = True
-        if changed:
-            JOBS_HISTORY_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        return data
+        import jobs_state_store
+        data = jobs_state_store.load_all_jobs_and_reap()
     except Exception:
-        return {}
+        data = {}
+    if JOBS_HISTORY_FILE.exists():
+        try:
+            jdata = json.loads(JOBS_HISTORY_FILE.read_text(encoding="utf-8"))
+            changed = False
+            for jid, j in jdata.items():
+                if j.get("status") == "RUNNING":
+                    j["status"] = "INTERRUPTED"
+                    j["finished"] = j.get("finished") or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    changed = True
+                if jid not in data:
+                    data[jid] = j
+                    try:
+                        import jobs_state_store
+                        jobs_state_store.upsert_job(j)
+                    except Exception:
+                        pass
+            if changed:
+                JOBS_HISTORY_FILE.write_text(json.dumps(jdata, indent=2, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
+    return data
 
-def save_jobs_store():
+def save_jobs_store(jid: str = ""):
+    try:
+        import jobs_state_store
+        if jid and jid in JOBS:
+            jobs_state_store.upsert_job(JOBS[jid])
+        else:
+            for item in JOBS.values():
+                jobs_state_store.upsert_job(item)
+    except Exception:
+        pass
     try:
         JOBS_HISTORY_FILE.write_text(json.dumps(JOBS, indent=2, ensure_ascii=False), encoding="utf-8")
     except Exception:
@@ -617,7 +638,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
 .nh-tip b{color:#7dd3fc}
 </style></head><body>
 <header>
-  <div><h1>AI Security Audit v14.0 — Zero-Trust · AIDR-Lite v2 · OWASP AIVSS v1.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 8 Prod UP</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">Dual Graph · Wazuh v5 Bridge · 17 Playbooks · 15 Plugins · 48 MCP</span><span class="badge badge-push">AIVSS 13/13</span><span class="badge">Ollama Local 0đ · Auto-VRAM</span></h1></div>
+  <div><h1>AI Security Audit v14.0 — Zero-Trust · AIDR-Lite v2 · OWASP AIVSS v1.0 <span class="badge badge-ssh">LAN 10.7.0.0/24 · 8 Prod UP</span><span class="badge" style="background:#0f766e;color:#ccfbf1;margin-left:4px">Dual Graph · Wazuh v5 · CVE EPSS/KEV · 17 Playbooks · 15 Plugins · 50 MCP</span><span class="badge badge-push">AIVSS 13/13</span><span class="badge">Ollama Local 0đ · Auto-VRAM</span></h1></div>
   <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button id="hintGlobalBtn" type="button" class="hint-toggle-pill" onclick="toggleGlobalHints()" title="Bật hoặc ẩn các khung gợi ý kiểu Notion trên toàn bộ 10 Tab">💡 Gợi ý: BẬT</button><span id="gpuPill" class="gpu-pill" title="Đang đọc thông số GPU..."><span class="gpu-dot"></span><span id="gpuText">GPU...</span></span><button id="unloadVramBtn" type="button" class="hint-toggle-pill" style="border-color:#22c55e;color:#86efac" onclick="unloadVramNow()">🧹 Xả VRAM</button><span id="ollamaBadge" class="badge">Đang kiểm tra Ollama...</span><a href="/logout" style="color:#94a3b8;margin-left:10px;text-decoration:none;font-size:13px">Đăng xuất</a></div>
 </header>
 <div class="nav">
@@ -1206,7 +1227,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
           <b style="color:#7dd3fc;">1️⃣ Cổng Điều khiển &amp; MCP</b><br>
           • <b>Quản trị An ninh / IT SecOps</b><br>
           • Web Portal 12 Tabs (<code>:2810</code>)<br>
-          • <b>Antigravity MCP</b> (<b>48 Tools</b> · Wazuh v5 Read-Only)<br>
+          • <b>Antigravity MCP</b> (<b>50 Tools</b> · Wazuh v5 · CVE EPSS/KEV)<br>
           • Telegram Bot (<code>/monitor</code>, <code>/ban</code>)
         </div>
         <div class="card" style="padding:10px;border-top:3px solid #f59e0b;background:#0f172a;">
@@ -1249,7 +1270,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         • Gõ <code>/ledger</code> xác minh sổ cái SHA-256 + Ed25519 không bị chỉnh sửa.
       </div>
       <div class="card" style="border-left:3px solid #a855f7;">
-        <b>🤖 2. AI Local (0đ) &amp; Kết nối MCP Antigravity (48 Tools)</b><br>
+        <b>🤖 2. AI Local (0đ) &amp; Kết nối MCP Antigravity (50 Tools)</b><br>
         • <b>Đã tách Colab:</b> mọi AI Agent tự động dùng <b>Ollama Local (0đ)</b> (<code>qwen3:30b-a3b</code>).<br>
         • <b>Khi cài lại máy SIEM (<code>10.7.0.3</code>):</b><br>
         &nbsp;&nbsp;1) Lấy key: <code>sudo jq -r '.mcp_api_key' /opt/acefoods-aisecurity-v8/web/auth.json</code><br>
@@ -5922,6 +5943,81 @@ def api_wazuh_fim(hours: int = 24, limit: int = 30):
     """Read-only Wazuh v5.0.0 File Integrity Monitoring (syscheck) events."""
     import wazuh_v5_bridge
     return wazuh_v5_bridge.get_wazuh_fim_events(hours=hours, limit=limit)
+
+
+@app.post("/api/cve/triage")
+async def api_cve_triage(request: Request):
+    """Zero-Key multi-source CVE triage (NVD + EPSS + CISA KEV Hard Override + SSVC v2 + optional AIVSS v1.0)."""
+    import cve_triage_engine
+    body = await request.json()
+    try:
+        res = await asyncio.to_thread(
+            cve_triage_engine.triage_cve,
+            str(body.get("cve_id") or ""),
+            str(body.get("agentic_vector") or ""),
+        )
+        if res.get("in_cisa_kev") and bool(body.get("queue_reaction", False)):
+            try:
+                import jobs_state_store
+                jobs_state_store.add_reaction(
+                    kind="CISA_KEV_CVE",
+                    severity="CRITICAL",
+                    title=f"CISA KEV Hard Override: {res['cve_id']} (Score {res['composite_risk_score']}/100, SSVC={res['ssvc_v2_decision']})",
+                    target=res["cve_id"],
+                    details={"epss": res.get("epss"), "cvss": res.get("cvss_score"), "sla": res.get("suggested_bod2604_tier")},
+                )
+            except Exception:
+                pass
+        return res
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/cve/prioritize")
+async def api_cve_prioritize(request: Request):
+    """Batch-prioritize up to 25 CVEs by CISA KEV -> Composite Risk -> EPSS -> CVSS."""
+    import cve_triage_engine
+    body = await request.json()
+    ids = body.get("cve_ids") or []
+    if not isinstance(ids, list):
+        raise HTTPException(status_code=400, detail="cve_ids must be a list of CVE strings")
+    return await asyncio.to_thread(cve_triage_engine.batch_prioritize_cves, ids)
+
+
+@app.get("/api/orchestrator/state")
+def api_orchestrator_state():
+    """Return SQLite WAL job state and pending Human-Input reactions (agent-orchestrator inspired)."""
+    import jobs_state_store
+    return jobs_state_store.get_orchestrator_state()
+
+
+@app.post("/api/orchestrator/reap")
+def api_orchestrator_reap(max_age_sec: int = 3600):
+    """Reap orphaned RUNNING jobs older than max_age_sec without an active subprocess."""
+    import jobs_state_store
+    active = {jid for jid, p in JOB_PROCS.items() if p and p.poll() is None}
+    reaped = jobs_state_store.reap_stale_running_jobs(max_age_sec=max_age_sec, active_pids=active)
+    return {"ok": True, "reaped_count": reaped, "active_procs": len(active)}
+
+
+@app.post("/api/orchestrator/reactions")
+async def api_orchestrator_reactions(request: Request):
+    """Create or acknowledge/resolve a structured human SecOps reaction item."""
+    import jobs_state_store
+    body = await request.json()
+    action = str(body.get("action") or "resolve").lower()
+    if action == "add":
+        return jobs_state_store.add_reaction(
+            kind=str(body.get("kind") or "MANUAL_REVIEW"),
+            severity=str(body.get("severity") or "HIGH"),
+            title=str(body.get("title") or "Pending SecOps Review"),
+            target=str(body.get("target") or ""),
+            details=body.get("details") if isinstance(body.get("details"), dict) else {},
+        )
+    rid = int(body.get("reaction_id") or 0)
+    if rid <= 0:
+        raise HTTPException(status_code=400, detail="Valid reaction_id required")
+    return jobs_state_store.resolve_reaction(rid, actor=str(body.get("actor") or "admin"), status=str(body.get("status") or "ACKNOWLEDGED"))
 
 
 @app.post("/api/aivss/score")

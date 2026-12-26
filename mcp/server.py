@@ -598,18 +598,35 @@ def aisec_wazuh_fim_events(hours: int = 24, limit: int = 30) -> dict:
     return _api("GET", f"/api/wazuh/fim?hours={int(hours)}&limit={int(limit)}", timeout=20)
 
 
+@mcp.tool()
+def aisec_cve_triage(cve_id: str, agentic_vector: str = "") -> dict:
+    """Zero-Key multi-source CVE triage (NIST NVD + FIRST.org EPSS + CISA KEV Hard Override >=76 CRITICAL + SSVC v2 Act/Attend/Track + optional OWASP AIVSS v1.0) (v14.0)."""
+    body = {"cve_id": cve_id}
+    if agentic_vector:
+        body["agentic_vector"] = agentic_vector
+    return _api("POST", "/api/cve/triage", body, timeout=30)
+
+
+@mcp.tool()
+def aisec_cve_batch_prioritize(cve_ids: list) -> dict:
+    """Triage and rank up to 25 CVEs (from Trivy/Wazuh) by CISA KEV -> Composite Risk Score -> EPSS -> CVSS into P0/P1/P2 (v14.0)."""
+    return _api("POST", "/api/cve/prioritize", {"cve_ids": cve_ids}, timeout=60)
+
+
 def _run_self_check() -> int:
     """Verify connectivity and authentication to AISEC_URL without printing any secrets."""
     health = _api("GET", "/api/health", timeout=10)
     fx = _api("GET", "/api/aivss/fixtures", timeout=10)
     mon = _api("GET", "/api/monitor", timeout=10)
-    ok = bool(health.get("ok")) and bool(fx.get("all_pass")) and isinstance(mon.get("summary"), dict)
+    orch = _api("GET", "/api/orchestrator/state", timeout=10)
+    ok = bool(health.get("ok")) and bool(fx.get("all_pass")) and isinstance(mon.get("summary"), dict) and bool(orch.get("ok"))
     out = {
         "ok": ok,
         "server": AISEC_URL,
         "api_key_configured": bool(AISEC_API_KEY),
         "health_version": health.get("version"),
         "aivss_fixtures": f"{fx.get('passed')}/{fx.get('total')}",
+        "orchestrator_wal": orch.get("journal_mode"),
         "noc_summary": mon.get("summary"),
     }
     print(json.dumps(out, ensure_ascii=False, indent=2))
@@ -617,7 +634,7 @@ def _run_self_check() -> int:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server (v14.0 — 44 Tools)")
+    ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server (v14.0 — 50 Tools)")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=2811)

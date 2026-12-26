@@ -1,6 +1,6 @@
 ---
 name: ai-security-audit
-description: Defensive White-Box, Grey-Box, Passive HAR/Log, OWASP AIVSS v1.0 (13/13 Conformance, RH:X), AIDR-Lite v2 (Prompt Gateway ALLOW/REDACT/BLOCK, ASI01-ASI10, Semantic DLP 0đ), Dual Graph Memory (Fact->proves->Finding), Zero-Intent Planner v14, OCSF-lite v1.3, 17 MITRE/D3FEND/NIST/ATLAS Playbooks, 15 Hot-Reload Plugins, Wazuh v5.0.0 Read-Only Bridge (alerts/agents/vulnerabilities/FIM), SCA Reachability, NOC 8/8 Production Monitor, NetAlertX LAN MAC/ARP, Velociraptor Go DFIR, MISP, TheHive 5, and Local/Colab GPU Auto-Failover powered by ACEFOODS AI Security Audit Platform (v14.0) & mcp-aisecurityaudit (48 MCP Tools). Use when auditing source code, servers, containers, web surfaces, HAR/Nginx logs, git diffs, CVEs/SBOMs, CBOM/PQC, DFIR hunts, or OWASP LLM/MCP/Agentic systems with zero source-code leakage.
+description: Defensive White-Box, Grey-Box, Passive HAR/Log, OWASP AIVSS v1.0 (13/13 Conformance, RH:X), AIDR-Lite v2 (Prompt Gateway ALLOW/REDACT/BLOCK, ASI01-ASI10, Semantic DLP 0đ), Zero-Key CVE Triage (NVD+EPSS+CISA KEV Hard Override+SSVC v2), SQLite WAL Job State & Orphan Reaper, Dual Graph Memory (Fact->proves->Finding), Zero-Intent Planner v14, OCSF-lite v1.3, 17 MITRE/D3FEND/NIST/ATLAS Playbooks, 15 Hot-Reload Plugins, Wazuh v5.0.0 Read-Only Bridge (alerts/agents/vulnerabilities/FIM), SCA Reachability, NOC 8/8 Production Monitor, NetAlertX LAN MAC/ARP, Velociraptor Go DFIR, MISP, TheHive 5, and Local/Colab GPU Auto-Failover powered by ACEFOODS AI Security Audit Platform (v14.0) & mcp-aisecurityaudit (50 MCP Tools). Use when auditing source code, servers, containers, web surfaces, HAR/Nginx logs, git diffs, CVEs/SBOMs, CBOM/PQC, DFIR hunts, or OWASP LLM/MCP/Agentic systems with zero source-code leakage.
 ---
 
 # AI Security Audit Skill (v14.0 — 44 MCP Tools · OWASP AIVSS v1.0 · AIDR-Lite v2 · Dual Graph · 16 MITRE Playbooks · 11 Plugins)
@@ -26,6 +26,8 @@ Use this skill to operate **100% defensive, evidence-based security audits & SOC
 | `aisec_wazuh_alerts(...)` | `GET /api/wazuh/alerts` | Truy vấn cảnh báo Wazuh `v5.0.0` theo giờ, level & MITRE ATT&CK (`wazuh:read`) |
 | `aisec_wazuh_vulnerabilities(...)` | `GET /api/wazuh/vulnerabilities` | Tổng hợp CVE từ Wazuh `v5.0.0` (`wazuh:read`) |
 | `aisec_wazuh_fim_events(...)` | `GET /api/wazuh/fim` | Theo dõi thay đổi tệp tin (FIM/syscheck) trên `.5/.21/.6/.7/.8` (`wazuh:read`) |
+| `aisec_cve_triage(cve_id, ...)` | `POST /api/cve/triage` | Tra cứu NVD + EPSS + CISA KEV Hard Override (`≥76 CRITICAL`) + SSVC v2 (`0đ`, Zero-Key) |
+| `aisec_cve_batch_prioritize(...)` | `POST /api/cve/prioritize` | Xếp hạng tối đa 25 CVE (từ Trivy/Wazuh) thành `P0 (Act) / P1 (Attend) / P2 (Track)` |
 
 ---
 

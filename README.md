@@ -1,6 +1,6 @@
 # 🛡️ ACEFOODS AI Security Audit & Zero-Trust Agentic SOC Platform (`v14.0`)
 
-**Nền tảng Kiểm toán Bảo mật Đa tầng & Vận hành SOC Tự động — 100% Phòng thủ (Defensive-Only) · Zero Source-Code Leakage · Zero-Secret Repo · 12 Tabs Web Portal (`http://10.7.0.3:2810`) · `48` MCP Tools (`Wazuh v5.0.0` Read-Only Bridge 8/8 Active) · `OWASP AIVSS v1.0` (`13/13` PASS · `RH:X`) · Dual Graph Memory (`Fact → proves → Finding`) · Zero-Intent Planner · `AIDR-Lite v2` · `OCSF-lite v1.3` · `17` MITRE Playbooks · `15` Hot-Reload Plugins · `SCA Reachability` · `Semantic DLP` · `X-ACEFOODS-Audit` & Consent Receipt · Ollama Local (0đ).**
+**Nền tảng Kiểm toán Bảo mật Đa tầng & Vận hành SOC Tự động — 100% Phòng thủ (Defensive-Only) · Zero Source-Code Leakage · Zero-Secret Repo · 12 Tabs Web Portal (`http://10.7.0.3:2810`) · `50` MCP Tools (`Wazuh v5.0.0` Read-Only Bridge 8/8 Active + Zero-Key CVE EPSS/KEV Triage) · `OWASP AIVSS v1.0` (`13/13` PASS · `RH:X`) · SQLite WAL Job State & Orphan Reaper · Dual Graph Memory (`Fact → proves → Finding`) · Zero-Intent Planner · `AIDR-Lite v2` · `OCSF-lite v1.3` · `17` MITRE Playbooks · `15` Hot-Reload Plugins · `SCA Reachability` · `Semantic DLP` · `X-ACEFOODS-Audit` & Consent Receipt · Ollama Local (0đ).**
 
 > **Phạm vi giám sát Production (chuẩn tách biệt nghiêm ngặt):**
 > - Bao gồm **8 máy chủ Production** (`10.7.0.1`, `.3`, `.5`, `.21`, `.6`, `.7`, `.8`, `.17`), **10 Domain HTTPS**, **6 dịch vụ SOC lõi** và **TrueNAS Vault** (`UDP 514 Syslog`).
@@ -204,6 +204,8 @@ Lấy cảm hứng từ **CrowdStrike Falcon AIDR** và **CyberServal AIDR** nh�
 | **`ASI01–ASI10` & Negative Test `rh_evidence`** | `GET /api/aidr/inventory` → `aivss_v1_summary` | Ánh xạ 10 rủi ro Agentic với nhãn `ES:N/M/W`; thiếu bằng chứng `RH` bắt buộc trả `RH:X` & `reassess_required=true` |
 | **Wazuh `v5.0.0` Read-Only Bridge (`48` MCP)** | `GET /api/wazuh/{agents,alerts,vulnerabilities,fim}` | Hấp thụ tinh hoa `wazuh:read` của `Wazuh-MCP-Server` trực tiếp vào `mcp-aisecurityaudit` (không cần container riêng) |
 | **Traffic Tagging & Consent Receipt** | `POST /api/katana-scan` → `Audit Ledger` | Gắn header `X-ACEFOODS-Audit` (chỉ nhận diện log, không bypass WAF) & lưu `ACTIVE_SCAN_CONSENT_RECEIPT` SHA-256 |
+| **Zero-Key CVE Triage (`50` MCP)** | `POST /api/cve/triage` · `POST /api/cve/prioritize` | Fan-out NIST NVD + FIRST.org EPSS + **CISA KEV Hard Override (`≥76 CRITICAL`)** + SSVC v2 (`Act/Attend/Track`) + liên kết AIVSS v1.0 |
+| **SQLite WAL Job State & Reaper** | `GET /api/orchestrator/state` · `POST /api/orchestrator/reap` | Lưu bền vững tiến trình quét trong SQLite WAL (sống sót qua restart), dọn tiến trình treo & hàng đợi Reaction cho Quản trị An ninh |
 
 ---
 
