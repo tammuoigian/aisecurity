@@ -1291,6 +1291,58 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         • <b>Ứng cứu P0:</b> <code>/soar_ban &lt;IP&gt;</code> → duyệt <code>/approve &lt;LEASE_ID&gt;</code> (Ed25519 TTL 90s) → mở Case TheHive 5.
       </div>
     </div>
+
+    <!-- Cẩm nang 1 phút theo tình huống thực tế & Phân vai 6 AI Agents (2 tầng chuẩn) -->
+    <div style="margin-top:12px;padding:12px;background:#020617;border:1px solid #334155;border-radius:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <b style="color:#34d399;font-size:13.5px;">🧭 CẨM NANG 1 PHÚT THEO TÌNH HUỐNG THỰC TẾ (GẶP VIỆC GÌ → DÙNG LỆNH / TAB NÀO?)</b>
+        <span style="font-size:11.5px;color:#94a3b8;">Ranh giới Human-in-the-Loop: AI chỉ đọc &amp; đề xuất · Con người duyệt mọi lệnh chặn IP / reboot</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead>
+            <tr style="background:#0f172a;color:#93c5fd;text-align:left;">
+              <th style="padding:7px;border:1px solid #1e293b;">Tình huống thực tế</th>
+              <th style="padding:7px;border:1px solid #1e293b;">Lệnh nhanh Telegram</th>
+              <th style="padding:7px;border:1px solid #1e293b;">Tab trên :2810 / MCP Antigravity</th>
+              <th style="padding:7px;border:1px solid #1e293b;">Ai xử lý &amp; Giới hạn an toàn</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding:6px;border:1px solid #1e293b;"><b>Kiểm tra đầu ngày (5 phút)</b></td>
+              <td style="padding:6px;border:1px solid #1e293b;"><code>/monitor</code> · <code>/kernel</code> · <code>/ledger</code></td>
+              <td style="padding:6px;border:1px solid #1e293b;"><b>Tab 11 (NOC)</b> · <code>aisec_noc_monitor</code></td>
+              <td style="padding:6px;border:1px solid #1e293b;">Blue Agent kiểm 8/8 Server, 10/10 Domain, 6/6 SOC, quên reboot &gt;7d</td>
+            </tr>
+            <tr>
+              <td style="padding:6px;border:1px solid #1e293b;"><b>Nghe tin có CVE mới</b> (VD: <code>CVE-2026-159651</code>)</td>
+              <td style="padding:6px;border:1px solid #1e293b;"><code>/cve CVE-2026-159651</code> · <code>/wazuh</code></td>
+              <td style="padding:6px;border:1px solid #1e293b;"><code>aisec_cve_triage</code> · <code>aisec_wazuh_vulnerabilities</code></td>
+              <td style="padding:6px;border:1px solid #1e293b;">Zero-Key NVD + EPSS + CISA KEV Hard Override + SSVC v2 (0đ)</td>
+            </tr>
+            <tr>
+              <td style="padding:6px;border:1px solid #1e293b;"><b>ERP / DMS / Web báo chậm hoặc lỗi</b></td>
+              <td style="padding:6px;border:1px solid #1e293b;"><code>/monitor</code> · gửi ảnh chụp lỗi vào Bot</td>
+              <td style="padding:6px;border:1px solid #1e293b;"><b>Tab 11</b> (độ trễ 10 Domain) · <b>Tab 8</b> (Passive HAR)</td>
+              <td style="padding:6px;border:1px solid #1e293b;">Khoanh vùng DNS ngoài vs ProxyHA vs IIS/SQL (không restart mù)</td>
+            </tr>
+            <tr>
+              <td style="padding:6px;border:1px solid #1e293b;"><b>Phát hiện IP tấn công / quét lỗ hổng</b></td>
+              <td style="padding:6px;border:1px solid #1e293b;"><code>/triage</code> → <code>/soar_ban &lt;IP&gt;</code> → <code>/approve &lt;ID&gt;</code></td>
+              <td style="padding:6px;border:1px solid #1e293b;"><b>TheHive 5 (:9000)</b> · <code>aisec_wazuh_alerts</code></td>
+              <td style="padding:6px;border:1px solid #1e293b;"><b>Cấm chặn IP nội bộ</b> · Bắt buộc chữ ký Ed25519 dùng 1 lần (90s)</td>
+            </tr>
+            <tr>
+              <td style="padding:6px;border:1px solid #1e293b;"><b>Kiểm định AI &amp; Skill mới trước khi cài</b></td>
+              <td style="padding:6px;border:1px solid #1e293b;"><code>/aivss</code></td>
+              <td style="padding:6px;border:1px solid #1e293b;"><code>aisec_aivss_fixtures</code> · <code>skill_supply_chain_guard.py</code></td>
+              <td style="padding:6px;border:1px solid #1e293b;">Chống tiêm prompt &amp; chuỗi cung ứng kiểu <i>LeaderboardCoup</i> (<code>skills-lock.json</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
     <div style="margin-top:12px;border-top:1px solid #1e293b;padding-top:12px;">
       <h4 style="margin:0 0 8px 0;color:#fbbf24;">📖 HƯỚNG DẪN SỬ DỤNG &amp; QUY TRÌNH THỰC CHIẾN: THEHIVE 5 &amp; MISP (SOC ACEFOODS)</h4>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;font-size:12.2px;line-height:1.58;">

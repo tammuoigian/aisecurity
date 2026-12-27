@@ -61,8 +61,23 @@ try:
             break
 except Exception:
     pass
+kernel_rel = os.uname().release
+rr_file = Path("/var/run/reboot-required")
+rr_pkgs_file = Path("/var/run/reboot-required.pkgs")
+reboot_req = rr_file.exists()
+reboot_days = round(max(0.0, (time.time() - rr_file.stat().st_mtime) / 86400.0), 1) if reboot_req else 0.0
+kernel_reboot_pending = False
+if reboot_req and rr_pkgs_file.exists():
+    try:
+        kernel_reboot_pending = "linux-image-" in rr_pkgs_file.read_text(errors="ignore")
+    except Exception:
+        pass
 print(json.dumps({
     "os": os_name,
+    "kernel": kernel_rel,
+    "reboot_required": reboot_req,
+    "kernel_reboot_pending": kernel_reboot_pending,
+    "reboot_pending_days": reboot_days,
     "cpu_cores": os.cpu_count() or 1,
     "cpu_pct": cpu_pct(),
     "ram_used_gb": round(mu, 2),

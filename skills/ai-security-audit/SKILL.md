@@ -3,21 +3,21 @@ name: ai-security-audit
 description: Defensive White-Box, Grey-Box, Passive HAR/Log, OWASP AIVSS v1.0 (13/13 Conformance, RH:X), AIDR-Lite v2 (Prompt Gateway ALLOW/REDACT/BLOCK, ASI01-ASI10, Semantic DLP 0đ), Zero-Key CVE Triage (NVD+EPSS+CISA KEV Hard Override+SSVC v2), SQLite WAL Job State & Orphan Reaper, Dual Graph Memory (Fact->proves->Finding), Zero-Intent Planner v14, OCSF-lite v1.3, 17 MITRE/D3FEND/NIST/ATLAS Playbooks, 15 Hot-Reload Plugins, Wazuh v5.0.0 Read-Only Bridge (alerts/agents/vulnerabilities/FIM), SCA Reachability, NOC 8/8 Production Monitor, NetAlertX LAN MAC/ARP, Velociraptor Go DFIR, MISP, TheHive 5, and Local/Colab GPU Auto-Failover powered by ACEFOODS AI Security Audit Platform (v14.0) & mcp-aisecurityaudit (50 MCP Tools). Use when auditing source code, servers, containers, web surfaces, HAR/Nginx logs, git diffs, CVEs/SBOMs, CBOM/PQC, DFIR hunts, or OWASP LLM/MCP/Agentic systems with zero source-code leakage.
 ---
 
-# AI Security Audit Skill (v14.0 — 44 MCP Tools · OWASP AIVSS v1.0 · AIDR-Lite v2 · Dual Graph · 16 MITRE Playbooks · 11 Plugins)
+# AI Security Audit Skill (v14.0 — 50 MCP Tools · OWASP AIVSS v1.0 · AIDR-Lite v2 · Dual Graph · 17 MITRE Playbooks · 15 Plugins)
 
-Use this skill to operate **100% defensive, evidence-based security audits & SOC monitoring** via **`mcp-aisecurityaudit` (44 MCP Tools)** connected to `http://10.7.0.3:2810` (`siemace`).
+Use this skill to operate **100% defensive, evidence-based security audits & SOC monitoring** via **`mcp-aisecurityaudit` (50 MCP Tools)** connected to `http://10.7.0.3:2810` (`siemace`).
 
 > **Authorization & Zero-Hallucination Gate:** ONLY scan targets authorized in the active **RoE Policy Gate** (`aisec_roe_policy`). Never fabricate CVEs or findings without direct `File:Line`, HTTP receipt, or `Fact --proves--> Finding` evidence in Dual Graph Memory. Never commit secrets, and keep `10.7.0.19` (Lab/Ollama) & `smokyace.vn` excluded from ACEFOODS Production NOC/reports.
 
 ---
 
-## 1. Bộ 7 Công Cụ Mới Của `v14.0` (44 MCP Tools Tổng Cộng)
+## 1. Bộ Công Cụ Trọng Tâm Của `v14.0` (50 MCP Tools Tổng Cộng)
 
 | Tool MCP | API Backend (`10.7.0.3:2810`) | Chức năng chính |
 | :--- | :--- | :--- |
 | `aisec_aivss_fixtures()` | `GET /api/aivss/fixtures` | Kiểm định `13/13` chuẩn **OWASP AIVSS v1.0** Table 15 (`no U=4`, `BOD 26-04`) |
 | `aisec_aivss_score(...)` | `POST /api/aivss/score` | Chấm điểm định tính `LC/CP/AP/RH/ES` → `Effect Class (A2>A1>AX>A0)`, `Table 11/12`, `RH:X` |
-| `aisec_aidr_inventory()` | `GET /api/aidr/inventory` | Kiểm kê `AI-BOM` (`16` Playbooks, `11` Plugins, `ASI01–ASI10`, Negative Test `RH:X`) |
+| `aisec_aidr_inventory()` | `GET /api/aidr/inventory` | Kiểm kê `AI-BOM` (`17` Playbooks, `15` Plugins, `ASI01–ASI10`, Negative Test `RH:X`) |
 | `aisec_aidr_inspect(...)` | `POST /api/aidr/inspect` | Cổng Prompt Gateway (`ALLOW / REDACT / BLOCK`) + Semantic DLP (0đ) + nhãn AIVSS |
 | `aisec_dual_graph_summary()` | `GET /api/graph/summary` | Trạng thái `Dual Graph Memory` (`20` nút tài sản Prod, `Fact → proves → Finding`) |
 | `aisec_planner_cycle()` | `GET /api/graph/plan` | Chạy `Zero-Intent Planner v14` chỉ-đọc trên `.3` (không giữ công cụ thực thi) |
@@ -75,6 +75,7 @@ Khi cài lại máy SIEM hoặc đổi máy trạm quản trị:
 ---
 
 ## References
+- `references/agent-role-playbook.md` — Phân vai 6 AI Agents (Red/Blue Cluster), ranh giới Human-in-the-Loop & Cẩm nang 1 phút theo tình huống thực tế.
 - `references/playbooks-14.md` — Danh mục Playbooks & quy tắc Semgrep/Taint/OWASP-LLM.
 - `references/7-question-gate.md` — 7-Question Validation Gate & ánh xạ CWE/CVSS.
 - `references/install-all-agents.md` — Hướng dẫn cài đặt MCP & tái kết nối SIEM cho Antigravity, Claude Code, Codex, OpenCode, Cursor.

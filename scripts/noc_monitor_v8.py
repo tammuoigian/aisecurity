@@ -165,8 +165,23 @@ def _local_host_metrics() -> Dict[str, Any]:
     mem_pct = round((mem_used / mem_total * 100), 1) if mem_total else 0.0
     du = shutil.disk_usage("/")
     disk_pct = round((du.used / du.total * 100), 1) if du.total else 0.0
+    kernel_rel = os.uname().release if hasattr(os, "uname") else ""
+    rr_file = Path("/var/run/reboot-required")
+    rr_pkgs = Path("/var/run/reboot-required.pkgs")
+    reboot_req = rr_file.exists()
+    reboot_days = round(max(0.0, (time.time() - rr_file.stat().st_mtime) / 86400.0), 1) if reboot_req else 0.0
+    kernel_reboot_pending = False
+    if reboot_req and rr_pkgs.exists():
+        try:
+            kernel_reboot_pending = "linux-image-" in rr_pkgs.read_text(errors="ignore")
+        except Exception:
+            pass
     return {
         "os": "Ubuntu Linux (siemace)",
+        "kernel": kernel_rel,
+        "reboot_required": reboot_req,
+        "kernel_reboot_pending": kernel_reboot_pending,
+        "reboot_pending_days": reboot_days,
         "cpu_cores": cpus,
         "cpu_pct": cpu_pct,
         "load_1m": round(load1, 2),
@@ -261,6 +276,10 @@ async def run_monitor_cycle() -> Dict[str, Any]:
         if ip == "10.7.0.3":
             srv["metrics"] = {
                 "os": host_metrics["os"],
+                "kernel": host_metrics.get("kernel", ""),
+                "reboot_required": host_metrics.get("reboot_required", False),
+                "kernel_reboot_pending": host_metrics.get("kernel_reboot_pending", False),
+                "reboot_pending_days": host_metrics.get("reboot_pending_days", 0.0),
                 "cpu_cores": host_metrics["cpu_cores"],
                 "cpu_pct": host_metrics["cpu_pct"],
                 "ram_used_gb": host_metrics["ram_used_gb"],
@@ -285,6 +304,12 @@ async def run_monitor_cycle() -> Dict[str, Any]:
     for srv in servers_out:
         if srv["status"] == "DOWN":
             alerts.append(f"Máy chủ {srv['name']} ({srv['ip']}) KHÔNG phản hồi!")
+        m = srv.get("metrics") or {}
+        if m.get("kernel_reboot_pending") and float(m.get("reboot_pending_days") or 0) >= 7.0:
+            alerts.append(
+                f"Kernel cũ chờ reboot >7 ngày trên {srv['name']} ({srv['ip']}): "
+                f"{m.get('kernel', '?')} (chờ {m.get('reboot_pending_days')} ngày)"
+            )
     for dom in domains_out:
         if dom["health"] == "DOWN":
             alerts.append(f"Website {dom['name']} ({dom['url']}) lỗi HTTP {dom['status']} {dom['error'] or ''}")
