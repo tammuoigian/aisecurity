@@ -253,7 +253,7 @@ def _gather_report_data(report_dir: Path):
             "cwe": cwe,
             "cvss": cvss,
             "rule_id": cid,
-            "path": raw_path.replace("/mnt/f/ERP-Audit-Lab/repo/", "").replace("/mnt/f/ERP-Audit-Lab/targets/", ""),
+            "path": re.sub(r"^(?:/mnt/f/ERP-Audit-Lab|/opt/acefoods-aisecurity-v8)/(?:repo|targets)/", "", raw_path),
             "line": ln,
             "message": msg,
             "solution": get_solution(cid, msg),
@@ -499,7 +499,7 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
     for cell in ws3[1]:
         cell.fill = hdr_fill; cell.font = hdr_font
     for idx, g in enumerate(d["gitleaks"], 1):
-        fp = g.get("File", "").replace("/mnt/f/ERP-Audit-Lab/repo/", "").replace("/mnt/f/ERP-Audit-Lab/targets/", "")
+        fp = re.sub(r"^(?:/mnt/f/ERP-Audit-Lab|/opt/acefoods-aisecurity-v8)/(?:repo|targets)/", "", g.get("File", ""))
         ws3.append([idx, "CRITICAL", g.get("RuleID", ""), fp, g.get("StartLine", ""), "***REDACTED***", REMEDIATION_KB["hardcoded"]])
         ws3.cell(idx + 1, 2).fill = crit_fill
     ws3.auto_filter.ref = f"A1:G{max(1, len(d['gitleaks'])+1)}"
@@ -696,7 +696,7 @@ def export_pdf(report_dir: Path, out_pdf: Path) -> Path:
 
     sec_rows = "".join(
         f"<tr><td><span class='sev-CRITICAL'>CRITICAL</span></td><td><code>{escape_html_safe(g.get('RuleID',''))}</code></td>"
-        f"<td><code>{escape_html_safe(g.get('File','').replace('/mnt/f/ERP-Audit-Lab/repo/','').replace('/mnt/f/ERP-Audit-Lab/targets/',''))}</code></td>"
+        f"<td><code>{escape_html_safe(re.sub(r'^(?:/mnt/f/ERP-Audit-Lab|/opt/acefoods-aisecurity-v8)/(?:repo|targets)/', '', g.get('File','')))}</code></td>"
         f"<td>{escape_html_safe(g.get('StartLine',''))}</td><td>{get_secret_solution_html(g.get('RuleID',''), g.get('File',''))}</td></tr>"
         for g in d["gitleaks"][:40]
     ) or "<tr><td colspan='5'>Không phát hiện lộ thông tin bí mật.</td></tr>"

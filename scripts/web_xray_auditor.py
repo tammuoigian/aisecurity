@@ -99,7 +99,8 @@ def _check_dns_hygiene(domain: str) -> Dict[str, Any]:
 
     def _dig(qtype: str, name: str) -> List[str]:
         try:
-            r = subprocess.run(["wsl", "bash", "-lc", f"dig +short +time=3 +tries=1 {qtype} {name}"], capture_output=True, text=True, timeout=6)
+            cmd = ["wsl", "bash", "-lc", f"dig +short +time=3 +tries=1 {qtype} {name}"] if os.name == "nt" else ["dig", "+short", "+time=3", "+tries=1", qtype, name]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=6)
             return [l.strip() for l in (r.stdout or "").splitlines() if l.strip()]
         except Exception:
             return []

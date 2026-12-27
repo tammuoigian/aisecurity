@@ -9,7 +9,21 @@ import urllib.request
 from pathlib import Path
 import ollama_vram
 
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+def _resolve_ollama_url() -> str:
+    env_u = (os.environ.get("OLLAMA_URL") or "").strip()
+    if env_u:
+        return env_u.rstrip("/")
+    try:
+        import gpu_router_v8
+        cfg = gpu_router_v8.load_gpu_config()
+        loc = (cfg.get("local_url") or "").strip()
+        if loc:
+            return loc.rstrip("/")
+    except Exception:
+        pass
+    return "http://10.7.0.19:11434" if os.name != "nt" else "http://127.0.0.1:11434"
+
+OLLAMA_URL = _resolve_ollama_url()
 AUDIT_MODEL = os.environ.get("AUDIT_MODEL", "qwen3-vl:8b")
 CRITIC_MODEL = os.environ.get("CRITIC_MODEL", "deepseek-r1:14b")
 
@@ -26,7 +40,7 @@ def redact(text: str) -> str:
         text = pat.sub(rep, text)
     return text
 
-def call_ollama(model: str, system_prompt: str, user_prompt: str, timeout: int = 360, keep_alive: object = "2m") -> str:
+def call_ollama(model: str, system_prompt: str, user_prompt: str, timeout: int = 180, keep_alive: object = "60s") -> str:
     payload = {
         "model": model,
         "messages": [
@@ -34,8 +48,9 @@ def call_ollama(model: str, system_prompt: str, user_prompt: str, timeout: int =
             {"role": "user", "content": user_prompt},
         ],
         "stream": False,
+        "think": False,
         "keep_alive": keep_alive,
-        "options": {"temperature": 0.1, "num_ctx": 16384},
+        "options": {"temperature": 0.1, "num_ctx": 8192, "num_predict": 2048},
     }
     req = urllib.request.Request(
         f"{OLLAMA_URL}/api/chat",

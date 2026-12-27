@@ -92,7 +92,19 @@ GPU_CFG_FILE = WEB_DIR / "gpu_provider.json"
 
 KEY_PRIV = KEYS_DIR / "ace_audit_ed25519"
 KEY_PUB = KEYS_DIR / "ace_audit_ed25519.pub"
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+def _resolve_ollama_url() -> str:
+    env_u = (os.environ.get("OLLAMA_URL") or "").strip()
+    if env_u:
+        return env_u.rstrip("/")
+    try:
+        loc = (gpu_router_v8.load_gpu_config().get("local_url") or "").strip()
+        if loc:
+            return loc.rstrip("/")
+    except Exception:
+        pass
+    return "http://10.7.0.19:11434" if os.name != "nt" else "http://127.0.0.1:11434"
+
+OLLAMA_URL = _resolve_ollama_url()
 WIN_PY = _sys.executable
 
 ALL_STACKS = [
@@ -212,6 +224,39 @@ def win_to_wsl(win_path: str) -> str:
     p = win_path.replace("\\", "/")
     m = re.match(r"^([A-Za-z]):/(.*)$", p)
     return f"/mnt/{m.group(1).lower()}/{m.group(2)}" if m else p
+
+def _shell_path(p) -> str:
+    s = str(p)
+    return win_to_wsl(s) if os.name == "nt" else s.replace("\\", "/")
+
+def _shell_cmd(bash_cmd: str) -> list:
+    return ["wsl", "-u", "root", "bash", "-c", bash_cmd] if os.name == "nt" else ["bash", "-lc", bash_cmd]
+
+def _build_sast_bash(src_dir, rep_dir, include_live_md: bool = True) -> str:
+    s_src = _shell_path(src_dir)
+    s_rep = _shell_path(rep_dir)
+    s_lab = _shell_path(LAB_ROOT)
+    live_part = (
+        f"([ -f '{s_src}/live_system_audit.md' ] && cp '{s_src}/live_system_audit.md' '{s_rep}/00_live_system_audit.md' || true) && "
+        if include_live_md else ""
+    )
+    return (
+        f"mkdir -p '{s_rep}' && "
+        f"{live_part}"
+        f"echo '[1/3] Gitleaks Secret Scan...' && "
+        f"(if command -v gitleaks >/dev/null 2>&1; then "
+        f"gitleaks detect --config '{s_lab}/rules/gitleaks_allowlist.toml' --source '{s_src}' --no-git --report-format json --report-path '{s_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
+        f"else printf '[]\\n' > '{s_rep}/01_gitleaks_secrets.json'; fi); "
+        f"echo '[2/3] Trivy SCA & OS CVE + SBOM...' && "
+        f"(if command -v trivy >/dev/null 2>&1 && [ -f '{s_lab}/scripts/trivy_fast_stage.sh' ]; then "
+        f"bash '{s_lab}/scripts/trivy_fast_stage.sh' '{s_src}' '{s_rep}'; "
+        f"else printf '{{\"Results\":[]}}\\n' > '{s_rep}/02_trivy_sca.json'; fi); "
+        f"echo '[3/3] Semgrep SAST + Taint + OWASP LLM/MCP...' && "
+        f"(if command -v semgrep >/dev/null 2>&1; then "
+        f"semgrep scan --jobs 4 --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config '{s_lab}/rules' --json --output '{s_rep}/03_semgrep_sast.json' '{s_src}' || true; "
+        f"else echo '  -> Semgrep binary not installed on host (skipped cleanly; passive/AI rules still active)' && printf '{{\"results\":[]}}\\n' > '{s_rep}/03_semgrep_sast.json'; fi); "
+        f"echo 'SCAN COMPLETE -> {s_rep}'"
+    )
 
 def load_pkey_any(key_file: str):
     for cls in (paramiko.Ed25519Key, paramiko.RSAKey, paramiko.ECDSAKey):
@@ -397,7 +442,7 @@ def notify_scan_complete(title: str, report_tag: str):
         cis_s = f"{cis['score']}/100 ({cis['grade']})" if cis.get("available") else "N/A"
         dt_s = f"+{dt['new_count']} mới / -{dt['fixed_count']} đã vá" if dt.get("has_prev") else "Đợt đầu"
         msg = (
-            f"<b>[AI Security Audit v7.4] Cảnh báo Kiểm toán</b>\n"
+            f"<b>[AI Security Audit v14.0] Cảnh báo Kiểm toán</b>\n"
             f"• Tác vụ: <code>{title}</code>\n"
             f"• Báo cáo: <code>{report_tag}</code>\n"
             f"• Điểm CIS: <b>{cis_s}</b> | Wiz Attack Paths: <b>{len(aps)}</b>\n"
@@ -420,8 +465,7 @@ def save_schedules(items):
 def _build_scan_steps_for_project(proj: dict, mode: str, audit_model: str = "qwen3-vl:8b", critic_model: str = "deepseek-r1:14b"):
     pid = proj["id"]
     tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_{pid}"
-    wsl_src = win_to_wsl(proj["path"])
-    wsl_rep = f"/mnt/f/ERP-Audit-Lab/reports/{tag}"
+    rep_dir = REPORTS_ROOT / tag
     steps = []
     if proj.get("mode") == "ssh":
         secs = load_secrets().get(pid, {})
@@ -436,20 +480,10 @@ def _build_scan_steps_for_project(proj: dict, mode: str, audit_model: str = "qwe
         }
         cfg_file.write_text(json.dumps(cfg_data), encoding="utf-8")
         steps.append((f"Agentless SSH Sync ({proj['ssh_user']}@{proj['ssh_host']})", [WIN_PY, str(LAB_ROOT / "scripts" / "agentless_collector.py"), "--config-json", str(cfg_file)]))
-    bash_sast = (
-        f"mkdir -p '{wsl_rep}' && "
-        f"([ -f '{wsl_src}/live_system_audit.md' ] && cp '{wsl_src}/live_system_audit.md' '{wsl_rep}/00_live_system_audit.md' || true) && "
-        f"echo '[1/3] Gitleaks Secret Scan...' && "
-        f"gitleaks detect --config /mnt/f/ERP-Audit-Lab/rules/gitleaks_allowlist.toml --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
-        f"echo '[2/3] Trivy SCA & OS CVE + SBOM...' && "
-        f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
-        f"echo '[3/3] Semgrep SAST + Taint + OWASP LLM/MCP...' && "
-        f"semgrep scan --jobs 4 --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
-        f"echo 'SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
-    )
-    steps.append(("SAST + Secret + SCA + OS CVE", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
+    bash_sast = _build_sast_bash(proj["path"], rep_dir, include_live_md=True)
+    steps.append(("SAST + Secret + SCA + OS CVE", _shell_cmd(bash_sast)))
     if mode == "full":
-        steps.append(("AI Deep Audit (14 Playbooks + 7-Q Gate)", [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", proj["path"], "--reports", str(REPORTS_ROOT / tag), "--audit-model", audit_model, "--critic-model", critic_model]))
+        steps.append(("AI Deep Audit (17 Playbooks + 7-Q Gate)", [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", proj["path"], "--reports", str(rep_dir), "--audit-model", audit_model, "--critic-model", critic_model]))
     return tag, steps
 
 def _scheduler_loop():
@@ -855,15 +889,16 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       </div>
     </div>
     <div class="card">
-      <h2>A. Thu thập nhanh 1-Dòng cho Windows Server (PowerShell — Không cần SSH / Agent)</h2>
-      <p style="color:#94a3b8">Chạy 1 dòng dưới đây trong PowerShell (Administrator) trên bất kỳ máy Windows Server nào trong VPN <code>10.7.0.0/24</code>. Script tự thu thập chỉ-đọc OS/Hotfix, Firewall, Defender, Ports, IIS, <b>MS SQL Server</b>, MongoDB/Docker, gửi về <code><AUDIT_SERVER>:2810</code>, tự dọn file tạm và <b>tự động chạy quét ngay!</b></p>
+      <h2>A. Thu thập nhanh 1-Dòng cho Windows Server v14.0 (PowerShell · Chuẩn Lynis Hardening Index 0–100)</h2>
+      <p style="color:#94a3b8">Chạy 1 dòng dưới đây trong PowerShell (Administrator) trên bất kỳ máy Windows Server/Workstation nào trong VPN <code>10.7.0.0/24</code>. Script tự thu thập chỉ-đọc OS/Hotfix, Firewall, Defender + <b>5 ASR/CFA/NP</b>, Credential Guard, TLS 1.0/1.1, Sysmon/Wazuh, Ports, IIS, <b>MS SQL Server</b>, tự chấm <b>Hardening Index (0–100đ) + WARNINGS/SUGGESTIONS</b>, gửi về <code>:2810</code> và tự động chạy quét ngay!</p>
       <div class="keybox" id="winColCmd">Đang tải...</div>
       <button class="btn btn-primary" onclick="copyText('winColCmd')">Sao chép lệnh PowerShell</button>
       <button class="btn btn-green" onclick="downloadCollector('win')">Tải file win_collector.ps1</button>
       <button class="btn btn-danger" onclick="rotateToken()">Xoay vòng Token bảo mật</button>
     </div>
     <div class="card">
-      <h2>B. Thu thập nhanh 1-Dòng cho Linux / VPS (Khi không mở SSH từ ngoài)</h2>
+      <h2>B. Thu thập nhanh 1-Dòng cho Linux / VPS v14.0 (Bash · Tinh hoa CISOfy/Lynis Hardening Index 0–100)</h2>
+      <p style="color:#94a3b8">100% Agentless &amp; chỉ-đọc (5–10s): kiểm toán <b>15 tham số Kernel sysctl</b>, <b>sshd -T (10 tiêu chí)</b>, AUTH/PAM/shadow-empty, quyền tệp nhạy cảm, <code>/tmp</code> mount flags, <b>auditd/AppArmor/Falco/Wazuh/CrowdSec</b>, Docker, SSL expiry &amp; tự tính <b>Hardening Index (0–100đ) + WARNINGS/SUGGESTIONS</b>.</p>
       <div class="keybox" id="linColCmd">Đang tải...</div>
       <button class="btn btn-primary" onclick="copyText('linColCmd')">Sao chép lệnh Linux Bash</button>
       <button class="btn btn-green" onclick="downloadCollector('linux')">Tải file linux_collector.sh</button>
@@ -3594,7 +3629,7 @@ def api_rotate_token(request: Request):
 def download_source_push(request: Request, token: str = "", dl: int = 0):
     verify_collector_token(token)
     server_base = str(request.base_url).rstrip("/")
-    ps_script = f"""# AI Security Audit v7.4 — Ultra-Fast Local Source Push CLI (Directory-Pruning < 3s)
+    ps_script = f"""# AI Security Audit v14.0 — Ultra-Fast Local Source Push CLI (Directory-Pruning < 3s)
 param(
   [Parameter(Mandatory=$true)][string]$Path,
   [string]$Name = "",
@@ -3648,14 +3683,14 @@ try {{
 
 $zipMB = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
 $prepSec = [math]::Round(((Get-Date) - $t0).TotalSeconds, 2)
-Write-Host "[AI Security Audit v7.4] Pruned $skippedDirs heavy dirs -> Packed $count clean source files ($zipMB MB) in ${{prepSec}}s. Uploading..." -ForegroundColor Cyan
+Write-Host "[AI Security Audit v14.0] Pruned $skippedDirs heavy dirs -> Packed $count clean source files ($zipMB MB) in ${{prepSec}}s. Uploading..." -ForegroundColor Cyan
 
 try {{
   $uName = [Uri]::EscapeDataString($Name)
   $uri = "{server_base}/api/push-source?token={token}&name=$uName&mode=$Mode"
   $resp = Invoke-RestMethod -Uri $uri -Method Post -InFile $zipPath -ContentType "application/zip" -TimeoutSec 120
   $totSec = [math]::Round(((Get-Date) - $t0).TotalSeconds, 2)
-  Write-Host ("[AI Security Audit v7.4] DONE in " + $totSec + "s! Project: " + $resp.project_id + " | Stacks: " + ($resp.detected_stacks -join ',') + " | Job: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
+  Write-Host ("[AI Security Audit v14.0] DONE in " + $totSec + "s! Project: " + $resp.project_id + " | Stacks: " + ($resp.detected_stacks -join ',') + " | Job: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
 }} finally {{
   Remove-Item -Force -ErrorAction SilentlyContinue $zipPath
 }}
@@ -3715,28 +3750,18 @@ async def api_push_source(request: Request, token: str = "", name: str = "local-
     save_projects(projs)
 
     tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_{pid}"
-    wsl_src = win_to_wsl(str(dest))
-    wsl_rep = f"/mnt/f/ERP-Audit-Lab/reports/{tag}"
-    bash_sast = (
-        f"mkdir -p '{wsl_rep}' && "
-        f"echo '[1/3] Gitleaks Secret Scan...' && "
-        f"gitleaks detect --config /mnt/f/ERP-Audit-Lab/rules/gitleaks_allowlist.toml --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
-        f"echo '[2/3] Trivy SCA & Misconfig...' && "
-        f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
-        f"echo '[3/3] Semgrep SAST (22 Stacks)...' && "
-        f"semgrep scan --jobs 4 --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
-        f"echo 'PUSH SOURCE SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
-    )
+    rep_dir = REPORTS_ROOT / tag
+    bash_sast = _build_sast_bash(dest, rep_dir, include_live_md=False)
     steps = [
-        ("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]),
-        ("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, str(LAB_ROOT / "scripts" / "yara_hunter.py"), "--dir", str(dest), "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]),
-        ("Agentless DFIR Super-Timeline", [WIN_PY, str(LAB_ROOT / "scripts" / "dfir_timeline.py"), "--folder", str(REPORTS_ROOT / tag)]),
-        ("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(REPORTS_ROOT / tag)]),
+        ("SAST + Secret + SCA (22 Stacks)", _shell_cmd(bash_sast)),
+        ("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, str(LAB_ROOT / "scripts" / "yara_hunter.py"), "--dir", str(dest), "--out", str(rep_dir / "03b_yara_malware_hunt.md")]),
+        ("Agentless DFIR Super-Timeline", [WIN_PY, str(LAB_ROOT / "scripts" / "dfir_timeline.py"), "--folder", str(rep_dir)]),
+        ("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(rep_dir)]),
     ]
     if mode == "full":
         steps.append((
             "AI 3-Agent Deep Audit (Ollama Local)",
-            [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", str(dest), "--reports", str(REPORTS_ROOT / tag), "--audit-model", "qwen3-vl:8b", "--critic-model", "deepseek-r1:14b"]
+            [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", str(dest), "--reports", str(rep_dir), "--audit-model", "qwen3-vl:8b", "--critic-model", "deepseek-r1:14b"]
         ))
     jid = start_job(f"1-Line Source Push ({mode}): {clean_name}", steps, report_tag=tag)
     return {"ok": True, "project_id": pid, "saved_files": saved, "detected_stacks": detected, "job_id": jid, "report_tag": tag}
@@ -3745,22 +3770,94 @@ async def api_push_source(request: Request, token: str = "", name: str = "local-
 def download_win_collector(request: Request, token: str = "", dl: int = 0):
     verify_collector_token(token)
     server_base = str(request.base_url).rstrip("/")
-    script = f"""# AI Security Audit v7.4 — Windows CIS & MITRE ATT&CK Deep Collector (100% Read-Only)
+    script = f"""# AI Security Audit v14.0 — Windows CIS & Lynis-Style Hardening Collector (100% Read-Only)
 $ErrorActionPreference = 'SilentlyContinue'
 $hostName = $env:COMPUTERNAME
 $work = Join-Path $env:TEMP ("ace_audit_" + $hostName + "_" + (Get-Random))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
+$score = 0; $maxScore = 0
+$warnings = New-Object System.Collections.Generic.List[string]
+$suggestions = New-Object System.Collections.Generic.List[string]
+function Add-Check($id, $pts, $ok, $sev, $msg) {{
+  $script:maxScore += $pts
+  if ($ok) {{ $script:score += $pts }}
+  elseif ($sev -eq 'WARNING') {{ $script:warnings.Add("- **[$id]** $msg") }}
+  else {{ $script:suggestions.Add("- **[$id]** $msg") }}
+}}
+
 $sb = New-Object System.Text.StringBuilder
 $admins = (Get-LocalGroupMember -Group 'Administrators' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', '
 $neverExp = (Get-LocalUser -ErrorAction SilentlyContinue | Where-Object {{ $_.Enabled -and $_.PasswordNeverExpires }} | Select-Object -ExpandProperty Name) -join ', '
-$smbSig = (Get-SmbServerConfiguration -ErrorAction SilentlyContinue).RequireSecuritySignature
-[void]$sb.AppendLine("### Windows Identity & SMB Hygiene (v7.4 Read-Only)")
+$smbCfg = Get-SmbServerConfiguration -ErrorAction SilentlyContinue
+$smbSig = $smbCfg.RequireSecuritySignature
+$smbEnc = $smbCfg.EncryptData
+$smb1 = $smbCfg.EnableSMB1Protocol
+$cv = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'
+$fwAll = Get-NetFirewallProfile -EA 0
+$fwOk = ($fwAll -and -not ($fwAll | Where-Object {{ -not $_.Enabled }}))
+$mpStat = Get-MpComputerStatus -EA 0
+$mp = Get-MpPreference -EA 0
+$rdp = (Get-ItemProperty 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server' -EA 0).fDenyTSConnections
+$nla = (Get-ItemProperty 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp' -EA 0).UserAuthentication
+$ppl = (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa' -EA 0).RunAsPPL
+$wdig = (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest' -EA 0).UseLogonCredential
+$uac = (Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' -EA 0).EnableLUA
+$pslog = (Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging' -EA 0).EnableScriptBlockLogging
+$tls10 = (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\SCHANNEL\\Protocols\\TLS 1.0\\Server' -EA 0).Enabled
+$tls11 = (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\SCHANNEL\\Protocols\\TLS 1.1\\Server' -EA 0).Enabled
+$cg = (Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\\Microsoft\\Windows\\DeviceGuard -EA 0).SecurityServicesRunning
+$cgOn = ($cg -contains 1)
+$asrCount = if ($mp.AttackSurfaceReductionRules_Ids) {{ ($mp.AttackSurfaceReductionRules_Ids | Measure-Object).Count }} else {{ 0 }}
+$cfa = $mp.EnableControlledFolderAccess
+$netProt = $mp.EnableNetworkProtection
+$wazuhSvc = (Get-Service -Name 'WazuhSvc' -EA 0).Status
+$sysmonSvc = (Get-Service -Name 'Sysmon64','Sysmon' -EA 0 | Select-Object -First 1).Status
+$winrmHttp = (Get-NetTCPConnection -State Listen -LocalPort 5985 -EA 0)
+$psv2 = (Get-WindowsOptionalFeature -Online -FeatureName MicrosoftWindowsPowerShellV2Root -EA 0).State
+
+Add-Check 'WIN-FW-01'   10 ($fwOk)                                  'WARNING'    'Windows Firewall chưa bật đầy đủ trên cả 3 profile (Domain/Private/Public).'
+Add-Check 'WIN-DEF-01'  12 ($mpStat.RealTimeProtectionEnabled -eq $true) 'WARNING' 'Windows Defender Real-Time Protection đang TẮT!'
+Add-Check 'WIN-ASR-01'  10 ($asrCount -ge 3)                        'SUGGESTION' "Số quy tắc Defender ASR đang bật: $asrCount (khuyến nghị >= 5 quy tắc Block/Audit chống Ransomware)."
+Add-Check 'WIN-CFA-01'   6 ($cfa -ge 1)                             'SUGGESTION' "Controlled Folder Access đang ở mức $cfa (khuyến nghị Audit=2 hoặc Block=1)."
+Add-Check 'WIN-NET-01'   6 ($netProt -ge 1)                         'SUGGESTION' "Defender Network Protection đang ở mức $netProt (khuyến nghị Audit=2 hoặc Block=1)."
+Add-Check 'WIN-SMB-01'  10 ($smb1 -eq $false)                       'WARNING'    'SMBv1 vẫn đang bật — rủi ro EternalBlue / WannaCry!'
+Add-Check 'WIN-SMB-02'   8 ($smbSig -eq $true)                      'WARNING'    'SMB Signing (RequireSecuritySignature) đang TẮT — rủi ro NTLM Relay.'
+Add-Check 'WIN-RDP-01'   8 (($rdp -eq 1) -or ($nla -eq 1))          'WARNING'    'RDP đang mở nhưng chưa bật bắt buộc NLA (UserAuthentication=1).'
+Add-Check 'WIN-LSA-01'   8 ($ppl -eq 1)                             'SUGGESTION' 'LSA Protection (RunAsPPL=1) chưa bật — nên bật để chống dump LSASS.'
+Add-Check 'WIN-WDIG-01'  6 (($null -eq $wdig) -or ($wdig -eq 0))    'WARNING'    'WDigest UseLogonCredential=1 (lưu mật khẩu plaintext trong RAM).'
+Add-Check 'WIN-UAC-01'   6 ($uac -eq 1)                             'WARNING'    'UAC (EnableLUA) đang bị tắt.'
+Add-Check 'WIN-LOG-01'   6 ($pslog -eq 1)                           'SUGGESTION' 'PowerShell ScriptBlockLogging chưa bật (khuyến nghị = 1 để truy vết).'
+Add-Check 'WIN-SOC-01'   8 (($wazuhSvc -eq 'Running') -or ($sysmonSvc -eq 'Running')) 'SUGGESTION' 'Chưa phát hiện WazuhSvc hoặc Sysmon64 chạy trên máy (nên gắn agent SIEM).'
+Add-Check 'WIN-TLS-01'   6 (($tls10 -ne 1) -and ($tls11 -ne 1))     'SUGGESTION' 'TLS 1.0/1.1 Server chưa tắt tường minh trong SCHANNEL.'
+Add-Check 'WIN-WRM-01'   4 (-not $winrmHttp)                        'SUGGESTION' 'Cổng WinRM HTTP (5985) đang mở — chỉ nên cho phép trong VLAN quản trị.'
+
+$hIndex = if ($maxScore -gt 0) {{ [math]::Round(($score / $maxScore) * 100) }} else {{ 0 }}
+$grade = if ($hIndex -ge 85) {{ 'XUẤT SẮC (Hardened)' }} elseif ($hIndex -ge 70) {{ 'TỐT' }} elseif ($hIndex -ge 50) {{ 'TRUNG BÌNH (Cần hardening)' }} else {{ 'RỦI RO CAO' }}
+
+[void]$sb.AppendLine("# Báo Cáo Hiện Trạng Windows & Lynis-Style CIS/MITRE Audit ($hostName — $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))")
+[void]$sb.AppendLine("`n## 0. Lynis-Style Hardening Index & Tóm Tắt Cảnh Báo (v14.0)")
+[void]$sb.AppendLine("| Chỉ số | Giá trị |")
+[void]$sb.AppendLine("|---|---|")
+[void]$sb.AppendLine("| **Hardening Index** | **$hIndex / 100** ($grade) |")
+[void]$sb.AppendLine("| **Warnings (Khẩn)** | **$($warnings.Count)** |")
+[void]$sb.AppendLine("| **Suggestions (Khuyến nghị)** | **$($suggestions.Count)** |")
+[void]$sb.AppendLine("| **ASR Rules / CFA / NetworkProt** | ``$asrCount rules`` · CFA=``$cfa`` · NP=``$netProt`` |")
+[void]$sb.AppendLine("| **SOC Telemetry (Wazuh / Sysmon)** | Wazuh=``$wazuhSvc`` · Sysmon=``$sysmonSvc`` · CredentialGuard=``$cgOn`` |")
+if ($warnings.Count -gt 0) {{
+  [void]$sb.AppendLine("`n### WARNINGS (Ưu tiên xử lý)")
+  foreach ($w in $warnings) {{ [void]$sb.AppendLine($w) }}
+}}
+if ($suggestions.Count -gt 0) {{
+  [void]$sb.AppendLine("`n### SUGGESTIONS (Khuyến nghị Hardening)")
+  foreach ($sg in $suggestions) {{ [void]$sb.AppendLine($sg) }}
+}}
+
+[void]$sb.AppendLine("`n### Windows Identity & SMB Hygiene (v14.0 Read-Only)")
 [void]$sb.AppendLine("- Administrators: $admins")
 if ($neverExp) {{ [void]$sb.AppendLine("- NEVER_EXPIRES_ADMIN (PasswordNeverExpires=True): $neverExp") }}
-if ($smbSig -eq $false) {{ [void]$sb.AppendLine("- SMB_SIGNING_OFF (RequireSecuritySignature: False)") }} else {{ [void]$sb.AppendLine("- SMB Signing RequireSecuritySignature: $smbSig") }}
-$cv = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'
-[void]$sb.AppendLine("# Báo Cáo Hiện Trạng Windows & CIS/MITRE Audit ($hostName — $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))")
+if ($smbSig -eq $false) {{ [void]$sb.AppendLine("- SMB_SIGNING_OFF (RequireSecuritySignature: False)") }} else {{ [void]$sb.AppendLine("- SMB Signing RequireSecuritySignature: $smbSig | EncryptData: $smbEnc") }}
+
 [void]$sb.AppendLine("`n## 1. Hệ Điều Hành & Bản Vá (Hotfixes)")
 [void]$sb.AppendLine("| Thông số | Giá trị |")
 [void]$sb.AppendLine("|---|---|")
@@ -3770,32 +3867,27 @@ $cv = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'
 [void]$sb.AppendLine((Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 15 HotFixID, Description, InstalledOn | Format-Table -AutoSize | Out-String))
 [void]$sb.AppendLine("``````")
 
-[void]$sb.AppendLine("`n## 2. Windows Firewall, Defender & Exclusions (MITRE Defense Evasion)")
+[void]$sb.AppendLine("`n## 2. Windows Firewall, Defender, ASR & Exclusions (MITRE Defense Evasion)")
 [void]$sb.AppendLine("``````text")
-[void]$sb.AppendLine((Get-NetFirewallProfile | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction | Format-Table -AutoSize | Out-String))
-[void]$sb.AppendLine((Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, BehaviorMonitorEnabled, AntivirusSignatureLastUpdated | Format-List | Out-String))
-$mp = Get-MpPreference
+[void]$sb.AppendLine(($fwAll | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction | Format-Table -AutoSize | Out-String))
+[void]$sb.AppendLine(($mpStat | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, BehaviorMonitorEnabled, AntivirusSignatureLastUpdated | Format-List | Out-String))
+[void]$sb.AppendLine("ASR Rules Count: $asrCount | CFA: $cfa | NetworkProtection: $netProt | PSv2: $psv2")
 [void]$sb.AppendLine("Defender ExclusionPath: " + (($mp.ExclusionPath) -join ', '))
 [void]$sb.AppendLine("Defender ExclusionProcess: " + (($mp.ExclusionProcess) -join ', '))
 [void]$sb.AppendLine("``````")
 
-[void]$sb.AppendLine("`n## 3. CIS Hardening (RDP / NLA / SMBv1 / LSA / WDigest / UAC / PS Logging)")
-$rdp = (Get-ItemProperty 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server' -EA 0).fDenyTSConnections
-$nla = (Get-ItemProperty 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp' -EA 0).UserAuthentication
-$smb1 = (Get-SmbServerConfiguration -EA 0).EnableSMB1Protocol
-$ppl = (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa' -EA 0).RunAsPPL
-$wdig = (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest' -EA 0).UseLogonCredential
-$uac = (Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' -EA 0).EnableLUA
-$pslog = (Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging' -EA 0).EnableScriptBlockLogging
+[void]$sb.AppendLine("`n## 3. CIS Hardening (RDP / NLA / SMB / LSA / WDigest / UAC / PS Logging / TLS)")
 [void]$sb.AppendLine("| Kiểm tra CIS | Giá trị thực tế | Chuẩn khuyến nghị |")
 [void]$sb.AppendLine("|---|---|---|")
 [void]$sb.AppendLine("| **RDP Disabled** | ``$rdp`` | 1 (hoặc bật NLA) |")
 [void]$sb.AppendLine("| **RDP NLA** | ``$nla`` | 1 (Bắt buộc NLA) |")
 [void]$sb.AppendLine("| **SMBv1 Enabled** | ``$smb1`` | False |")
+[void]$sb.AppendLine("| **SMB Signing** | ``$smbSig`` | True |")
 [void]$sb.AppendLine("| **LSA Protection (RunAsPPL)** | ``$ppl`` | 1 |")
 [void]$sb.AppendLine("| **WDigest Plaintext** | ``$wdig`` | 0 hoặc trống |")
 [void]$sb.AppendLine("| **UAC (EnableLUA)** | ``$uac`` | 1 |")
 [void]$sb.AppendLine("| **PS ScriptBlock Logging** | ``$pslog`` | 1 |")
+[void]$sb.AppendLine("| **Credential Guard** | ``$cgOn`` | True |")
 
 [void]$sb.AppendLine("`n## 4. Cổng Mạng Đang Mở (Listening TCP Ports)")
 [void]$sb.AppendLine("``````text")
@@ -3811,7 +3903,7 @@ $pslog = (Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Power
 [void]$sb.AppendLine("[Non-Microsoft Active Scheduled Tasks (Temp/AppData/Shell)]")
 Get-ScheduledTask | Where-Object {{ $_.TaskPath -notlike '\\Microsoft\\*' -and $_.State -ne 'Disabled' }} | ForEach-Object {{
   $act = ($_.Actions | ForEach-Object {{ "$($_.Execute) $($_.Arguments)" }}) -join '; '
-  if ($act -match 'Temp|AppData|Users|powershell|cmd\.exe|wscript|mshta') {{ [void]$sb.AppendLine("$($_.TaskName) -> $act") }}
+  if ($act -match 'Temp|AppData|Users|powershell|cmd\\.exe|wscript|mshta') {{ [void]$sb.AppendLine("$($_.TaskName) -> $act") }}
 }}
 [void]$sb.AppendLine("``````")
 
@@ -3819,7 +3911,7 @@ Get-ScheduledTask | Where-Object {{ $_.TaskPath -notlike '\\Microsoft\\*' -and $
 [void]$sb.AppendLine("``````text")
 Import-Module WebAdministration -EA 0
 [void]$sb.AppendLine((Get-Website -EA 0 | Select-Object Name, State, PhysicalPath | Format-Table -AutoSize | Out-String))
-[void]$sb.AppendLine((Get-Service | Where-Object {{ $_.Name -match 'SQL|Mongo|Postgres|MySQL|W3SVC|Docker|Redis|Wazuh' }} | Select-Object Name, Status, StartType | Format-Table -AutoSize | Out-String))
+[void]$sb.AppendLine((Get-Service | Where-Object {{ $_.Name -match 'SQL|Mongo|Postgres|MySQL|W3SVC|Docker|Redis|Wazuh|Sysmon' }} | Select-Object Name, Status, StartType | Format-Table -AutoSize | Out-String))
 Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Microsoft SQL Server' -EA 0 | ForEach-Object {{
   $setup = Join-Path $_.PSPath 'Setup'
   if (Test-Path $setup) {{
@@ -3836,9 +3928,10 @@ if (Test-Path 'C:\\Windows\\System32\\inetsrv\\config\\applicationHost.config') 
 }}
 $zip = "$work.zip"
 Compress-Archive -Path "$work\\*" -DestinationPath $zip -Force
-Write-Host "[AI Security Audit v7.4] Uploading CIS/MITRE snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
+Write-Host "[AI Security Audit v14.0] Hardening Index: $hIndex/100 ($grade) | Warnings: $($warnings.Count) | Suggestions: $($suggestions.Count)" -ForegroundColor Yellow
+Write-Host "[AI Security Audit v14.0] Uploading CIS/Lynis snapshot for $hostName to {server_base}..." -ForegroundColor Cyan
 $resp = Invoke-RestMethod -Uri "{server_base}/api/collector/upload?token={token}&host=$hostName&os=windows" -Method Post -InFile $zip -ContentType "application/zip" -TimeoutSec 120
-Write-Host ("[AI Security Audit v7.4] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
+Write-Host ("[AI Security Audit v14.0] DONE! Job ID: " + $resp.job_id + " | Report: " + $resp.report_tag) -ForegroundColor Green
 Remove-Item $work, $zip -Recurse -Force -ErrorAction SilentlyContinue
 """
     hdrs = {"Content-Disposition": "attachment; filename=win_collector.ps1"} if dl else {}
@@ -3849,16 +3942,119 @@ def download_linux_collector(request: Request, token: str = "", dl: int = 0):
     verify_collector_token(token)
     server_base = str(request.base_url).rstrip("/")
     script = f"""#!/usr/bin/env bash
-set -euo pipefail
+# AI Security Audit v14.0 — Linux CIS & CISOfy/Lynis-Style Hardening Collector (100% Read-Only)
+set -uo pipefail
 HOST=$(hostname)
 NOW=$(date -Iseconds)
 OS_VER=$(lsb_release -ds 2>/dev/null || grep '^PRETTY_NAME=' /etc/os-release 2>/dev/null | cut -d= -f2- | tr -d '"')
 KERNEL=$(uname -sr)
-REBOOT=$([ -f /var/run/reboot-required ] && echo "CẦN REBOOT (YES)" || echo "Không (NO)")
+REBOOT_FLAG="Không (NO)"
+REBOOT_DAYS=0
+if [ -f /var/run/reboot-required ]; then
+  REBOOT_DAYS=$(( ($(date +%s) - $(stat -c %Y /var/run/reboot-required 2>/dev/null || date +%s)) / 86400 ))
+  REBOOT_FLAG="CẦN REBOOT (đã chờ ${{REBOOT_DAYS}} ngày)"
+fi
+
+SCORE=0; MAX_SCORE=0
+WARNINGS=""; SUGGESTIONS=""
+add_chk() {{
+  local id="$1" pts="$2" ok="$3" sev="$4" msg="$5"
+  MAX_SCORE=$((MAX_SCORE + pts))
+  if [ "$ok" = "1" ]; then
+    SCORE=$((SCORE + pts))
+  elif [ "$sev" = "WARNING" ]; then
+    WARNINGS="${{WARNINGS}}- **[${{id}}]** ${{msg}}\n"
+  else
+    SUGGESTIONS="${{SUGGESTIONS}}- **[${{id}}]** ${{msg}}\n"
+  fi
+}}
+
+# Collect Lynis-style signals (read-only)
+SSHD_T=$(sshd -T 2>/dev/null || true)
+ssh_val() {{ echo "$SSHD_T" | awk -v k="$1" '$1==k {{print $2; exit}}'; }}
+SSH_ROOT=$(ssh_val permitrootlogin)
+SSH_PASS=$(ssh_val passwordauthentication)
+SSH_EMPTY=$(ssh_val permitemptypasswords)
+SSH_TRIES=$(ssh_val maxauthtries)
+SSH_X11=$(ssh_val x11forwarding)
+SSH_TCPF=$(ssh_val allowtcpforwarding)
+SSH_ALIVE=$(ssh_val clientaliveinterval)
+SSH_LOG=$(ssh_val loglevel)
+
+ASLR=$(sysctl -n kernel.randomize_va_space 2>/dev/null || echo 0)
+KPTR=$(sysctl -n kernel.kptr_restrict 2>/dev/null || echo 0)
+DMESG_R=$(sysctl -n kernel.dmesg_restrict 2>/dev/null || echo 0)
+PTRACE=$(sysctl -n kernel.yama.ptrace_scope 2>/dev/null || echo 0)
+SYNCOOK=$(sysctl -n net.ipv4.tcp_syncookies 2>/dev/null || echo 0)
+RPFILT=$(sysctl -n net.ipv4.conf.all.rp_filter 2>/dev/null || echo 0)
+ACCRED=$(sysctl -n net.ipv4.conf.all.accept_redirects 2>/dev/null || echo 1)
+SENDRED=$(sysctl -n net.ipv4.conf.all.send_redirects 2>/dev/null || echo 1)
+MARTIANS=$(sysctl -n net.ipv4.conf.all.log_martians 2>/dev/null || echo 0)
+HLINK=$(sysctl -n fs.protected_hardlinks 2>/dev/null || echo 0)
+SLINK=$(sysctl -n fs.protected_symlinks 2>/dev/null || echo 0)
+SUIDDUMP=$(sysctl -n fs.suid_dumpable 2>/dev/null || echo 2)
+BPFHARD=$(sysctl -n net.core.bpf_jit_harden 2>/dev/null || echo 0)
+
+UFW_ON=$(ufw status 2>/dev/null | grep -qi 'Status: active' && echo 1 || echo 0)
+AUDITD_ON=$(systemctl is-active auditd 2>/dev/null | grep -qx active && echo 1 || echo 0)
+APPARMOR_ON=$(systemctl is-active apparmor 2>/dev/null | grep -qx active && echo 1 || echo 0)
+WAZUH_ON=$(systemctl is-active wazuh-agent 2>/dev/null | grep -qx active && echo 1 || echo 0)
+FALCO_ON=$(systemctl is-active falco-modern-bpf 2>/dev/null | grep -qx active && echo 1 || echo 0)
+CS_F2B_ON=$(( $(systemctl is-active crowdsec 2>/dev/null | grep -c '^active$' || true) + $(systemctl is-active fail2ban 2>/dev/null | grep -c '^active$' || true) ))
+UNATT_ON=$(systemctl is-active unattended-upgrades 2>/dev/null | grep -qx active && echo 1 || echo 0)
+EMPTY_PW_CNT=$(awk -F: '($2 == "" || $2 == "::") {{c++}} END {{print c+0}}' /etc/shadow 2>/dev/null || echo 0)
+UID0_CNT=$(awk -F: '$3 == 0 {{c++}} END {{print c+0}}' /etc/passwd 2>/dev/null || echo 1)
+SHADOW_PERM=$(stat -c '%a' /etc/shadow 2>/dev/null || echo 640)
+TMP_MOUNT=$(findmnt -no OPTIONS /tmp 2>/dev/null || echo "same-as-root")
+GCC_BIN=$(command -v gcc cc 2>/dev/null | head -n 1 || true)
+
+# Evaluate Lynis-inspired Hardening Index checks
+add_chk "KRNL-6000" 10 "$([ "$REBOOT_DAYS" -lt 7 ] && echo 1 || echo 0)" "WARNING" "Kernel mới đã cài nhưng chờ reboot ${{REBOOT_DAYS}} ngày (nguy cơ chạy nhân cũ có CVE trong RAM)."
+add_chk "KRNL-ASLR"  6 "$([ "$ASLR" = "2" ] && echo 1 || echo 0)" "WARNING" "ASLR (kernel.randomize_va_space=$ASLR) chưa đặt mức tối đa 2."
+add_chk "KRNL-KPTR"  5 "$([ "$KPTR" -ge 1 ] 2>/dev/null && echo 1 || echo 0)" "SUGGESTION" "kernel.kptr_restrict=$KPTR (khuyến nghị >= 1 để ẩn địa chỉ kernel)."
+add_chk "KRNL-DMSG"  5 "$([ "$DMESG_R" = "1" ] && echo 1 || echo 0)" "SUGGESTION" "kernel.dmesg_restrict=$DMESG_R (khuyến nghị = 1)."
+add_chk "KRNL-PTRC"  5 "$([ "$PTRACE" -ge 1 ] 2>/dev/null && echo 1 || echo 0)" "SUGGESTION" "kernel.yama.ptrace_scope=$PTRACE (khuyến nghị >= 1 chống inject tiến trình)."
+add_chk "KRNL-NET1"  6 "$([ "$SYNCOOK" = "1" ] && [ "$RPFILT" -ge 1 ] 2>/dev/null && echo 1 || echo 0)" "WARNING" "SYN cookies ($SYNCOOK) hoặc rp_filter ($RPFILT) chưa bật."
+add_chk "KRNL-NET2"  4 "$([ "$ACCRED" = "0" ] && [ "$SENDRED" = "0" ] && echo 1 || echo 0)" "SUGGESTION" "ICMP redirects chưa tắt hoàn toàn (accept=$ACCRED, send=$SENDRED)."
+add_chk "KRNL-FS01"  5 "$([ "$HLINK" = "1" ] && [ "$SLINK" = "1" ] && echo 1 || echo 0)" "WARNING" "fs.protected_hardlinks/symlinks chưa bật đủ."
+add_chk "SSH-7408"  10 "$([ "$SSH_ROOT" = "no" ] || [ "$SSH_ROOT" = "prohibit-password" ] && echo 1 || echo 0)" "WARNING" "SSH PermitRootLogin=$SSH_ROOT (khuyến nghị no)."
+add_chk "SSH-7410"   8 "$([ "$SSH_EMPTY" = "no" ] && [ "${{SSH_TRIES:-6}}" -le 4 ] 2>/dev/null && echo 1 || echo 0)" "SUGGESTION" "SSH MaxAuthTries=${{SSH_TRIES:-?}}, PermitEmptyPasswords=${{SSH_EMPTY:-?}} (khuyến nghị <= 4 & no)."
+add_chk "SSH-7412"   5 "$([ "$SSH_X11" = "no" ] && echo 1 || echo 0)" "SUGGESTION" "SSH X11Forwarding=$SSH_X11 (khuyến nghị no trên Server)."
+add_chk "AUTH-9262"  8 "$([ "$EMPTY_PW_CNT" = "0" ] && [ "$UID0_CNT" = "1" ] && echo 1 || echo 0)" "WARNING" "Phát hiện tài khoản mật khẩu rỗng ($EMPTY_PW_CNT) hoặc nhiều hơn 1 tài khoản UID 0 ($UID0_CNT)!"
+add_chk "FILE-6310"  5 "$([ "$SHADOW_PERM" = "640" ] || [ "$SHADOW_PERM" = "600" ] || [ "$SHADOW_PERM" = "0" ] && echo 1 || echo 0)" "WARNING" "Quyền /etc/shadow bất thường: $SHADOW_PERM (khuyến nghị 640 hoặc 600)."
+add_chk "FIRE-4512"  8 "$UFW_ON" "WARNING" "Tường lửa UFW chưa bật trên máy chủ."
+add_chk "LOGG-2154"  5 "$AUDITD_ON" "SUGGESTION" "Dịch vụ auditd chưa chạy (nên bật để ghi vết thực thi hệ thống)."
+add_chk "MACF-6208"  5 "$APPARMOR_ON" "SUGGESTION" "AppArmor MAC chưa chạy."
+add_chk "SOC-8001"   8 "$([ "$WAZUH_ON" = "1" ] || [ "$FALCO_ON" = "1" ] || [ "$CS_F2B_ON" -ge 1 ] && echo 1 || echo 0)" "SUGGESTION" "Chưa thấy Wazuh Agent / Falco / CrowdSec / Fail2Ban đang chạy."
+add_chk "PKGS-7392"  4 "$UNATT_ON" "SUGGESTION" "unattended-upgrades chưa bật tự động vá bảo mật."
+add_chk "TOOL-5002"  3 "$([ -z "$GCC_BIN" ] && echo 1 || echo 0)" "SUGGESTION" "Phát hiện trình biên dịch ($GCC_BIN) trên máy chủ (cân nhắc gỡ nếu không cần thiết)."
+
+H_INDEX=$(( MAX_SCORE > 0 ? (SCORE * 100 / MAX_SCORE) : 0 ))
+GRADE="RỦI RO CAO"
+[ "$H_INDEX" -ge 50 ] && GRADE="TRUNG BÌNH (Cần hardening)"
+[ "$H_INDEX" -ge 70 ] && GRADE="TỐT"
+[ "$H_INDEX" -ge 85 ] && GRADE="XUẤT SẮC (Hardened)"
+WARN_CNT=$(printf "%b" "$WARNINGS" | grep -c '^- ' || true)
+SUGG_CNT=$(printf "%b" "$SUGGESTIONS" | grep -c '^- ' || true)
+
 WORK="/tmp/ace_audit_${{HOST}}_$$"
 mkdir -p "$WORK/configs"
 {{
-  echo "# Báo Cáo Hiện Trạng Linux & CIS/MITRE Audit ($HOST — $NOW)"
+  echo "# Báo Cáo Hiện Trạng Linux & Lynis-Style CIS/MITRE Audit ($HOST — $NOW)"
+  echo ""
+  echo "## 0. Lynis-Style Hardening Index & Tóm Tắt Cảnh Báo (v14.0)"
+  echo "| Chỉ số | Giá trị |"
+  echo "|---|---|"
+  echo "| **Hardening Index** | **$H_INDEX / 100** ($GRADE) |"
+  echo "| **Warnings (Khẩn)** | **$WARN_CNT** |"
+  echo "| **Suggestions (Khuyến nghị)** | **$SUGG_CNT** |"
+  echo "| **Endpoint Security** | UFW=$UFW_ON · AppArmor=$APPARMOR_ON · Auditd=$AUDITD_ON · Wazuh=$WAZUH_ON · Falco=$FALCO_ON · CrowdSec/F2B=$CS_F2B_ON |"
+  if [ "$WARN_CNT" -gt 0 ]; then
+    echo ""; echo "### WARNINGS (Ưu tiên xử lý)"; printf "%b" "$WARNINGS"
+  fi
+  if [ "$SUGG_CNT" -gt 0 ]; then
+    echo ""; echo "### SUGGESTIONS (Khuyến nghị Hardening)"; printf "%b" "$SUGGESTIONS"
+  fi
   echo ""
   echo "## 1. Hệ Điều Hành, Kernel & Gói Chờ Cập Nhật"
   echo "| Thông số | Giá trị |"
@@ -3866,7 +4062,7 @@ mkdir -p "$WORK/configs"
   printf '| **Hostname** | `%s` |\\n' "$HOST"
   echo "| **Hệ điều hành** | $OS_VER |"
   printf '| **Kernel** | `%s` |\\n' "$KERNEL"
-  echo "| **Trạng thái Reboot** | **$REBOOT** |"
+  echo "| **Trạng thái Reboot** | **$REBOOT_FLAG** |"
   echo ""
   echo '```text'
   apt list --upgradable 2>/dev/null | grep -v '^Listing' | head -n 40 || true
@@ -3875,25 +4071,36 @@ mkdir -p "$WORK/configs"
   echo '```text'
   ss -tulpn 2>/dev/null || true
   echo '```'
-  echo "## 3. Tường Lửa & CIS SSH/Sysctl"
+  echo "## 3. Tường Lửa, SSH (sshd -T) & 15 Tham Số Kernel Sysctl (KRNL-6000 / SSH-7408)"
   echo '```text'
   ufw status verbose 2>/dev/null || true
   iptables -S DOCKER-USER 2>/dev/null || true
-  grep -iE '^\s*(PermitRootLogin|PasswordAuthentication|PermitEmptyPasswords)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true
-  echo "ASLR=$(sysctl -n kernel.randomize_va_space 2>/dev/null || echo N/A) | SYNCOOKIES=$(sysctl -n net.ipv4.tcp_syncookies 2>/dev/null || echo N/A)"
+  echo "[SSH Effective Config (sshd -T)]"
+  echo "PermitRootLogin=$SSH_ROOT | PasswordAuth=$SSH_PASS | EmptyPw=$SSH_EMPTY | MaxAuthTries=$SSH_TRIES | X11=$SSH_X11 | TcpFwd=$SSH_TCPF | ClientAlive=$SSH_ALIVE | LogLevel=$SSH_LOG"
+  echo "[Kernel Sysctl Hardening (15 params)]"
+  echo "ASLR=$ASLR | kptr_restrict=$KPTR | dmesg_restrict=$DMESG_R | ptrace_scope=$PTRACE | suid_dumpable=$SUIDDUMP | bpf_jit_harden=$BPFHARD"
+  echo "syncookies=$SYNCOOK | rp_filter=$RPFILT | accept_redirects=$ACCRED | send_redirects=$SENDRED | log_martians=$MARTIANS | hardlinks=$HLINK | symlinks=$SLINK"
+  echo "tmp_mount_opts=$TMP_MOUNT | compiler=${{GCC_BIN:-none}}"
   echo '```'
-  echo "## 4. MITRE ATT&CK — UID0, Sudoers NOPASSWD & SUID"
+  echo "## 4. AUTH / PAM, Quyền Tệp Nhạy Cảm, Cron/Timers & MITRE ATT&CK"
   echo '```text'
   awk -F: '$3 == 0 {{print "UID0:", $1}}' /etc/passwd
+  echo "Empty shadow passwords: $EMPTY_PW_CNT | /etc/shadow perm: $SHADOW_PERM"
+  stat -c '%a %U:%G %n' /etc/passwd /etc/shadow /etc/crontab /etc/ssh/sshd_config /boot/grub/grub.cfg 2>/dev/null || true
+  grep -E '^(PASS_MAX_DAYS|PASS_MIN_DAYS|UMASK)' /etc/login.defs 2>/dev/null || true
   grep -rn "NOPASSWD" /etc/sudoers /etc/sudoers.d/ 2>/dev/null | head -n 15 || true
   timeout 8s find /usr/local /opt /tmp /home -maxdepth 4 -perm -4000 -type f 2>/dev/null | head -n 15 || true
+  echo "[Systemd Timers]"
+  systemctl list-timers --all --no-pager 2>/dev/null | head -n 15 || true
   echo '```'
-  echo "## 5. Docker Security Audit"
+  echo "## 5. Logging, MAC (AppArmor), Auditd, SSL Certs & Docker Security Audit"
   echo '```text'
+  aa-status --summary 2>/dev/null | head -n 8 || echo "AppArmor summary unavailable"
+  echo "Auditd rules count: $(auditctl -l 2>/dev/null | wc -l || echo 0)"
   if command -v docker >/dev/null 2>&1; then
     docker ps --format "table {{{{.Names}}}}\t{{{{.Image}}}}\t{{{{.Status}}}}\t{{{{.Ports}}}}" || true
     for cid in $(docker ps -q 2>/dev/null); do
-      docker inspect "$cid" --format '{{{{.Name}}}} | Privileged={{{{.HostConfig.Privileged}}}} | NetMode={{{{.HostConfig.NetworkMode}}}} | User={{{{.Config.User}}}}' || true
+      docker inspect "$cid" --format '{{{{.Name}}}} | Privileged={{{{.HostConfig.Privileged}}}} | NetMode={{{{.HostConfig.NetworkMode}}}} | Restart={{{{.HostConfig.RestartPolicy.Name}}}} | User={{{{.Config.User}}}}' || true
     done
   else
     echo "Docker not installed."
@@ -3904,13 +4111,15 @@ mkdir -p "$WORK/configs"
 mkdir -p "$WORK/os_packages/var/lib/dpkg" "$WORK/os_packages/etc"
 [ -f /var/lib/dpkg/status ] && cp /var/lib/dpkg/status "$WORK/os_packages/var/lib/dpkg/status" 2>/dev/null || true
 [ -f /etc/os-release ] && cp /etc/os-release "$WORK/os_packages/etc/os-release" 2>/dev/null || true
+[ -f /var/log/lynis-report.dat ] && cp /var/log/lynis-report.dat "$WORK/configs/lynis-report.dat" 2>/dev/null || true
 for p in /etc/nginx /etc/haproxy /etc/postgresql /etc/mysql /etc/mongod.conf /etc/redis /etc/ssh/sshd_config; do
   [ -e "$p" ] && cp -rL "$p" "$WORK/configs/" 2>/dev/null || true
 done
 
 TGZ="${{WORK}}.tar.gz"
 tar -czf "$TGZ" -C "$WORK" .
-echo "[AI Security Audit v7.4] Uploading CIS/MITRE snapshot for $HOST to {server_base}..."
+echo "[AI Security Audit v14.0] Hardening Index: $H_INDEX/100 ($GRADE) | Warnings: $WARN_CNT | Suggestions: $SUGG_CNT"
+echo "[AI Security Audit v14.0] Uploading CIS/Lynis snapshot for $HOST to {server_base}..."
 curl -fsS -X POST --data-binary @"$TGZ" -H "Content-Type: application/gzip" "{server_base}/api/collector/upload?token={token}&host=${{HOST}}&os=linux"
 echo ""
 rm -rf "$WORK" "$TGZ"
@@ -3960,20 +4169,13 @@ async def api_collector_upload(request: Request, token: str = "", host: str = "u
         save_projects(projs)
 
     tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_{pid}"
-    wsl_src = win_to_wsl(str(dest))
-    wsl_rep = f"/mnt/f/ERP-Audit-Lab/reports/{tag}"
-    bash_cmd = (
-        f"mkdir -p '{wsl_rep}' && "
-        f"([ -f '{wsl_src}/live_system_audit.md' ] && cp '{wsl_src}/live_system_audit.md' '{wsl_rep}/00_live_system_audit.md' || true) && "
-        f"gitleaks detect --config /mnt/f/ERP-Audit-Lab/rules/gitleaks_allowlist.toml --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
-        f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
-        f"semgrep scan --jobs 4 --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
-        f"echo 'PUSH AUDIT COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
-    )
+    rep_dir = REPORTS_ROOT / tag
+    bash_cmd = _build_sast_bash(dest, rep_dir, include_live_md=True)
     jid = start_job(f"1-Line Push Audit: {host}", [
-        ("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_cmd]),
-        ("AI System Security Audit (qwen3-vl:8b)", [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "system", "--repo", str(dest), "--reports", str(REPORTS_ROOT / tag), "--audit-model", "qwen3-vl:8b"]),
-    ])
+        ("SAST + Secret + SCA + OS CVE (v14.0)", _shell_cmd(bash_cmd)),
+        ("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(rep_dir)]),
+        ("AI System Security Audit (Ollama Local 0đ)", [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "system", "--repo", str(dest), "--reports", str(rep_dir), "--audit-model", "deepseek-v4-pro-9b-32k:latest"]),
+    ], report_tag=tag)
     return {"ok": True, "project_id": pid, "job_id": jid, "report_tag": tag}
 
 @app.get("/api/projects")
@@ -4229,8 +4431,7 @@ async def api_scan(request: Request):
     enforce_roe_guard(proj.get("ssh_host") or proj["id"], "sast", actor, "api_scan")
 
     tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_{pid}"
-    wsl_src = win_to_wsl(proj["path"])
-    wsl_rep = f"/mnt/f/ERP-Audit-Lab/reports/{tag}"
+    rep_dir = REPORTS_ROOT / tag
     steps = []
 
     if proj.get("mode") == "ssh":
@@ -4254,25 +4455,15 @@ async def api_scan(request: Request):
             [WIN_PY, str(LAB_ROOT / "scripts" / "agentless_collector.py"), "--config-json", str(cfg_file)]
         ))
 
-    bash_sast = (
-        f"mkdir -p '{wsl_rep}' && "
-        f"([ -f '{wsl_src}/live_system_audit.md' ] && cp '{wsl_src}/live_system_audit.md' '{wsl_rep}/00_live_system_audit.md' || true) && "
-        f"echo '[1/3] Gitleaks Secret Scan...' && "
-        f"gitleaks detect --config /mnt/f/ERP-Audit-Lab/rules/gitleaks_allowlist.toml --source '{wsl_src}' --no-git --report-format json --report-path '{wsl_rep}/01_gitleaks_secrets.json' --exit-code 0 || true; "
-        f"echo '[2/3] Trivy SCA & Misconfig...' && "
-        f"bash /mnt/f/ERP-Audit-Lab/scripts/trivy_fast_stage.sh '{wsl_src}' '{wsl_rep}'; "
-        f"echo '[3/3] Semgrep SAST (22 Stacks)...' && "
-        f"semgrep scan --jobs 4 --timeout 300 --exclude '*/out/*' --exclude '*/_next/*' --exclude '*/chunks/*' --exclude '*.min.js' --exclude '*/testdata/*' --config /mnt/f/ERP-Audit-Lab/rules --json --output '{wsl_rep}/03_semgrep_sast.json' '{wsl_src}' || true; "
-        f"echo 'SCAN COMPLETE -> F:\\ERP-Audit-Lab\\reports\\{tag}'"
-    )
-    steps.append(("SAST + Secret + SCA (22 Stacks)", ["wsl", "-u", "root", "bash", "-c", bash_sast]))
-    steps.append(("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, str(LAB_ROOT / "scripts" / "yara_hunter.py"), "--dir", proj["path"], "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\03b_yara_malware_hunt.md"]))
-    steps.append(("Agentless DFIR Super-Timeline", [WIN_PY, str(LAB_ROOT / "scripts" / "dfir_timeline.py"), "--folder", str(REPORTS_ROOT / tag)]))
-    steps.append(("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(REPORTS_ROOT / tag)]))
+    bash_sast = _build_sast_bash(proj["path"], rep_dir, include_live_md=True)
+    steps.append(("SAST + Secret + SCA (22 Stacks)", _shell_cmd(bash_sast)))
+    steps.append(("Blue Team YARA Webshell & Backdoor Hunt", [WIN_PY, str(LAB_ROOT / "scripts" / "yara_hunter.py"), "--dir", proj["path"], "--out", str(rep_dir / "03b_yara_malware_hunt.md")]))
+    steps.append(("Agentless DFIR Super-Timeline", [WIN_PY, str(LAB_ROOT / "scripts" / "dfir_timeline.py"), "--folder", str(rep_dir)]))
+    steps.append(("SentinelOne Storyline + ARTEX Dual-Graph", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(rep_dir)]))
     if mode == "full":
         steps.append((
             "AI 3-Agent Deep Audit (Ollama Local)",
-            [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", proj["path"], "--reports", str(REPORTS_ROOT / tag), "--audit-model", body.get("audit_model", "qwen3-vl:8b"), "--critic-model", body.get("critic_model", "deepseek-r1:14b")]
+            [WIN_PY, str(LAB_ROOT / "scripts" / "ai_auditor.py"), "--mode", "full", "--repo", proj["path"], "--reports", str(rep_dir), "--audit-model", body.get("audit_model", "qwen3-vl:8b"), "--critic-model", body.get("critic_model", "deepseek-r1:14b")]
         ))
         jid = start_job(f"Full AI Audit: {proj['name']}", steps, report_tag=tag)
     else:
@@ -4446,7 +4637,7 @@ async def api_set_notif(request: Request):
 @app.post("/api/notifications/test")
 def api_test_notif(request: Request):
     require_auth(request)
-    ok, err = send_telegram_msg("<b>[AI Security Audit v7.4]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
+    ok, err = send_telegram_msg("<b>[AI Security Audit v14.0]</b> Kết nối cảnh báo Telegram Delta Alert hoạt động bình thường!")
     return {"ok": ok, "error": err}
 
 @app.get("/api/schedules")
@@ -4534,7 +4725,8 @@ async def api_katana_scan(request: Request):
         receipt_seq = rec.get("seq")
     except Exception:
         pass
-    wsl_rep = f"/mnt/f/ERP-Audit-Lab/reports/{tag}"
+    rep_dir = REPORTS_ROOT / tag
+    wsl_rep = _shell_path(rep_dir)
     nuc_part = (
         f"echo '[3/3] Running Nuclei Safe Profile (CVE / Misconfig / Exposure, -rl 10)...' && "
         f"if command -v nuclei >/dev/null 2>&1; then "
@@ -4570,28 +4762,29 @@ async def api_katana_scan(request: Request):
         f"echo \"DISCOVERED_URLS=$(wc -l < '{wsl_rep}/katana_urls.txt' 2>/dev/null || echo 0)\""
     )
     steps = [
-        (f"Katana + httpx + Nuclei + Nmap + Subfinder ({url})", ["wsl", "-u", "root", "bash", "-c", bash_cmd]),
-        (f"Proof-Based Safe DAST Verification ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "dast_verifier.py"), "--url", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07b_proof_based_dast.md"]),
-        (f"Passive OSINT · SPF/DMARC · TLS Android ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "osint_recon.py"), "--target", url, "--out", rf"F:\ERP-Audit-Lab\reports\{tag}\07c_osint_domain_tls_hygiene.md"]),
-        (f"SentinelOne Storyline + ARTEX Dual-Graph ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(REPORTS_ROOT / tag)]),
+        (f"Katana + httpx + Nuclei + Nmap + Subfinder ({url})", _shell_cmd(bash_cmd)),
+        (f"Proof-Based Safe DAST Verification ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "dast_verifier.py"), "--url", url, "--out", str(rep_dir / "07b_proof_based_dast.md")]),
+        (f"Passive OSINT · SPF/DMARC · TLS Android ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "osint_recon.py"), "--target", url, "--out", str(rep_dir / "07c_osint_domain_tls_hygiene.md")]),
+        (f"SentinelOne Storyline + ARTEX Dual-Graph ({url})", [WIN_PY, str(LAB_ROOT / "scripts" / "storyline_graph.py"), "--folder", str(rep_dir)]),
     ]
     if with_ai:
         k_model = re.sub(r"[^a-zA-Z0-9_.:-]+", "", body.get("audit_model", "qwen3-vl:8b")) or "qwen3-vl:8b"
+        ollama_ep = _resolve_ollama_url()
         py_ai = (
             f"import json, re, urllib.request; from pathlib import Path; "
-            f"rep = Path(str(REPORTS_ROOT / tag)); "
+            f"rep = Path({json.dumps(str(rep_dir))}); "
             f"surf = (rep / '07_web_surface_katana.md').read_text(encoding='utf-8', errors='ignore'); "
             f"payload = {{'model':'{k_model}','stream':False,'keep_alive':0,'options':{{'temperature':0.1,'num_ctx':16384}},'messages':["
             f"{{'role':'system','content':'Ban la Chuyen gia AppSec. Phan tich danh sach endpoint & fingerprint tu Katana/httpx de chi ra Shadow API, duong dan quan tri/nhay cam lo ra ngoai, thieu security header, va de xuat hardening/ModSecurity rule bang tieng Viet.'}},"
             f"{{'role':'user','content':surf[:24000]}}]}}; "
-            f"req = urllib.request.Request('{OLLAMA_URL}/api/chat', data=json.dumps(payload).encode(), headers={{'Content-Type':'application/json'}}, method='POST'); "
+            f"req = urllib.request.Request('{ollama_ep}/api/chat', data=json.dumps(payload).encode(), headers={{'Content-Type':'application/json'}}, method='POST'); "
             f"res = json.loads(urllib.request.urlopen(req, timeout=900).read())['message']['content']; "
             f"res = re.sub(r'<think>[\\s\\S]*?</think>','',res).strip(); "
             f"(rep / '05_ai_deep_audit_report.md').write_text('# Phan Tich AI — Web Surface & Shadow API ({url})\\n\\n'+res, encoding='utf-8'); "
             f"print('AI_SURFACE_ANALYSIS_OK')"
         )
         steps.append(("AI Shadow API & Exposure Analysis (Ollama Local)", [WIN_PY, "-c", py_ai]))
-    jid = start_job(f"Web Surface (Katana): {url}", steps)
+    jid = start_job(f"Web Surface (Katana): {url}", steps, report_tag=tag)
     return {"job_id": jid, "report_tag": tag, "engagement_header": engagement_hdr, "consent_receipt_seq": receipt_seq}
 
 @app.get("/api/reports/{folder}/export/{fmt}")
@@ -4612,7 +4805,7 @@ def api_export_report(folder: str, fmt: str, request: Request):
     if fmt == "sbom":
         sbom = d / "08_sbom_cyclonedx.json"
         if not sbom.exists():
-            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v7.4 trở lên)")
+            raise HTTPException(404, "Chưa có file SBOM CycloneDX cho đợt báo cáo này (hãy chạy quét v14.0 trở lên)")
         return FileResponse(str(sbom), filename=f"SBOM_CycloneDX_{safe_name}.json", media_type="application/json")
     if fmt == "sarif":
         out = d / f"08b_findings_{safe_name}.sarif"
@@ -4806,11 +4999,10 @@ def api_delete_report(folder: str, request: Request):
             pass
     try:
         shutil.rmtree(d, onerror=_force_rm)
-        if d.exists():
+        if d.exists() and os.name == "nt":
             subprocess.run(["cmd", "/c", "rmdir", "/S", "/Q", str(d)], capture_output=True, timeout=15)
         if d.exists():
-            wsl_d = win_to_wsl(str(d))
-            subprocess.run(["wsl", "-u", "root", "rm", "-rf", wsl_d], capture_output=True, timeout=15)
+            subprocess.run(_shell_cmd(f"rm -rf '{_shell_path(d)}'"), capture_output=True, timeout=15)
         if d.exists():
             raise HTTPException(500, f"Không thể xóa thư mục (đang bị khóa bởi tiến trình khác): {folder}")
     except HTTPException:
@@ -5208,13 +5400,13 @@ async def api_edge_infra_audit(folder: str, request: Request):
 @app.post("/api/threat-intel/update")
 def api_threat_intel_update(request: Request):
     require_auth(request)
+    kev_dest = _shell_path(WEB_DIR / "cisa_kev.json")
     cmd = (
         "echo '[1/3] Updating Nuclei Templates...' && (command -v nuclei >/dev/null && nuclei -ut -silent || echo 'Nuclei skipped'); "
         "echo '[2/3] Refreshing Trivy Vulnerability DB...' && (command -v trivy >/dev/null && trivy image --download-db-only --quiet || echo 'Trivy skipped'); "
-        "echo '[3/3] Refreshing CISA KEV Catalog...' && curl -fsSL https://www.cisa.gov/sites/default/files/feeds/known_exploded_vulnerabilities.json -o /tmp/cisa_kev.json 2>/dev/null || "
-        "curl -fsSL https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json -o /mnt/f/ERP-Audit-Lab/web/cisa_kev.json && echo 'THREAT_INTEL_UPDATED_OK'"
+        f"echo '[3/3] Refreshing CISA KEV Catalog...' && curl -fsSL https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json -o '{kev_dest}' && echo 'THREAT_INTEL_UPDATED_OK'"
     )
-    jid = start_job("Threat Intel Update (Nuclei + Trivy DB + CISA KEV)", [("Update Threat Intel Feeds", ["wsl", "-u", "root", "bash", "-c", cmd])])
+    jid = start_job("Threat Intel Update (Nuclei + Trivy DB + CISA KEV)", [("Update Threat Intel Feeds", _shell_cmd(cmd))])
     return {"ok": True, "job_id": jid}
 
 

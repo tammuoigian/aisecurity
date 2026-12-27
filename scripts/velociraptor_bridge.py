@@ -91,7 +91,8 @@ def check_velociraptor_status() -> Dict[str, Any]:
             info["windows"]["error"] = str(e)
 
     try:
-        r = subprocess.run(["wsl", "bash", "-lc", "/usr/local/bin/velociraptor version"], capture_output=True, text=True, timeout=10)
+        v_cmd = ["wsl", "bash", "-lc", "/usr/local/bin/velociraptor version"] if os.name == "nt" else ["/usr/local/bin/velociraptor", "version"]
+        r = subprocess.run(v_cmd, capture_output=True, text=True, timeout=10)
         if r.returncode == 0:
             m = [l.strip() for l in r.stdout.splitlines() if "version:" in l.lower()]
             info["linux_wsl"] = {
@@ -147,7 +148,10 @@ def run_vql_hunt(
     for qname, vql in queries:
         try:
             if use_wsl:
-                cmd = ["wsl", "bash", "-lc", f"/usr/local/bin/velociraptor query {json.dumps(vql)} --format jsonl"]
+                if os.name == "nt":
+                    cmd = ["wsl", "bash", "-lc", f"/usr/local/bin/velociraptor query {json.dumps(vql)} --format jsonl"]
+                else:
+                    cmd = ["/usr/local/bin/velociraptor", "query", vql, "--format", "jsonl"]
             else:
                 cmd = [wbin, "query", vql, "--format", "jsonl"]
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45)

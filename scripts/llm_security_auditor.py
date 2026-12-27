@@ -154,8 +154,13 @@ def check_llm_tools_status() -> Dict[str, Any]:
             pass
     if not status["promptfoo"]["installed"]:
         try:
+            pf_cmd = (
+                ["wsl", "bash", "-lc", "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 promptfoo --version"]
+                if os.name == "nt"
+                else ["bash", "-lc", "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 promptfoo --version"]
+            )
             r = subprocess.run(
-                ["wsl", "bash", "-lc", "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 promptfoo --version"],
+                pf_cmd,
                 capture_output=True, text=True, timeout=30,
             )
             if r.returncode == 0 and r.stdout.strip():

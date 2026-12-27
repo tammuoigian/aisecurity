@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 import ollama_vram
 
-OLLAMA_DEFAULT = "http://127.0.0.1:11434"
+OLLAMA_DEFAULT = ollama_vram.OLLAMA_DEFAULT
 MAX_TURNS_PER_FINDING = 5
 ALLOWED_READONLY_TOOLS = frozenset({
     "read_code_context",

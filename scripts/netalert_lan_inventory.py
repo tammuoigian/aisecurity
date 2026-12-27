@@ -83,10 +83,11 @@ def _discover_arp_hosts(cidr: str) -> List[Dict[str, str]]:
     """Discover alive IP + MAC + Vendor on LAN using read-only Nmap ARP/Ping + Windows arp -a."""
     hosts_by_ip: Dict[str, Dict[str, str]] = {}
 
-    # 1. WSL2 Nmap fast discovery (-sn -T4)
+    # 1. Nmap fast discovery (-sn -T4) — native Linux or WSL2 on Windows
     try:
+        nmap_cmd = ["wsl", "bash", "-lc", f"nmap -sn -T4 --max-retries 1 {cidr}"] if os.name == "nt" else ["bash", "-lc", f"nmap -sn -T4 --max-retries 1 {cidr}"]
         proc = subprocess.run(
-            ["wsl", "bash", "-lc", f"nmap -sn -T4 --max-retries 1 {cidr}"],
+            nmap_cmd,
             capture_output=True, text=True, timeout=45,
         )
         cur_ip = ""
