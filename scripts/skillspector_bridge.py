@@ -403,13 +403,15 @@ def run_scheduled_skillspector_check(
 
     prev_sm = (prev.get("summary") or {}) if isinstance(prev, dict) else {}
     prev_act = int(prev_sm.get("actionable_count", 0)) if prev else 0
+    prev_act_sev = (prev_sm.get("actionable_by_severity") or {}) if prev else {}
+    prev_ch = int(prev_act_sev.get("CRITICAL", 0)) + int(prev_act_sev.get("HIGH", 0))
     prev_fp = str(prev.get("bundle_fingerprint") or "") if prev else ""
 
     delta_reasons: List[str] = []
-    if crit_high > 0:
-        delta_reasons.append(f"Có {crit_high} lỗi thật mức CRITICAL/HIGH")
+    if prev and crit_high > prev_ch:
+        delta_reasons.append(f"Phát hiện MỚI +{crit_high - prev_ch} lỗi CRITICAL/HIGH ({prev_ch}→{crit_high})")
     if prev and act_cnt > prev_act:
-        delta_reasons.append(f"Số lỗi thật tăng +{act_cnt - prev_act} ({prev_act}→{act_cnt})")
+        delta_reasons.append(f"Số phát hiện tăng +{act_cnt - prev_act} ({prev_act}→{act_cnt})")
     if prev_fp and prev_fp != fp:
         delta_reasons.append(f"Mã băm kho Skills thay đổi ({prev_fp}→{fp})")
 
