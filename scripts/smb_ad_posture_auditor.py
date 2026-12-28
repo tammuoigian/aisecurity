@@ -1,5 +1,5 @@
 """
-smb_ad_posture_auditor.py — AI Security Audit Platform v7.10.0
+smb_ad_posture_auditor.py — AI Security Audit Platform v14.0
 100% Defensive, Read-Only Windows / SMB / LDAP / Active Directory Posture Auditor.
 Safe enterprise alternative to offensive NetExec/CrackMapExec:
   - ZERO credential spraying, ZERO password guessing, ZERO account lockouts
@@ -94,7 +94,7 @@ def run_readonly_smb_ldap_posture(target: str, out_dir: Path) -> Dict[str, Any]:
             })
 
     md = [
-        f"# 🏛️ Kiểm Toán Phòng Thủ SMB / LDAP / RDP Chỉ-Đọc (`{target}` — v7.10.0)",
+        f"# 🏛️ Kiểm Toán Phòng Thủ SMB / LDAP / RDP Chỉ-Đọc (`{target}` — v14.0)",
         f"- **Thời điểm:** `{ts}` | **Chế độ:** `100% Read-Only (0 brute-force, 0 account lockout)`",
         f"- **Máy chủ có dịch vụ Windows/AD/SMB mở:** `{len(hosts)}` | **Tổng phát hiện:** **`{len(findings)}`**",
         "",

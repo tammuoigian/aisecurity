@@ -1,5 +1,5 @@
 """
-edge_cve_auditor.py — AI Security Audit Platform v7.7.0 (Pha 4)
+edge_cve_auditor.py — AI Security Audit Platform v14.0
 100% Defensive, Read-Only Auditor for:
   1. NGINX 2026 Critical CVEs (CVE-2026-121810, CVE-2026-42530, CVE-2026-118899 — version < 1.30.7/1.31.9 + HTTP/3 QUIC)
   2. IIS / ASP.NET 2026 Regression Checks (NemesIIS CVE-2026-142748 & IISBleed CVE-2026-145705 + w3wp.exe child shell + machineKey hygiene)
@@ -302,7 +302,7 @@ def scan_edge_and_infra(target_dir: Path, out_dir: Optional[Path] = None) -> Dic
         by_sev[f["severity"]] = by_sev.get(f["severity"], 0) + 1
 
     res = {
-        "schema_version": "aisec-edge-infra-v7.7",
+        "schema_version": "aisec-edge-infra-v14.0",
         "target_dir": str(target_dir),
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "summary": {"total_findings": len(findings), "by_severity": by_sev},
@@ -310,7 +310,7 @@ def scan_edge_and_infra(target_dir: Path, out_dir: Optional[Path] = None) -> Dic
     }
 
     md = [
-        "# 🛡️ Kiểm toán Hạ tầng Biên, Cơ sở dữ liệu & Sẵn sàng Chống Ransomware (v7.7.0)",
+        "# 🛡️ Kiểm toán Hạ tầng Biên, Cơ sở dữ liệu & Sẵn sàng Chống Ransomware (v14.0)",
         f"- **Phạm vi kiểm tra:** NGINX 2026 CVEs · IIS NemesIIS/IISBleed · Ransomware (VSS/SMB/DFIR) · Redis · MS SQL Server · PostgreSQL/MongoDB",
         f"- **Tổng phát hiện:** `{len(findings)}` (CRITICAL: `{by_sev['CRITICAL']}`, HIGH: `{by_sev['HIGH']}`, MEDIUM: `{by_sev['MEDIUM']}`)",
         "",
@@ -336,7 +336,7 @@ def scan_edge_and_infra(target_dir: Path, out_dir: Optional[Path] = None) -> Dic
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Edge CVE, Ransomware, Redis & MSSQL Defensive Auditor (v7.7.0)")
+    ap = argparse.ArgumentParser(description="Edge CVE, Ransomware, Redis & MSSQL Defensive Auditor (v14.0)")
     ap.add_argument("--dir", required=True, help="Report folder or target directory")
     ap.add_argument("--out-dir", default="", help="Output report folder (defaults to --dir)")
     args = ap.parse_args()

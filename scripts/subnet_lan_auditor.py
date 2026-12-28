@@ -1,5 +1,5 @@
 """
-subnet_lan_auditor.py — AI Security Audit Platform v7.8.0
+subnet_lan_auditor.py — AI Security Audit Platform v14.0
 Fast, 100% Read-Only LAN Subnet Auditor & Host/Port Drift Detector (default: 10.7.0.0/24).
 
 Designed for automated Tuesday & Saturday 23:00 scheduled scans with Telegram Delta Alerts:
@@ -175,7 +175,7 @@ def run_subnet_audit(
                 closed_ports.append({"ip": pip, "port": pt})
 
     result = {
-        "schema_version": "aisec-lan-subnet-v7.8",
+        "schema_version": "aisec-lan-subnet-v14.0",
         "cidr": str(net),
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "has_prev_baseline": has_baseline,
@@ -199,7 +199,7 @@ def run_subnet_audit(
     }
 
     md = [
-        f"# 🌐 Báo cáo Rà soát Dải Mạng LAN `{net}` & Phát hiện Port Drift (v7.8.0)",
+        f"# 🌐 Báo cáo Rà soát Dải Mạng LAN `{net}` & Phát hiện Port Drift (v14.0)",
         f"- **Thời điểm quét:** `{result['timestamp']}` | **Chế độ:** `100% Read-Only TCP Connect + Banner/TLS`",
         f"- **Tổng quan:** `{len(hosts)}` máy chủ đang hoạt động · `{result['summary']['total_open_ports']}` cổng mở · `{len(risky_exposures)}` cổng rủi ro cao (`SMB/RDP/DB/Redis/WinRM`)",
         f"- **Biến động so với kỳ trước (Drift):** `+{len(new_hosts)}` máy mới · `+{len(new_ports)}` cổng mới mở · `-{len(closed_ports)}` cổng đã đóng",
@@ -251,7 +251,7 @@ def run_subnet_audit(
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Read-Only LAN Subnet Auditor & Port Drift Detector (v7.8.0)")
+    ap = argparse.ArgumentParser(description="Read-Only LAN Subnet Auditor & Port Drift Detector (v14.0)")
     ap.add_argument("--cidr", default="10.7.0.0/24")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--baseline", default="")

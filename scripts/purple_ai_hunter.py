@@ -1,11 +1,11 @@
 """
-purple_ai_hunter.py — AI Security Audit Platform v6.0
+purple_ai_hunter.py — AI Security Audit Platform v14.0
 SentinelOne Purple AI — On-Premise Natural Language Threat Hunter & Investigation Notebook
 
 Allows security teams to ask natural-language hunting questions in Vietnamese or English
-across one or multiple saved audit report folders. Builds a compact, evidence-grounded
-context pack (CIS Scorecard, Storylines, Proof-Based DAST, CISA KEV, DFIR IOCs, SAST/Trivy)
-and queries local Ollama (VRAM-aware routing: fast=qwen3-vl:8b / deep=qwen3:30b-a3b).
+across one or multiple saved audit report folders (including Purple Team v14 runs and
+CISOfy/Lynis Hardening snapshots). Builds a compact, evidence-grounded context pack
+and queries local Ollama (VRAM-aware routing: fast=deepseek-v4-pro-9b-32k / qwen3-vl:8b).
 """
 import argparse
 import json
@@ -21,6 +21,33 @@ OLLAMA_DEFAULT = os.environ.get("OLLAMA_URL", "http://10.7.0.19:11434").rstrip("
 
 def _build_folder_digest(folder: Path) -> str:
     parts = [f"=== BÁO CÁO: {folder.name} ==="]
+
+    # 0. Purple Team / AI SecOps Full Audit summary (v14.0 + backward-compat v11.md)
+    for pf_name in ("00_Bao_Cao_Tong_Hop_AI_SecOps_v14.md", "00_Bao_Cao_Tong_Hop_AI_SecOps_v11.md"):
+        pf = folder / pf_name
+        if pf.exists():
+            ptxt = pf.read_text("utf-8", "ignore").strip()
+            if ptxt:
+                parts.append(f"- Purple Team / AI SecOps Summary ({pf_name}):\n{ptxt[:2800]}")
+            break
+
+    raw_ev = folder / "01_Raw_Evidence_6_Agents.json"
+    if raw_ev.exists():
+        try:
+            rv = json.loads(raw_ev.read_text("utf-8", "ignore"))
+            sc = rv.get("scorecard") or {}
+            inv = rv.get("invariants") or {}
+            a1 = ((rv.get("agents") or {}).get("a1_edge_waap") or {})
+            mut_open = [x.get("test") for x in (a1.get("mutation_details") or []) if not x.get("blocked")]
+            parts.append(
+                f"- Purple 6-Agent Telemetry: Scorecard={sc.get('total_score')}/100 ({sc.get('grade')}), "
+                f"Invariants={inv.get('passed')}/{inv.get('total')}, "
+                f"WAF Regression={a1.get('blocked')}/{a1.get('total')}, "
+                f"WAF Mutations={a1.get('dynamic_mutation_blocked')}/{a1.get('dynamic_mutation_total')} "
+                f"(OPEN: {', '.join(mut_open) if mut_open else 'None'})"
+            )
+        except Exception:
+            pass
 
     # 1. Storyline Dual-Graph summary if present
     sl_json = folder / "09_storyline_graph.json"
@@ -41,11 +68,22 @@ def _build_folder_digest(folder: Path) -> str:
         if hits:
             parts.append("- Proof-Based DAST [PROOF-VERIFIED]:\n  * " + "\n  * ".join(hits[:6]))
 
-    # 3. DFIR & Live System IOCs
+    # 3. DFIR, Lynis Hardening Index & Live System IOCs
     for fn in ("00_live_system_audit.md", "00_windows_live_audit.md"):
         p = folder / fn
         if p.exists():
             txt = p.read_text("utf-8", "ignore")
+            mh = re.search(r"\*\*Hardening Index\*\*\s*\|\s*\*\*(\d+\s*/\s*100)\*\*\s*\(([^|\n]+)\)", txt)
+            if mh:
+                mw = re.search(r"\*\*Warnings[^|]*\*\*\s*\|\s*\*\*(\d+)\*\*", txt)
+                ms = re.search(r"\*\*Suggestions[^|]*\*\*\s*\|\s*\*\*(\d+)\*\*", txt)
+                parts.append(
+                    f"- CISOfy/Lynis Hardening Index ({fn}): {mh.group(1)} ({mh.group(2).strip()}) | "
+                    f"Warnings={mw.group(1) if mw else 0}, Suggestions={ms.group(1) if ms else 0}"
+                )
+            warn_lines = [ln.strip() for ln in txt.splitlines() if ln.strip().startswith("- **[WARN") or ln.strip().startswith("- **[SUGG")]
+            if warn_lines:
+                parts.append("- Lynis Warnings/Suggestions:\n  " + "\n  ".join(warn_lines[:10]))
             iocs = sorted(set(re.findall(r"IOC_[A-Z0-9_]+|SSL_EXPIR[A-Z_]+|PermitRootLogin\s+yes", txt)))
             if iocs:
                 parts.append(f"- Live OS / DFIR Indicators ({fn}): {', '.join(iocs[:10])}")
@@ -113,14 +151,14 @@ def _build_folder_digest(folder: Path) -> str:
         except Exception:
             pass
 
-    # 9. Compact Evidence Pack summary (v7.5.0)
+    # 9. Compact Evidence Pack summary (v14.0)
     ep_file = folder / "10_evidence_pack.json"
     if ep_file.exists():
         try:
             ep = json.loads(ep_file.read_text("utf-8", "ignore"))
             comp = ep.get("compression", {})
             asvs = (ep.get("summary", {}) or {}).get("asvs_chapters_impacted", [])
-            parts.append(f"- Evidence Pack (v7.5): nén {comp.get('reduction_pct',0)}% | OWASP ASVS ảnh hưởng: {', '.join(asvs) or 'None'}")
+            parts.append(f"- Evidence Pack (v14.0): nén {comp.get('reduction_pct',0)}% | OWASP ASVS ảnh hưởng: {', '.join(asvs) or 'None'}")
         except Exception:
             pass
 
@@ -155,7 +193,7 @@ def run_purple_ai_hunt(
     question: str,
     reports_root: Path,
     folder_name: str = "",
-    model: str = "qwen3-vl:8b",
+    model: str = "deepseek-v4-pro-9b-32k:latest",
     ollama_url: str = OLLAMA_DEFAULT,
     max_folders: int = 5,
 ) -> dict:
@@ -223,7 +261,7 @@ def run_purple_ai_hunt(
         "keep_alive": 0,
         "options": {"temperature": 0.15, "num_ctx": 6144, "num_predict": 1400},
     }
-    if "qwen3" in model.lower():
+    if "qwen3" in model.lower() or "deepseek-r1" in model.lower():
         req_body["think"] = False
     payload = json.dumps(req_body).encode("utf-8")
     req = urllib.request.Request(
@@ -257,11 +295,11 @@ def run_purple_ai_hunt(
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Purple AI Natural Language Threat Hunter (v6.0)")
+    ap = argparse.ArgumentParser(description="Purple AI Natural Language Threat Hunter (v14.0)")
     ap.add_argument("--question", required=True)
     ap.add_argument("--reports-root", required=True)
     ap.add_argument("--folder", default="")
-    ap.add_argument("--model", default="qwen3-vl:8b")
+    ap.add_argument("--model", default="deepseek-v4-pro-9b-32k:latest")
     ap.add_argument("--ollama-url", default=OLLAMA_DEFAULT)
     args = ap.parse_args()
     res = run_purple_ai_hunt(args.question, Path(args.reports_root), args.folder, args.model, args.ollama_url)

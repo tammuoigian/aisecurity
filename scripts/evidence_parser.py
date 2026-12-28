@@ -1,5 +1,5 @@
 """
-evidence_parser.py — AI Security Audit Platform v7.5.0 (Pha 1)
+evidence_parser.py — AI Security Audit Platform v14.0
 PentestGPT-inspired Evidence Parser (3-Brain Pipeline: Parsing Module)
 
 Compresses raw multi-MB scanner outputs (Semgrep, Gitleaks, Trivy, Web Surface/Katana/Nuclei,
@@ -349,7 +349,7 @@ def parse_report_folder(folder: Path, write_artifact: bool = True) -> Dict[str, 
         sig["findings"].append(f)
 
     pack = {
-        "schema_version": "aisec-evidence-v7.5",
+        "schema_version": "aisec-evidence-v14.0",
         "folder": folder.name,
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "sources_scanned": sorted(set(sources_scanned)),

@@ -1,5 +1,5 @@
 """
-mail_security_audit.py — AI Security Audit Platform v7.0
+mail_security_audit.py — AI Security Audit Platform v14.0
 Read-Only Mail Server & Email Domain Security Auditor (100% Safe, Non-Destructive)
 
 Checks:
@@ -236,7 +236,7 @@ def run_mail_security_audit(target: str, out_md: Path = None) -> dict:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Read-Only Mail Server Security Auditor (v7.0)")
+    ap = argparse.ArgumentParser(description="Read-Only Mail Server Security Auditor (v14.0)")
     ap.add_argument("--domain", required=True)
     ap.add_argument("--out", default="")
     args = ap.parse_args()

@@ -1,5 +1,5 @@
 """
-velociraptor_bridge.py — AI Security Audit Platform v7.9.0
+velociraptor_bridge.py — AI Security Audit Platform v14.0
 Velociraptor (Go) DFIR & Live Threat Hunting Integration:
   1. Direct local/WSL2 VQL Threat Hunt (Zero-Agent, < 50MB RAM, 0 VRAM)
   2. Offline Collector Package Generator (Zero-Agent triage bundles for Windows/IIS & Linux servers)
@@ -178,7 +178,7 @@ def run_vql_hunt(
 
     elapsed = round(time.time() - t0, 1)
     md = [
-        f"# 🦖 Báo Cáo Velociraptor DFIR & Threat Hunting (Go — v7.9.0)",
+        f"# 🦖 Báo Cáo Velociraptor DFIR & Threat Hunting (Go — v14.0)",
         f"- **Thời điểm:** `{ts}` | **Bộ săn mối đe dọa:** `{title}` | **Thời lượng:** `{elapsed}s`",
         f"- **Chế độ thực thi:** `{'WSL2 Linux Binary' if use_wsl else 'Windows Native Go Binary'}` | **Tổng bản ghi DFIR:** `{total_rows}`",
         "",
@@ -223,7 +223,7 @@ def generate_offline_collector_script(target_os: str = "windows", server_url: st
     if target_os == "linux":
         script = (
             "#!/usr/bin/env bash\n"
-            "# Velociraptor Zero-Agent Linux DFIR Triage Collector (AI Security Audit v7.9.0)\n"
+            "# Velociraptor Zero-Agent Linux DFIR Triage Collector (AI Security Audit v14.0)\n"
             "set -e\n"
             "OUT_DIR=\"/tmp/velo_triage_$(hostname)_$(date +%Y%m%d_%H%M)\"\n"
             "mkdir -p \"$OUT_DIR\"\n"
@@ -242,7 +242,7 @@ def generate_offline_collector_script(target_os: str = "windows", server_url: st
             "note": f"Chạy trên máy Linux đích (đã có binary velociraptor-linux-amd64) rồi tải kết quả vào {server_url} để dựng Storyline Dual-Graph.",
         }
     script = (
-        "# Velociraptor Zero-Agent Windows DFIR Triage Collector (AI Security Audit v7.9.0)\n"
+        "# Velociraptor Zero-Agent Windows DFIR Triage Collector (AI Security Audit v14.0)\n"
         "$OutDir = \"$env:TEMP\\velo_triage_$($env:COMPUTERNAME)_$(Get-Date -Format 'yyyyMMdd_HHmm')\"\n"
         "New-Item -ItemType Directory -Force -Path $OutDir | Out-Null\n"
         "$Velo = '.\\velociraptor.exe'\n"

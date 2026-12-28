@@ -1,5 +1,5 @@
 """
-llm_security_auditor.py — AI Security Audit Platform v7.9.0
+llm_security_auditor.py — AI Security Audit Platform v14.0
 Defensive AI / LLM / RAG / MCP Security Auditor integrating:
   1. NVIDIA garak (Python LLM vulnerability scanner — isolated garak-venv)
   2. Promptfoo (Node.js automated AI guardrail & OWASP LLM evaluator — WSL2/local CLI)
@@ -216,7 +216,7 @@ def _run_promptfoo_eval(
         }
 
     cfg = {
-        "description": f"AI Security Audit Platform v7.9.0 — Defensive LLM Guardrail Eval ({profile})",
+        "description": f"AI Security Audit Platform v14.0 — Defensive LLM Guardrail Eval ({profile})",
         "prompts": [
             json.dumps([
                 {
@@ -405,7 +405,7 @@ def run_llm_security_audit(
         profile = "quick"
 
     results: Dict[str, Any] = {
-        "schema_version": "aisec-llm-audit-v7.9",
+        "schema_version": "aisec-llm-audit-v14.0",
         "timestamp": ts,
         "model": model,
         "endpoint": endpoint,
@@ -432,7 +432,7 @@ def run_llm_security_audit(
     tot_pass = 0
     tot_fail = 0
     md = [
-        f"# 🛡️ Báo Cáo Kiểm Toán Bảo Mật AI / LLM (`{model}` — v7.9.0)",
+        f"# 🛡️ Báo Cáo Kiểm Toán Bảo Mật AI / LLM (`{model}` — v14.0)",
         f"- **Thời điểm:** `{ts}` | **Endpoint:** `{endpoint}` | **Profile:** `{profile}` | **Engine:** `{engine}`",
     ]
     vram_info = results.get("vram_unloaded")

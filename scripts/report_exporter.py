@@ -317,16 +317,19 @@ def _gather_report_data(report_dir: Path):
     live_md_fp = report_dir / "00_live_system_audit.md"
     live_md_txt = live_md_fp.read_text(encoding="utf-8", errors="ignore") if live_md_fp.exists() else ""
     cis = enterprise_intel.compute_cis_scorecard(live_md_txt)
+    lynis = _parse_lynis_hardening(live_md_txt)
     attack_paths = enterprise_intel.detect_attack_paths(live_md_txt, sg_norm, gl, tr_items)
     delta = enterprise_intel.compute_scan_delta(report_dir.parent, report_dir)
     kev_count = sum(1 for x in tr_items if x.get("is_kev"))
 
     md_sections = []
     for fname, label in [
+        ("00_Bao_Cao_Tong_Hop_AI_SecOps_v14.md", "Báo Cáo Tổng Hợp AI SecOps & Purple Team (v14.0)"),
+        ("00_Bao_Cao_Tong_Hop_AI_SecOps_v11.md", "Báo Cáo Tổng Hợp AI SecOps & Purple Team"),
         ("05_ai_deep_audit_report.md", "Phân Tích Chuyên Sâu AI & Đề Xuất Khắc Phục"),
         ("06_patch_diff_audit.md", "Phân Tích So Sánh Bản Vá (Patch-Diff & Variant Analysis)"),
         ("07_web_surface_katana.md", "Khám Phá Bề Mặt Web & Nuclei Safe Scan"),
-        ("00_live_system_audit.md", "Hiện Trạng Hệ Thống & Kiểm Toán CIS / MITRE"),
+        ("00_live_system_audit.md", "Hiện Trạng Hệ Thống & Kiểm Toán CIS / Lynis / MITRE"),
     ]:
         fp = report_dir / fname
         if fp.exists():
@@ -346,6 +349,7 @@ def _gather_report_data(report_dir: Path):
         "trivy": tr_items,
         "md_sections": md_sections,
         "cis": cis,
+        "lynis": lynis,
         "attack_paths": attack_paths,
         "delta": delta,
         "kpi": {
@@ -360,7 +364,28 @@ def _gather_report_data(report_dir: Path):
             "kev_count": kev_count,
             "suppressed_fp_fixed": suppressed_count,
         },
-        "v7_ext": _gather_v7_extensions(report_dir, live_md_fp.read_text("utf-8", "ignore") if live_md_fp.exists() else ""),
+        "v7_ext": _gather_v7_extensions(report_dir, live_md_txt),
+    }
+
+
+def _parse_lynis_hardening(live_md: str) -> dict:
+    """Parse CISOfy/Lynis-style Hardening Index (0-100), Warnings & Suggestions from 00_live_system_audit.md."""
+    if not live_md:
+        return {"available": False}
+    m = re.search(r"\*\*Hardening Index\*\*\s*\|\s*\*\*(\d+)\s*/\s*100\*\*\s*\(([^|\n]+)\)", live_md)
+    if not m:
+        return {"available": False}
+    score = int(m.group(1))
+    grade = m.group(2).strip()
+    mw = re.search(r"\*\*Warnings[^|]*\*\*\s*\|\s*\*\*(\d+)\*\*", live_md)
+    ms = re.search(r"\*\*Suggestions[^|]*\*\*\s*\|\s*\*\*(\d+)\*\*", live_md)
+    return {
+        "available": True,
+        "score": score,
+        "grade": grade,
+        "warnings": int(mw.group(1)) if mw else 0,
+        "suggestions": int(ms.group(1)) if ms else 0,
+        "label": f"{score}/100 ({grade})",
     }
 
 def _gather_v7_extensions(report_dir: Path, live_md: str = "") -> dict:
@@ -451,10 +476,12 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
     # Sheet 1: Tong_Quan
     ws1 = wb.active
     ws1.title = "Tong_Quan"
-    ws1["A1"] = "BÁO CÁO KIỂM TOÁN BẢO MẬT ĐA TẦNG — AI SECURITY AUDIT v7.0"
+    ws1["A1"] = "BÁO CÁO KIỂM TOÁN BẢO MẬT ĐA TẦNG — AI SECURITY AUDIT v14.0"
     ws1["A1"].font = title_font
     ws1["A2"] = f"Đợt kiểm toán: {d['folder']}"
-    ws1["A3"] = f"Ngày xuất báo cáo: {d['generated_at']}"
+    ly = d.get("lynis") or {}
+    ly_txt = f" | Lynis Hardening Index: {ly['label']} (Warnings: {ly.get('warnings',0)}, Suggestions: {ly.get('suggestions',0)})" if ly.get("available") else ""
+    ws1["A3"] = f"Ngày xuất báo cáo: {d['generated_at']}{ly_txt}"
 
     ws1.append([])
     ws1.append(["Hạng mục kiểm toán", "Số lượng phát hiện", "Mức độ ưu tiên / Lộ trình xử lý"])
@@ -469,6 +496,12 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
         ("Lộ thông tin nhạy cảm / Secrets (Gitleaks)", d["kpi"]["secrets_total"], "P0 - Xoay vòng mật khẩu/key ngay & gỡ khỏi mã nguồn"),
         ("Lỗ hổng Thư viện & Cấu hình (Trivy Critical/High)", d["kpi"]["sca_crit_high"], "P1 - Nâng cấp gói thư viện / vá cấu hình"),
     ]
+    if ly.get("available"):
+        rows_summary.append((
+            "Điểm Cứng hóa Hệ thống (CISOfy/Lynis Hardening Index)",
+            f"{ly['score']}/100",
+            f"{ly['grade']} — {ly.get('warnings',0)} Warnings, {ly.get('suggestions',0)} Suggestions",
+        ))
     for r in rows_summary:
         ws1.append(list(r))
     for row in ws1.iter_rows(min_row=6, max_row=11):
@@ -476,6 +509,8 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
             row[1].fill = crit_fill if "P0" in str(row[2].value) else med_fill
         else:
             row[1].fill = grn_fill
+    if ly.get("available"):
+        ws1.cell(12, 2).fill = grn_fill if ly["score"] >= 80 else (med_fill if ly["score"] >= 50 else crit_fill)
     ws1.column_dimensions["A"].width = 48
     ws1.column_dimensions["B"].width = 22
     ws1.column_dimensions["C"].width = 50
@@ -639,7 +674,7 @@ def export_sarif_210(report_dir: Path, out_sarif: Path) -> Path:
             "tool": {
                 "driver": {
                     "name": "AI Security Audit Platform",
-                    "version": "7.6.0",
+                    "version": "14.0.0",
                     "informationUri": "https://github.com/tammuoigian/aisecurity",
                     "rules": list(rules_map.values()),
                 }
@@ -677,7 +712,7 @@ def _render_v7_pdf_section(v7: dict) -> str:
     if not rows:
         return ""
     return (
-        "<h2>4. Bề Mặt Web (DAST), OSINT/TLS Android, Mail Server, YARA &amp; DFIR Storyline (v7.0)</h2>"
+        "<h2>4. Bề Mặt Web (DAST), OSINT/TLS Android, Mail Server, YARA &amp; DFIR Storyline (v14.0)</h2>"
         "<table><thead><tr><th style='width:12%'>Mức độ</th><th style='width:18%'>Nguồn</th>"
         "<th style='width:38%'>Phát hiện / Bằng chứng</th><th style='width:32%'>Khuyến nghị &amp; Playbook</th></tr></thead>"
         f"<tbody>{''.join(rows)}</tbody></table>"
@@ -710,6 +745,14 @@ def export_pdf(report_dir: Path, out_pdf: Path) -> Path:
 
     cis = d["cis"]
     cis_label = f"{cis['score']}/100 (Hạng {cis['grade']})" if cis.get("available") else "N/A"
+    ly = d.get("lynis") or {}
+    lynis_sub = f" &nbsp;|&nbsp; Lynis Hardening Index: <b>{escape_html_safe(ly['label'])}</b>" if ly.get("available") else ""
+    kpi4_val = escape_html_safe(f"{ly['score']}/100") if ly.get("available") else cis_label
+    kpi4_lbl = (
+        f"Lynis Hardening · {ly.get('warnings',0)} Warn / {ly.get('suggestions',0)} Sugg"
+        if ly.get("available")
+        else f"CIS Score · {len(d['attack_paths'])} Attack Paths"
+    )
     cis_html = ""
     if cis.get("available"):
         c_rows = "".join(
@@ -767,14 +810,14 @@ pre {{ background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radi
 .page-break {{ page-break-before: always; }}
 </style></head><body>
 <div class="cover">
-  <h1>BÁO CÁO KIỂM TOÁN BẢO MẬT HỆ THỐNG (AI SECURITY AUDIT v7.6.0)</h1>
-  <div class="sub">Đợt kiểm toán: <b>{d['folder']}</b> &nbsp;|&nbsp; Ngày xuất: <b>{d['generated_at']}</b> &nbsp;|&nbsp; Điểm CIS: <b>{cis_label}</b>{delta_txt}</div>
+  <h1>BÁO CÁO KIỂM TOÁN BẢO MẬT HỆ THỐNG (AI SECURITY AUDIT v14.0)</h1>
+  <div class="sub">Đợt kiểm toán: <b>{d['folder']}</b> &nbsp;|&nbsp; Ngày xuất: <b>{d['generated_at']}</b> &nbsp;|&nbsp; Điểm CIS: <b>{cis_label}</b>{lynis_sub}{delta_txt}</div>
 </div>
 <div class="kpis">
   <div class="kpi"><div class="num red">{d['kpi']['sast_critical']} / {d['kpi']['sast_high']}</div><div class="lbl">SAST Critical / High</div></div>
   <div class="kpi"><div class="num yel">{d['kpi']['sast_medium']} / {d['kpi']['sast_low']}</div><div class="lbl">SAST Medium / Low</div></div>
   <div class="kpi"><div class="num red">{d['kpi']['secrets_total']} / {d['kpi']['kev_count']}</div><div class="lbl">Lộ Secret / CISA KEV CVE</div></div>
-  <div class="kpi"><div class="num org">{cis_label}</div><div class="lbl">CIS Score · {len(d['attack_paths'])} Attack Paths</div></div>
+  <div class="kpi"><div class="num org">{kpi4_val}</div><div class="lbl">{kpi4_lbl}</div></div>
 </div>
 <div class="plan-box">
   <b>Lộ Trình Khắc Phục Ưu Tiên (Remediation Roadmap):</b><br>

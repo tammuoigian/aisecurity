@@ -1,5 +1,5 @@
 """
-ai_supply_chain_auditor.py — AI Security Audit Platform v7.6.0 (Pha 2 — inspired by 0security agentconfig/modelscan/sbom)
+ai_supply_chain_auditor.py — AI Security Audit Platform v14.0 (inspired by 0security agentconfig/modelscan/sbom)
 100% Defensive Static Auditor (Zero Execution, Zero External Dependencies):
   1. AI Coding Agent Config Audit (.cursorrules, CLAUDE.md, AGENTS.md, .windsurfrules, copilot-instructions.md, .mcp.json)
      - Detects Invisible Unicode / BiDi Trojan Source characters (U+202E, U+2066..2069, Unicode Tag block U+E0001..E007F)
@@ -226,7 +226,7 @@ def scan_directory_ai_supply_chain(target_dir: Path, out_dir: Optional[Path] = N
         by_sev[f["severity"]] = by_sev.get(f["severity"], 0) + 1
 
     res = {
-        "schema_version": "aisec-ai-supply-v7.6",
+        "schema_version": "aisec-ai-supply-v14.0",
         "target_dir": str(target_dir),
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "files_scanned": files_scanned,
@@ -235,7 +235,7 @@ def scan_directory_ai_supply_chain(target_dir: Path, out_dir: Optional[Path] = N
     }
 
     md_lines = [
-        "# Báo cáo Kiểm toán AI Supply-Chain, Cấu hình Agent & Model Backdoor (v7.6.0)",
+        "# Báo cáo Kiểm toán AI Supply-Chain, Cấu hình Agent & Model Backdoor (v14.0)",
         f"- **Thư mục quét:** `{target_dir}`",
         f"- **Đã kiểm tra:** `{files_scanned['ai_configs']}` AI Config/MCP · `{files_scanned['models']}` Model File · `{files_scanned['manifests']}` Package Manifest",
         f"- **Tổng phát hiện:** `{len(findings)}` (CRITICAL: `{by_sev['CRITICAL']}`, HIGH: `{by_sev['HIGH']}`, MEDIUM: `{by_sev['MEDIUM']}`)",

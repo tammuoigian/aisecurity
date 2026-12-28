@@ -1,5 +1,5 @@
 """
-passive_har_auditor.py — AI Security Audit Platform v7.5.0 (Pha 2)
+passive_har_auditor.py — AI Security Audit Platform v14.0
 Yakit-inspired Passive Flow / HAR / Nginx JSON Access Log / OpenAPI Auditor
 
 0% Production Impact | 100% Defensive-Only | Zero Source-Code / Secret Leakage.
@@ -557,7 +557,7 @@ def run_passive_audit(
         by_sev[f["severity"]] = by_sev.get(f["severity"], 0) + 1
 
     result = {
-        "schema_version": "aisec-passive-v7.5",
+        "schema_version": "aisec-passive-v14.0",
         "target": target_name,
         "detected_format": detected_fmt,
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -572,7 +572,7 @@ def run_passive_audit(
     }
 
     md_lines = [
-        f"# Báo cáo Kiểm toán Thụ động (Passive Flow / HAR / Log Auditor — v7.5.0)",
+        f"# Báo cáo Kiểm toán Thụ động (Passive Flow / HAR / Log Auditor — v14.0)",
         f"- **Mục tiêu:** `{target_name}`",
         f"- **Định dạng đầu vào:** `{detected_fmt}` | **Tác động Production:** `0% (Passive Read-Only)`",
         f"- **Số luồng HTTP đã phân tích:** `{len(flows)}` | **Endpoint duy nhất:** `{len(unique_endpoints)}` | **OpenAPI khai báo:** `{len(declared_eps)}`",

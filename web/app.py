@@ -516,10 +516,10 @@ def _scheduler_loop():
                     base_f = WEB_DIR / f"lan_baseline_{re.sub(r'[^0-9a-zA-Z]+', '_', cidr)}.json"
                     def _run_lan(_cidr=cidr, _out=out_d, _bf=base_f, _tag=tag):
                         res = subnet_lan_auditor.run_subnet_audit(_cidr, _out, _bf)
-                        evidence_signer.sign_report_folder(_out, KEYS_DIR, signer="aisec-v7.8:scheduler")
+                        evidence_signer.sign_report_folder(_out, KEYS_DIR, signer="aisec-v14.0:scheduler")
                         sm = res["summary"]
                         msg = (
-                            f"<b>[AI Security Audit v7.8 — Lịch 23h T3/T7]</b>\n"
+                            f"<b>[AI Security Audit v14.0 — Lịch 23h T3/T7]</b>\n"
                             f"🌐 Dải mạng: <code>{_cidr}</code>\n"
                             f"• Máy hoạt động: <b>{sm['hosts_alive']}</b> | Tổng cổng mở: <b>{sm['total_open_ports']}</b>\n"
                             f"• Biến động (Drift): <b>+{sm['new_hosts_count']} máy mới</b>, <b>+{sm['new_ports_count']} cổng mới mở</b>\n"
@@ -545,7 +545,7 @@ def _scheduler_loop():
 
 threading.Thread(target=_scheduler_loop, daemon=True).start()
 
-app = FastAPI(title="AI Security Audit Platform v7.14.0")
+app = FastAPI(title="AI Security Audit Platform v14.0")
 
 LOGIN_HTML = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>AI Security Audit</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -1066,7 +1066,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <div style="grid-column:span 2"><label>Câu hỏi săn mối đe dọa (Tiếng Việt / Tiếng Anh)</label><input id="purpleQ" placeholder="VD: Tổng hợp mọi lỗ hổng CRITICAL/KEV đã xác thực và đề xuất 5 lệnh vá ưu tiên nhất?"></div>
         <div><label>Model AI &amp; Phạm vi</label>
           <div style="display:flex;gap:6px">
-            <select id="purpleModel" style="flex:1"><option value="qwen3-vl:8b">qwen3-vl:8b (Nhanh · 8GB VRAM)</option><option value="qwen3:30b-a3b">qwen3:30b-a3b (Sâu · MoE)</option><option value="deepseek-r1:14b">deepseek-r1:14b (Suy luận)</option></select>
+            <select id="purpleModel" style="flex:1"><option value="deepseek-v4-pro-9b-32k:latest">deepseek-v4-pro-9b-32k (100% GPU · 32K · Nhanh nhất)</option><option value="qwen3-vl:8b">qwen3-vl:8b (Nhanh · 8GB VRAM)</option><option value="qwen3:30b-a3b">qwen3:30b-a3b (Sâu · MoE)</option><option value="deepseek-r1:14b">deepseek-r1:14b (Suy luận)</option></select>
             <select id="purpleScope" style="width:130px"><option value="current">Báo cáo chọn</option><option value="all">5 BC gần nhất</option></select>
           </div>
         </div>
@@ -1140,7 +1140,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <h4>🔴 RED TEAM AGENT CLUSTER (Safe-Simulation 01:45 AM +07:00)</h4>
         <ul style="font-size:13px;line-height:1.8;margin:6px 0;">
           <li><b>1. Edge &amp; WAAP Evasion Agent:</b> Test ProxyHA, ModSecurity, Virtual Patch v2, AI Labyrinth, CrowdSec (rate-limit an toàn).</li>
-          <li><b>2. App, SAST &amp; Internal Recon Agent:</b> Quét APP-SSE, API, đối chiếu báo cáo SAST v7.14.0 &amp; ARTEX (:8787).</li>
+          <li><b>2. App, SAST &amp; Internal Recon Agent:</b> Quét APP-SSE, API, đối chiếu báo cáo SAST v14.0 &amp; ARTEX (:8787).</li>
           <li><b>3. Core Data &amp; Canary Bypass Agent:</b> Xác minh bẫy OpenCanary v3, chính sách SQL DLP 33205 &amp; TrueNAS ZFS Hold (Read-Only).</li>
         </ul>
       </div>
@@ -1437,17 +1437,17 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div class="notion-hint" data-hint-id="tab10">
       <div class="notion-hint-ico">🧭</div>
       <div class="notion-hint-body">
-        <div class="notion-hint-head" onclick="toggleHint('tab10')"><span class="notion-hint-title">Bản đồ Người mới, Chọn Model AI &amp; Bộ Kiểm chuẩn 9/9</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
+        <div class="notion-hint-head" onclick="toggleHint('tab10')"><span class="notion-hint-title">Bản đồ Người mới, Chọn Model AI &amp; Bộ Kiểm chuẩn 14/14</span><button type="button" class="notion-hint-toggle">Thu gọn ▾</button></div>
         <div class="notion-hint-content">
           <div><b>🎯 Dùng khi nào?</b> Lần đầu làm quen nền tảng, chọn nhanh quy trình theo nhu cầu thực tế, tra cứu Model AI phù hợp GPU/RAM hoặc tự kiểm định độ chính xác Zero-FP.</div>
-          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Chọn 1 tình huống bên dưới để nhảy thẳng tới đúng Tab → 2) Bấm <b>🧪 Chạy Kiểm chuẩn Hệ thống (9/9)</b> xác nhận <code>STRICT_0_LEAKS_VERIFIED_OK</code> → 3) Bật/tắt nút <b>💡 Gợi ý</b> trên Header tùy thói quen.</div>
+          <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Chọn 1 tình huống bên dưới để nhảy thẳng tới đúng Tab → 2) Bấm <b>🧪 Chạy Kiểm chuẩn Hệ thống (14/14)</b> xác nhận <code>STRICT_0_LEAKS_VERIFIED_OK</code> → 3) Bật/tắt nút <b>💡 Gợi ý</b> trên Header tùy thói quen.</div>
           <div class="notion-hint-tip"><b>💡 Mẹo:</b> Nếu đã ẩn khung Checklist 5 bước ở Tab 1, bấm <a href="#" onclick="showOnboardCard();jumpToTab('projects');return false">Mở lại Checklist 5 bước người mới</a> bất cứ lúc nào.</div>
         </div>
       </div>
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:10px 12px;background:#0f172a;border:1px solid #0284c7;border-radius:8px">
-        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v7.7.0 Calibration Labs — 14/14 Zero-FP &amp; STRICT_0_LEAKS)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm định tự động 14 động cơ: YARA, TLS Android, Mail, ARTEX Guardrails, RoE Gate, Evidence Parser, Passive HAR, Plugin Sandbox, OPPLAN, Hostile XSS/Excel, AI Supply-Chain/CBOM, Ed25519, ARTEX Bridge &amp; Edge/Ransomware/Redis/MSSQL.</span></div>
+        <div><b style="color:#38bdf8">🧪 Bộ Kiểm chuẩn Tự động (v14.0 Calibration Labs — 14/14 Zero-FP &amp; STRICT_0_LEAKS)</b><br><span style="font-size:12px;color:#94a3b8">Kiểm định tự động 14 động cơ: YARA, TLS Android, Mail, ARTEX Guardrails, RoE Gate, Evidence Parser, Passive HAR, Plugin Sandbox, OPPLAN, Hostile XSS/Excel, AI Supply-Chain/CBOM, Ed25519, ARTEX Bridge &amp; Edge/Ransomware/Redis/MSSQL.</span></div>
         <button class="btn btn-ai" onclick="runCalibration()">🧪 Chạy Kiểm chuẩn Hệ thống (14/14)</button>
       </div>
       <div id="calOut" class="hidden" style="margin-bottom:12px"></div>
@@ -1459,20 +1459,22 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <div class="role-card"><div><b>🌐 Soi Bề mặt Web / Mail / TLS Android</b><div style="font-size:12px;color:#94a3b8;margin-top:4px">Chạy Katana + Nuclei Safe + Nmap TLS, kiểm tra SPF/DKIM/DMARC &amp; chuỗi chứng chỉ Android.</div></div><button class="btn btn-ai" onclick="jumpToTab('katana')">Đi tới Tab 5 →</button></div>
         <div class="role-card"><div><b>🧩 Tự thêm Rule nóng không cần Restart</b><div style="font-size:12px;color:#94a3b8;margin-top:4px">Nạp rule YAML/Python riêng qua AST Sandbox, áp dụng ngay lập tức không gián đoạn cổng 2810.</div></div><button class="btn btn-gray" onclick="jumpToTab('plugins')">Đi tới Tab 9 →</button></div>
       </div>
-      <h2>1. Bản Đồ Toàn Bộ 10 Tab Trên Web Portal (`v7.5.1`)</h2>
+      <h2>1. Bản Đồ Toàn Bộ 12 Tab Trên Web Portal (v14.0)</h2>
       <table>
         <thead><tr><th style="width:18%">Tab</th><th style="width:26%">Chức năng chính</th><th>Cách thao tác nhanh &amp; Đầu ra</th></tr></thead>
         <tbody>
           <tr><td><b>1. Dự án &amp; Quét</b></td><td>Quản lý Dự án &amp; SAST/CVE/AI (22 Hệ sinh thái)</td><td>Bấm <code>+ Tạo dự án mới</code> (1-Line Push / Upload ZIP / Git / Agentless SSH để trống đường dẫn để tự dò) &rarr; bấm <b>Quét nhanh</b> (~30–60s) hoặc <b>Kiểm toán AI sâu</b>.</td></tr>
-          <tr><td><b>2. Kết nối &amp; Collector</b></td><td>Thu thập không cần SSH &amp; SSH Key <code>ed25519</code></td><td>Tải file <code>win_collector.ps1</code> / <code>linux_collector.sh</code> chạy chỉ-đọc trên máy đích &rarr; tự upload về cổng 2810 và tự quét.</td></tr>
+          <tr><td><b>2. Kết nối &amp; Collector</b></td><td>Thu thập 1-dòng chuẩn CISOfy/Lynis (0–100đ)</td><td>Chạy 1 dòng <code>win_collector.ps1</code> / <code>linux_collector.sh</code> chỉ-đọc trên máy đích &rarr; tự chấm Hardening Index, đẩy về cổng 2810 và chạy AI Audit.</td></tr>
           <tr><td><b>3. So sánh Bản vá</b></td><td>Patch-Diff &amp; Variant Analysis</td><td>Dán <code>git diff</code> trước khi merge PR để AI local săn lỗi hồi quy bảo mật (Security Regression) và biến thể tương tự.</td></tr>
           <tr><td><b>4. Tiến trình &amp; Log</b></td><td>Theo dõi Live Log, Resume &amp; Lịch quét</td><td>Theo dõi tiến độ <code>%</code>, dừng/tiếp tục/chạy lại job, cài lịch quét định kỳ và cảnh báo Telegram Delta Alert.</td></tr>
           <tr><td><b>5. Bề mặt Web</b></td><td>Outside-In, OSINT, TLS Android &amp; Mail Audit</td><td>Chạy Katana + httpx + Nuclei Safe (<code>10 req/s</code>) + Nmap TLS + Subfinder; kiểm tra SPF/DKIM/DMARC/DNSBL và TLS Cross-Chain Android.</td></tr>
-          <tr><td><b>6. Báo cáo &amp; Xuất file</b></td><td>CIS Scorecard, Purple AI, Storyline &amp; Xuất file</td><td>Xem báo cáo, dựng <b>Storyline Dual-Graph</b>, hỏi đáp <b>Purple AI Threat Hunter</b>, triage Zero-FP và xuất <b>PDF A4 / Excel 7 Sheet / SBOM CycloneDX</b>.</td></tr>
+          <tr><td><b>6. Báo cáo &amp; Xuất file</b></td><td>CIS/Lynis Scorecard, Purple AI, Storyline &amp; Xuất file</td><td>Xem báo cáo, dựng <b>Storyline Dual-Graph</b>, hỏi đáp <b>Purple AI Threat Hunter</b>, triage Zero-FP và xuất <b>PDF A4 / Excel 7 Sheet / SARIF 2.1.0 / SBOM CycloneDX</b>.</td></tr>
           <tr><td><b>7. ATT &amp; RoE Gate</b></td><td>Khóa phạm vi (Deny-Wins) &amp; OWASP ASVS ATT</td><td>Cấu hình Allowed/Denied IP/CIDR/Domain (Strict Mode) trong SQLite; tạo <b>Audit Task Tree</b> và đồng bộ tự động từ <b>Evidence Pack</b> (nén 60–90% token).</td></tr>
-          <tr><td><b>8. Passive HAR &amp; OPPLAN</b></td><td>Passive Auditor (0% tải) &amp; Đa-Agent OPPLAN</td><td>Nạp <code>.har</code> / Nginx JSON log / OpenAPI để quét 16+ rule thụ động (JWT/PII/Shadow API/Cookie/CORS/Stack Trace); chạy <b>OPPLAN</b> gắn 5 bộ <code>audit_skills/*.md</code>.</td></tr>
-          <tr><td><b>9. Plugin Store</b></td><td>Tải nóng Rule YAML / Sandboxed Python</td><td>Thêm, bật/tắt, xóa rule kiểm toán ngay trên Web UI (có <b>AST Sandbox</b> chặn <code>os/subprocess/eval/exec</code>), hiệu lực tức thì không cần restart 2810.</td></tr>
-          <tr><td><b>10. Hướng dẫn</b></td><td>Bản đồ Người mới, Model AI &amp; Calibration 9/9</td><td>Chọn nhanh tác vụ theo vai trò, tra cứu 6 Model AI theo GPU/RAM và chạy Calibration Suite xác nhận <code>STRICT_0_LEAKS_VERIFIED_OK</code>.</td></tr>
+          <tr><td><b>8. Passive HAR &amp; OPPLAN</b></td><td>Passive Auditor (0% tải) &amp; 11 Module Chuyên sâu</td><td>Nạp <code>.har</code> / Nginx JSON / OpenAPI, chạy <b>OPPLAN</b>, <b>AI Supply-Chain &amp; CBOM/PQC</b>, <b>LLM Guardrail</b>, <b>Velociraptor DFIR</b>, <b>MISP IOC</b>, <b>IR Case</b>, <b>SMB/AD</b>, <b>AI Labyrinth</b>, <b>The Stele</b>, <b>Web X-Ray</b> &amp; <b>NetAlertX</b>.</td></tr>
+          <tr><td><b>9. Plugin Store</b></td><td>Tải nóng 15 Rule YAML / Sandboxed Python</td><td>Thêm, bật/tắt, xóa rule kiểm toán ngay trên Web UI (có <b>AST Sandbox</b> chặn <code>os/subprocess/eval/exec</code>), hiệu lực tức thì không cần restart 2810.</td></tr>
+          <tr><td><b>10. Hướng dẫn</b></td><td>Kiến trúc v14.0, 5 Mindmap, SOP &amp; Calibration 14/14</td><td>Xem 5 sơ đồ Draw.io phóng to, hướng dẫn 1 phút theo tình huống, kiểm tra <b>OWASP AIVSS 13/13</b>, <b>AIDR-Lite v2</b> và <b>Calibration 14/14</b>.</td></tr>
+          <tr><td><b>11. NOC Monitor</b></td><td>Giám sát 24/7 (8 Prod · 10 Domain · 6 SOC · Kernel)</td><td>Theo dõi CPU/RAM/Disk/TCP, phiên bản Kernel &amp; cảnh báo quên reboot (&gt;7 ngày), hạn SSL 10 domain và sức khỏe 6 dịch vụ SOC trên <code>10.7.0.3</code>.</td></tr>
+          <tr><td><b>12. Purple Team</b></td><td>Điều phối 6 Agents Red/Blue &amp; Báo cáo 01:45 AM</td><td>Chạy kiểm thử phòng thủ an toàn 7 lớp, đối chiếu <b>27 Infra-Invariants</b>, sổ cái <b>Ed25519 Audit Ledger</b>, xuất báo cáo Tab 6 (<code>v14.md</code>) và gửi digest Telegram.</td></tr>
         </tbody>
       </table>
     </div>
@@ -1486,7 +1488,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       <table>
         <thead><tr><th>Model AI thực tế (Ollama Local)</th><th>Dung lượng</th><th>Cách chạy trên RTX 3050 (8GB) + 32GB RAM</th><th>Khuyến nghị sử dụng</th></tr></thead>
         <tbody>
-          <tr><td><code>deepseek-v4-pro-9b-32k:latest</code></td><td>6.0 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh · 32K ctx</td><td><b>Khuyến nghị mới (v7.8):</b> Cửa sổ ngữ cảnh 32K, đọc báo cáo dài &amp; code cực sâu trên 8 GB VRAM</td></tr>
+          <tr><td><code>deepseek-v4-pro-9b-32k:latest</code></td><td>6.0 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh · 32K ctx</td><td><b>Khuyến nghị mặc định (v14.0):</b> Cửa sổ ngữ cảnh 32K, đọc báo cáo dài &amp; code cực sâu trên 8 GB VRAM</td></tr>
           <tr><td><code>deepseek-v4-pro-9b:latest</code></td><td>6.0 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh</td><td>Bản tiêu chuẩn DeepSeek 9B tối ưu tốc độ trên GPU 8 GB</td></tr>
           <tr><td><code>qwen3-vl:8b</code></td><td>5.8 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh</td><td><b>Mặc định hằng ngày</b> cho Kiểm toán sâu, Purple AI &amp; Katana AI</td></tr>
           <tr><td><code>qwen2.5vl:7b</code></td><td>6.0 GB</td><td><b>100% GPU (VRAM)</b> — Rất nhanh</td><td>Model nhẹ dự phòng, phản hồi tức thì</td></tr>
@@ -1516,7 +1518,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <div class="notion-hint-content">
           <div><b>🎯 Dùng khi nào?</b> Bước chuẩn bị nên làm trước khi quét doanh nghiệp: khóa danh sách IP/Domain được phép (chặn quét nhầm) và dùng cây kiểm toán <b>ATT</b> <span class="hint-tip" tabindex="0" data-tip="Audit Task Tree (lấy cảm hứng từ PentestGPT): lưu trí nhớ dài hạn các hạng mục kiểm toán OWASP ASVS 4.0 đã PASS/FAIL/PENDING để không bỏ sót kiểm thử.">?</span> theo dõi tiến độ.</div>
           <div class="notion-hint-steps"><b>⚡ 3 bước nhanh:</b> 1) Nhập Domain/CIDR được phép (VD: <code>*.acefoods.vn, 10.7.0.0/24</code>) → bấm <b>Lưu Chính sách RoE</b> → 2) Bấm <b>+ Tạo ATT mới</b> ở khung dưới → 3) Chọn 1 đợt báo cáo đã quét rồi bấm <b>⚡ Đồng bộ từ Evidence Pack</b>.</div>
-          <div class="notion-hint-tip"><b>💡 Mẹo an toàn:</b> Bật <b>Strict Mode</b> <span class="hint-tip" tabindex="0" data-tip="Khi bật Strict Mode, mọi lệnh quét từ cả Web UI lẫn 20 MCP Tools sẽ bị từ chối (HTTP 403) nếu mục tiêu không nằm trong danh sách Allowed.">?</span> để khóa cứng phạm vi cho cả Web UI và AI Agent qua MCP.</div>
+          <div class="notion-hint-tip"><b>💡 Mẹo an toàn:</b> Bật <b>Strict Mode</b> <span class="hint-tip" tabindex="0" data-tip="Khi bật Strict Mode, mọi lệnh quét từ cả Web UI lẫn 50 MCP Tools sẽ bị từ chối (HTTP 403) nếu mục tiêu không nằm trong danh sách Allowed.">?</span> để khóa cứng phạm vi cho cả Web UI và AI Agent qua MCP.</div>
         </div>
       </div>
     </div>
@@ -1621,7 +1623,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>🔐 AI Supply-Chain (Agent Config / Pickle Backdoor) &amp; CBOM/PQC Readiness (`v7.6.0`)</h2>
+      <h2>🔐 AI Supply-Chain (Agent Config / Pickle Backdoor) &amp; CBOM/PQC Readiness (v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Quét tĩnh (0 thực thi) phát hiện ký tự Unicode BiDi ẩn trong <code>.cursorrules</code>/<code>CLAUDE.md</code>/<code>.mcp.json</code>, mã độc Pickle trong <code>.pkl</code>/<code>.pt</code>, <code>postinstall</code> độc hại, License Copyleft và kiểm kê mật mã Hậu lượng tử (CycloneDX CBOM + PQC Score 0–100).</p>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <select id="supProjSel" style="max-width:340px"></select>
@@ -1632,11 +1634,11 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>🛡️ Quét Lỗ Hổng AI / LLM &amp; Guardrail (NVIDIA garak + Promptfoo — v7.9.0)</h2>
+      <h2>🛡️ Quét Lỗ Hổng AI / LLM &amp; Guardrail (NVIDIA garak + Promptfoo — v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Kiểm toán phòng thủ các mô hình LLM / Chatbot / RAG / MCP nội bộ theo chuẩn <b>OWASP LLM Top 10</b> (Prompt Injection, System Prompt Leakage, PII Leak, Jailbreak) và <b>tự động xả 100% VRAM GPU</b> ngay khi quét xong. <span id="llmToolsBadge" style="color:#38bdf8"></span></p>
       <div class="row" style="margin-top:8px">
         <div><label>Model AI / LLM mục tiêu</label><input id="llmAuditModel" value="deepseek-v4-pro-9b-32k:latest" placeholder="VD: deepseek-v4-pro-9b-32k:latest"></div>
-        <div><label>Endpoint (Ollama / OpenAI-compatible)</label><input id="llmAuditEndpoint" value="http://127.0.0.1:11434" placeholder="http://127.0.0.1:11434"></div>
+        <div><label>Endpoint (Ollama / OpenAI-compatible)</label><input id="llmAuditEndpoint" value="http://10.7.0.19:11434" placeholder="http://10.7.0.19:11434"></div>
       </div>
       <div class="row" style="margin-top:8px">
         <div><label>Bộ công cụ (Engine)</label><select id="llmAuditEngine"><option value="promptfoo">Promptfoo (Nhanh — Guardrail RAG/MCP/OWASP)</option><option value="garak">NVIDIA garak (Quét sâu mô hình LLM)</option><option value="both">Cả hai (Promptfoo + NVIDIA garak)</option></select></div>
@@ -1649,10 +1651,10 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>🦖 Velociraptor DFIR &amp; Live Threat Hunting (Go — v7.9.0)</h2>
+      <h2>🦖 Velociraptor DFIR &amp; Live Threat Hunting (Go — v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Săn mối đe dọa thời gian thực bằng truy vấn <b>VQL chỉ-đọc</b> (Ransomware, Persistence, Deleted Binaries, Listening Ports) bằng binary Go siêu nhẹ (~50MB RAM, 0 VRAM) hoặc tạo gói <b>Offline Collector không cần cài Agent</b> cho máy chủ Windows/IIS &amp; Linux. <span id="veloToolsBadge" style="color:#38bdf8"></span></p>
       <div class="row" style="margin-top:8px">
-        <div><label>Bộ săn mối đe dọa VQL (Read-Only)</label><select id="veloPackSel"><option value="win_ransomware_persistence">Windows Ransomware &amp; Persistence Triage (Native Go)</option><option value="linux_dfir_triage">Linux DFIR Triage (Deleted Binaries, Sockets, Cron — WSL2)</option></select></div>
+        <div><label>Bộ săn mối đe dọa VQL (Read-Only)</label><select id="veloPackSel"><option value="win_ransomware_persistence">Windows Ransomware &amp; Persistence Triage (Native Go)</option><option value="linux_dfir_triage">Linux DFIR Triage (Deleted Binaries, Sockets, Cron — Native Linux)</option></select></div>
         <div><label>Truy vấn VQL tùy chỉnh (tùy chọn — chỉ SELECT/LET)</label><input id="veloCustomVql" placeholder="VD: SELECT Pid, Name, CommandLine FROM pslist() LIMIT 20"></div>
       </div>
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
@@ -1664,7 +1666,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>🌐 Threat Intelligence &amp; MISP IOC Connector (SQLite Nhẹ — v7.10.0)</h2>
+      <h2>🌐 Threat Intelligence &amp; MISP IOC Connector (SQLite Nhẹ — v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Đồng bộ kho IOC quốc tế (<b>Abuse.ch Feodo C2</b>, <b>URLhaus</b>, <b>CISA KEV</b> + tùy chọn <b>MISP REST API</b>) vào SQLite (tốn 0MB RAM thêm) và đối chiếu tức thì với bất kỳ báo cáo nào trên <code>2810</code>. <span id="mispStatsBadge" style="color:#38bdf8"></span></p>
       <div class="row" style="margin-top:8px">
         <div><label>MISP Server URL (tùy chọn)</label><input id="mispUrl" placeholder="VD: https://misp.internal (để trống nếu chỉ dùng feed mở)"></div>
@@ -1678,7 +1680,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>🐝 Quản Lý Sự Cố (IR Case Manager) &amp; TheHive 5 Webhook (v7.10.0)</h2>
+      <h2>🐝 Quản Lý Sự Cố (IR Case Manager) &amp; TheHive 5 Webhook (v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Theo dõi vòng đời sự cố (<code>Open → Investigating → Contained → Closed</code>) ngay trên SQLite (không tốn 8–12GB RAM của cụm Cassandra/ES) và xuất chuẩn <b>TheHive 5 Alert Webhook</b> (<code>/api/v1/alert</code>) bất cứ lúc nào.</p>
       <div class="row" style="margin-top:8px">
         <div><label>Tiêu đề sự cố mới</label><input id="irTitle" placeholder="VD: Lệch cấu hình Virtual Patch trên 10.7.0.5"></div>
@@ -1696,7 +1698,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>🏛️ Kiểm Toán Phòng Thủ SMB / LDAP / Active Directory Chỉ-Đọc (PingCastle — v7.10.0)</h2>
+      <h2>🏛️ Kiểm Toán Phòng Thủ SMB / LDAP / Active Directory Chỉ-Đọc (PingCastle — v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Thay thế an toàn 100% cho NetExec trên mạng Production: <b>0 brute-force, 0 khóa tài khoản AD</b> — kiểm tra chỉ-đọc SMBv1, SMB Signing (chống NTLM Relay), LDAP 389 vs LDAPS 636, RDP và nạp báo cáo XML từ <b>PingCastle</b>.</p>
       <div class="row" style="margin-top:8px">
         <div><label>IP hoặc dải mạng LAN cần kiểm tra SMB/LDAP chỉ-đọc</label><input id="smbTarget" value="10.7.0.0/24"></div>
@@ -1713,7 +1715,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>🌀 AI Labyrinth — Mê Cung Đánh Lừa Bot &amp; AI Scraper (Nginx + CrowdSec — v7.11.0)</h2>
+      <h2>🌀 AI Labyrinth — Mê Cung Đánh Lừa Bot &amp; AI Scraper (Nginx + CrowdSec — v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Học tinh hoa từ <b>Cloudflare AI Labyrinth</b>: sinh sẵn bộ mê cung HTML tĩnh (<code>noindex, nofollow</code>, 0 tốn GPU/CPU trên Production) + Snippet <b>Nginx Tarpit</b> (<code>limit_rate 2k;</code>) + Kịch bản <b>CrowdSec Zero-FP Auto-Ban</b> cho <code>10.7.0.5</code> &amp; <code>10.7.0.21</code>.</p>
       <div class="row" style="margin-top:8px">
         <div><label>Đường dẫn Mê cung (Prefix)</label><input id="labPrefix" value="/_archive-ref"></div>
@@ -1730,21 +1732,21 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>🏛️ Bộ Nhớ Xuyên Phiên "The Stele" (Fact-Intent Graph) &amp; Auto-Route 12 Defensive Skills (v7.12.0)</h2>
-      <p style="color:#94a3b8;font-size:13px;margin-top:0">Học tinh hoa kiến trúc 3 tầng (<code>Title → Summary → Evidence</code>) của <b>nvwabase</b> + cơ chế nạp kỹ năng tiến trình (<b>Progressive Skill Loading</b>): nhớ xuyên phiên mọi sự thật đã xác minh về từng máy chủ (tiết kiệm 60–80% token LLM trên GPU 8GB) và tự động chọn đúng 1–3 skill phòng thủ phù hợp nhất. <span id="steleStatsBadge" style="color:#38bdf8"></span></p>
+      <h2>🏛️ Bộ Nhớ Xuyên Phiên "The Stele" (Fact-Intent Graph) &amp; Auto-Route 17 Defensive Playbooks (v14.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Học tinh hoa kiến trúc 3 tầng (<code>Title → Summary → Evidence</code>) của <b>nvwabase</b> + cơ chế nạp kỹ năng tiến trình (<b>Progressive Skill Loading</b>): nhớ xuyên phiên mọi sự thật đã xác minh về từng máy chủ (tiết kiệm 60–80% token LLM trên GPU 8GB) và tự động chọn đúng 1–3 playbook phòng thủ phù hợp nhất. <span id="steleStatsBadge" style="color:#38bdf8"></span></p>
       <div class="row" style="margin-top:8px">
         <div><label>Lọc ký ức theo máy chủ / mục tiêu (tùy chọn)</label><input id="steleTargetFilter" placeholder="VD: 10.7.0.5, 10.7.0.21, proxyha (để trống = tất cả)"></div>
         <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
           <button class="btn btn-primary" onclick="loadSteleUI()">🔍 Đọc The Stele (L1/L2)</button>
           <button class="btn btn-ai" onclick="ingestSteleReportUI()">🔄 Chắt lọc Facts từ Báo cáo đang chọn</button>
-          <button class="btn btn-muted" onclick="autoRouteSkillsUI()">🧠 Auto-Route Skills (Dự án đang chọn)</button>
+          <button class="btn btn-muted" onclick="autoRouteSkillsUI()">🧠 Auto-Route Playbooks (Dự án đang chọn)</button>
         </div>
       </div>
       <div id="steleResult" class="md" style="margin-top:12px"></div>
     </div>
 
     <div class="card">
-      <h2>🩻 Web X-Ray Toàn Cảnh (<code>web-check</code>) &amp; 🩹 Sinh Bản Vá Phòng Thủ (<code>Strix</code> — v7.13.0)</h2>
+      <h2>🩻 Web X-Ray Toàn Cảnh (<code>web-check</code>) &amp; 🩹 Sinh Bản Vá Phòng Thủ (<code>Strix</code> — v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Kiểm tra thụ động 3–5 giây toàn bộ bề mặt URL (TLS, Headers Grade A+→F, Cookies, SRI, Mixed Content, DNS CAA/DNSSEC/SPF/DMARC, <code>robots.txt</code>, <code>security.txt</code>) và tự động sinh <b>Unified Diff Bản Vá Phòng Thủ</b> sẵn sàng áp dụng.</p>
       <div class="row" style="margin-top:8px">
         <div><label>URL mục tiêu cần chụp X-Ray</label><input id="xrayUrl" value="https://pdf.acefoods.vn" placeholder="VD: https://pdf.acefoods.vn"></div>
@@ -1757,7 +1759,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>📡 Giám Sát Mạng Nội Bộ &amp; Thiết Bị Lạ (NetAlertX-Style MAC/ARP/Topology — v7.14.0)</h2>
+      <h2>📡 Giám Sát Mạng Nội Bộ &amp; Thiết Bị Lạ (NetAlertX-Style MAC/ARP/Topology — v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Học tinh hoa <b>NetAlertX</b> trên SQLite (0MB RAM Docker thêm): nhận diện <b>MAC + Hãng OUI</b>, báo động tức thì <b>Thiết bị lạ (Rogue MAC)</b>, <b>Đổi MAC / ARP Spoofing</b>, <b>Máy chủ trọng yếu mất kết nối (DOWN)</b> và vẽ sơ đồ mạng Mermaid.</p>
       <div class="row" style="margin-top:8px">
         <div><label>Dải mạng LAN cần giám sát MAC/ARP</label><input id="naCidr" value="10.7.0.0/24"></div>
@@ -1770,7 +1772,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>⚡ Chuyển Đổi 1-Click GPU: Local RTX 3050 ↔ Google Colab Pro+ (Auto-Failover — v7.14.0)</h2>
+      <h2>⚡ Chuyển Đổi 1-Click GPU: Local RTX 3050 ↔ Google Colab Pro+ (Auto-Failover — v14.0)</h2>
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Chuyển mạch linh hoạt giữa <b>RTX 3050 8GB nội bộ (0đ)</b> và <b>Google Colab Pro+ GPU (L4 24GB / A100 40–80GB)</b> qua HTTPS + Bearer Token. Tự động chuyển về RTX 3050 nội bộ nếu Colab hết phiên. <span id="gpuProvBadge" style="color:#38bdf8"></span></p>
       <div class="row" style="margin-top:8px">
         <div><label>Chế độ GPU đang kích hoạt</label><select id="gpuMode"><option value="local">Local RTX 3050 8GB (0đ — Quét hàng ngày)</option><option value="colab_pro_plus">Remote Google Colab Pro+ (L4 / A100 — Quét sâu 32B–70B)</option></select></div>
@@ -2888,7 +2890,7 @@ async function loadV79ToolsStatus(){
 
 async function runLlmSecurityAuditUI(){
   const model = (document.getElementById('llmAuditModel')||{}).value?.trim() || 'deepseek-v4-pro-9b-32k:latest';
-  const endpoint = (document.getElementById('llmAuditEndpoint')||{}).value?.trim() || 'http://127.0.0.1:11434';
+  const endpoint = (document.getElementById('llmAuditEndpoint')||{}).value?.trim() || 'http://10.7.0.19:11434';
   const engine = (document.getElementById('llmAuditEngine')||{}).value || 'promptfoo';
   const profile = (document.getElementById('llmAuditProfile')||{}).value || 'quick';
   document.getElementById('llmAuditResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang chạy kiểm toán AI/LLM ('+engine+' / '+profile+') và sẽ tự động xả 100% VRAM khi xong...</p>';
@@ -3375,17 +3377,17 @@ const NH_CATALOG = [
   {match: el => el.matches('.nav button') && /'att'/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'7. ATT & RoE Gate', tag:'Deny-Wins · ASVS', tone:'amber', desc:'Khóa phạm vi IP/Domain/CIDR được phép quét (chống quét nhầm) và theo dõi cây kiểm toán OWASP ASVS 4.0 (ATT).', tip:'Nên cấu hình RoE trước khi quét hệ thống doanh nghiệp.'},
   {match: el => el.matches('.nav button') && /'passive'/.test(el.getAttribute('onclick')||''), ico:'🌊', title:'8. Passive HAR & OPPLAN', tag:'0% Tải Production', tone:'green', desc:'Phân tích thụ động file .har (Chrome F12), Nginx JSON log, OpenAPI (16+ rule) và điều phối đa-agent OPPLAN.', tip:'An toàn tuyệt đối cho ERP / hệ thống Production nhạy cảm.'},
   {match: el => el.matches('.nav button') && /'plugins'/.test(el.getAttribute('onclick')||''), ico:'🧩', title:'9. Plugin Store', tag:'Hot-Reload', tone:'purple', desc:'Tải nóng rule kiểm toán YAML hoặc Python (có AST Sandbox) ngay trên Web UI mà không cần restart cổng 2810.', tip:'Có hiệu lực ngay lập tức cho lần chạy Passive tiếp theo.'},
-  {match: el => el.matches('.nav button') && /'guide'/.test(el.getAttribute('onclick')||''), ico:'🧭', title:'10. Hướng dẫn', tag:'Onboarding · QA 9/9', tone:'blue', desc:'Bản đồ chọn nhanh theo tình huống cho người mới, bảng tư vấn 6 Model AI theo GPU/RAM và Bộ Kiểm chuẩn 9/9.', tip:'Chạy kiểm chuẩn 9/9 để xác nhận STRICT_0_LEAKS_VERIFIED_OK.'},
+  {match: el => el.matches('.nav button') && /'guide'/.test(el.getAttribute('onclick')||''), ico:'🧭', title:'10. Hướng dẫn', tag:'Onboarding · QA 14/14', tone:'blue', desc:'Bản đồ chọn nhanh theo tình huống, 5 sơ đồ Mindmap v14.0, bảng tư vấn 8 Model AI theo GPU/RAM và Bộ Kiểm chuẩn 14/14.', tip:'Chạy kiểm chuẩn 14/14 để xác nhận STRICT_0_LEAKS_VERIFIED_OK.'},
 
   // Header Controls
-  {match: el => el.id === 'hintGlobalBtn', ico:'💡', title:'Bật / Tắt Gợi ý kiểu Notion', tag:'Tùy chọn cá nhân', tone:'blue', desc:'Bật hoặc ẩn toàn bộ khung Callout, Checklist người mới và Hover Hint trên cả 10 Tab.', tip:'Trạng thái được lưu tự động trên trình duyệt của bạn.'},
-  {match: el => el.id === 'gpuPill', ico:'🎮', title:'Trạng thái GPU VRAM trực tiếp', tag:'Ollama Local', tone:'green', desc:'Hiển thị mức sử dụng GPU/VRAM thực tế của máy chủ 10.7.0.19 khi chạy model AI cục bộ.', tip:'Mọi tác vụ AI v7.6.1 đều tự động trả 100% VRAM ngay khi chạy xong (keep_alive=0).'},
+  {match: el => el.id === 'hintGlobalBtn', ico:'💡', title:'Bật / Tắt Gợi ý kiểu Notion', tag:'Tùy chọn cá nhân', tone:'blue', desc:'Bật hoặc ẩn toàn bộ khung Callout, Checklist người mới và Hover Hint trên cả 12 Tab.', tip:'Trạng thái được lưu tự động trên trình duyệt của bạn.'},
+  {match: el => el.id === 'gpuPill', ico:'🎮', title:'Trạng thái GPU VRAM trực tiếp', tag:'Ollama Local', tone:'green', desc:'Hiển thị mức sử dụng GPU/VRAM thực tế của máy chủ 10.7.0.19 khi chạy model AI cục bộ.', tip:'Mọi tác vụ AI v14.0 đều tự động trả 100% VRAM ngay khi chạy xong (keep_alive=0).'},
   {match: el => el.id === 'unloadVramBtn', ico:'🧹', title:'Giải phóng 100% GPU VRAM ngay lập tức', tag:'keep_alive=0', tone:'green', desc:'Gửi lệnh keep_alive=0 tới Ollama để gỡ ngay toàn bộ model đang nằm trong VRAM, nhường 100% GPU cho hệ thống khác.', tip:'Hữu ích khi cần dùng GPU ngay cho DipPlay Studio / AI Vocal Studio.'},
 
   // Tab 1 Buttons (Static + Dynamic Project Rows)
   {match: el => /openProjectModal|Tạo dự án mới/.test((el.getAttribute('onclick')||'') + el.textContent), ico:'➕', title:'Tạo dự án / Máy chủ mới', tag:'Bước 1', tone:'blue', desc:'Hỗ trợ 5 cách nạp nguồn: 1-Line Local Push (<3s), Upload ZIP, Git Clone, Thư mục Local và Agentless SSH.', tip:'Với Agentless SSH, để trống ô đường dẫn để tự dò toàn bộ OS/DB/Code.'},
   {match: el => /triggerScan\([^)]*'quick'/.test(el.getAttribute('onclick')||''), ico:'⚡', title:'Quét nhanh (Không dùng AI)', tag:'~30–60 giây', tone:'blue', desc:'Chạy Gitleaks (lộ bí mật) + Trivy (CVE App/OS + SBOM) + Semgrep (22 hệ sinh thái) + YARA Webshell + Storyline.', tip:'Khuyên chạy bước này trước để có bức tranh tổng quan tức thì.'},
-  {match: el => /openScanModal\(/.test(el.getAttribute('onclick')||''), ico:'🧠', title:'Kiểm toán AI sâu (3-Agent)', tag:'100% Local Ollama', tone:'purple', desc:'Mở hộp thoại chọn Model AI để chạy đầy đủ 14 Playbook săn lỗ hổng logic/0-day và Critic phản biện lọc báo động giả.', tip:'Chọn qwen3-vl:8b (nhanh, 100% GPU) + deepseek-r1:14b (Critic).'},
+  {match: el => /openScanModal\(/.test(el.getAttribute('onclick')||''), ico:'🧠', title:'Kiểm toán AI sâu (3-Agent)', tag:'100% Local Ollama', tone:'purple', desc:'Mở hộp thoại chọn Model AI để chạy đầy đủ 17 Playbook săn lỗ hổng logic/0-day và Critic phản biện lọc báo động giả.', tip:'Chọn deepseek-v4-pro-9b-32k hoặc qwen3-vl:8b (100% GPU) + deepseek-r1:14b (Critic).'},
   {match: el => /testSsh\(/.test(el.getAttribute('onclick')||''), ico:'🔑', title:'Kiểm tra kết nối SSH chỉ-đọc', tag:'Agentless', tone:'green', desc:'Xác minh máy chủ Audit có thể đăng nhập SSH vào máy đích bằng Key ed25519 hoặc mật khẩu đã cấu hình hay không.', tip:'Chạy trước khi bấm Quét để đảm bảo không lỗi xác thực.'},
 
   // Tab 2 Buttons
@@ -3411,17 +3413,17 @@ const NH_CATALOG = [
   {match: el => /exportReport\('sarif'\)/.test(el.getAttribute('onclick')||''), ico:'📋', title:'Xuất chuẩn SARIF 2.1.0', tag:'GitHub / GitLab CI', tone:'blue', desc:'Xuất toàn bộ phát hiện theo chuẩn quốc tế SARIF 2.1.0 để nạp trực tiếp vào GitHub Code Scanning, GitLab, Azure DevOps hoặc VS Code.', tip:'Kết hợp với API /api/ci/gate để chặn merge PR tự động.'},
   {match: el => /signAndVerifyReport\(/.test(el.getAttribute('onclick')||''), ico:'🔏', title:'Ký số & Xác minh Ed25519', tag:'ISO 27001 · Tamper-Proof', tone:'green', desc:'Ký chữ ký số Ed25519 lên SHA-256 của mọi tệp trong đợt báo cáo và kiểm tra toàn vẹn (phát hiện mọi chỉnh sửa dù chỉ 1 byte).', tip:'Dùng khi cần bàn giao hồ sơ kiểm toán chống giả mạo.'},
   {match: el => /syncArtexToReport\(/.test(el.getAttribute('onclick')||''), ico:'🔗', title:'Đồng bộ Findings từ ARTEX (:8787)', tag:'[ARTEX-VERIFIED]', tone:'purple', desc:'Kéo các phát hiện đã xác minh động từ /opt/artex vào đợt báo cáo hiện tại để nối 4 tầng Storyline Dual-Graph & OWASP ASVS ATT.', tip:'Chỉ đọc (Read-Only), tự động che giấu mật khẩu/token.'},
-  {match: el => /runEdgeInfraAuditOnReport\(/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'Kiểm toán Edge, Ransomware, Redis & MSSQL', tag:'0% Tải · v7.7', tone:'amber', desc:'Phân tích Nginx HTTP/3 2026, hồi quy IIS NemesIIS/IISBleed, sẵn sàng Ransomware (VSS/SMB/DFIR), Redis (redis.conf), MS SQL Server (xp_cmdshell) và PostgreSQL/MongoDB.', tip:'Tự động đồng bộ vào Storyline Dual-Graph & Purple AI.'},
+  {match: el => /runEdgeInfraAuditOnReport\(/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'Kiểm toán Edge, Ransomware, Redis & MSSQL', tag:'0% Tải · v14.0', tone:'amber', desc:'Phân tích Nginx HTTP/3 2026, hồi quy IIS NemesIIS/IISBleed, sẵn sàng Ransomware (VSS/SMB/DFIR), Redis (redis.conf), MS SQL Server (xp_cmdshell) và PostgreSQL/MongoDB.', tip:'Tự động đồng bộ vào Storyline Dual-Graph & Purple AI.'},
   {match: el => /updateThreatIntelUI\(/.test(el.getAttribute('onclick')||''), ico:'🔄', title:'Cập nhật Threat Intel (KEV/Trivy/Nuclei)', tag:'1-Click Update', tone:'blue', desc:'Cập nhật đồng bộ danh mục CISA KEV, Trivy CVE DB và Nuclei Templates để luôn bắt kịp các CVE mới nhất vừa công bố.', tip:'Nên bấm trước các đợt quét lớn hoặc để lịch 23:00 T3/T7 tự chạy.'},
-  {match: el => /runAiSupplyAuditUI\(/.test(el.getAttribute('onclick')||''), ico:'🤖', title:'Quét AI Supply-Chain & Model', tag:'0 Thực thi · v7.6', tone:'purple', desc:'Quét .cursorrules / CLAUDE.md / .mcp.json tìm Unicode BiDi ẩn & Prompt Injection, kiểm tra tĩnh Pickle backdoor (.pkl/.pt), postinstall độc hại và License GPL/AGPL.', tip:'An toàn tuyệt đối vì chỉ phân tích opcode tĩnh, không load model.'},
-  {match: el => /runCbomPqcAuditUI\(/.test(el.getAttribute('onclick')||''), ico:'🔐', title:'Kiểm kê CBOM & Điểm PQC', tag:'Hậu lượng tử · v7.6', tone:'blue', desc:'Kiểm kê toàn bộ thuật toán mật mã trong mã nguồn & cấu hình (MD5/SHA1/DES/TLS1.0 vs AES-256-GCM/TLS1.3/ML-KEM) và chấm điểm PQC 0–100.', tip:'Xuất sẵn file 08c_cbom_pqc.json theo chuẩn CycloneDX 1.6.'},
+  {match: el => /runAiSupplyAuditUI\(/.test(el.getAttribute('onclick')||''), ico:'🤖', title:'Quét AI Supply-Chain & Model', tag:'0 Thực thi · v14.0', tone:'purple', desc:'Quét .cursorrules / CLAUDE.md / .mcp.json tìm Unicode BiDi ẩn & Prompt Injection, kiểm tra tĩnh Pickle backdoor (.pkl/.pt), postinstall độc hại và License GPL/AGPL.', tip:'An toàn tuyệt đối vì chỉ phân tích opcode tĩnh, không load model.'},
+  {match: el => /runCbomPqcAuditUI\(/.test(el.getAttribute('onclick')||''), ico:'🔐', title:'Kiểm kê CBOM & Điểm PQC', tag:'Hậu lượng tử · v14.0', tone:'blue', desc:'Kiểm kê toàn bộ thuật toán mật mã trong mã nguồn & cấu hình (MD5/SHA1/DES/TLS1.0 vs AES-256-GCM/TLS1.3/ML-KEM) và chấm điểm PQC 0–100.', tip:'Xuất sẵn file 08c_cbom_pqc.json theo chuẩn CycloneDX 1.6.'},
   {match: el => /buildStorylineGraph\(/.test(el.getAttribute('onclick')||''), ico:'🕸️', title:'Dựng Storyline Dual-Graph', tag:'Cross-Layer', tone:'purple', desc:'Tự động nối chuỗi rủi ro từ Mã nguồn (SAST) → API thực tế (Passive HAR) → Cổng mở/CVE Hạ tầng kèm Playbook cô lập.', tip:'Giúp thấy ngay lỗ hổng nào thực sự tạo thành chuỗi tấn công.'},
   {match: el => /runAgenticVerify\(/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'AI Verify (Zero-FP Critic)', tag:'7-Question Gate', tone:'purple', desc:'Đọc ngữ cảnh ±22 dòng quanh từng cảnh báo SAST để tự phản biện và xác nhận [CONFIRMED] hay cảnh báo giả.', tip:'Giảm tối đa nhiễu trước khi gửi báo cáo cho đội lập trình.'},
   {match: el => /buildDfirTimeline\(/.test(el.getAttribute('onclick')||''), ico:'🔬', title:'DFIR Super-Timeline', tag:'Điều tra sự cố', tone:'blue', desc:'Tổng hợp dòng thời gian sự kiện hệ thống, lịch sử shell, tiến trình nghi vấn và IOC phát hiện trên máy chủ.', tip:'Dùng khi cần điều tra dấu hiệu bất thường trên Linux/Windows.'},
   {match: el => /runPurpleHunt\(/.test(el.getAttribute('onclick')||''), ico:'🟣', title:'Purple AI Threat Hunter', tag:'Hỏi-Đáp TV/EN', tone:'purple', desc:'Đặt câu hỏi bằng tiếng Việt/Anh trên 1 hoặc 5 báo cáo gần nhất — AI trả lời bám sát bằng chứng thực tế.', tip:'Thử bấm 1 trong 3 nút "Gợi ý" ngay bên cạnh để xem mẫu.'},
 
   // Tab 7 (ATT & RoE) Buttons
-  {match: el => /saveRoePolicy\(/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'Lưu Chính sách RoE (SQLite)', tag:'Deny-Wins', tone:'amber', desc:'Lưu danh sách mục tiêu Allowed/Denied và chế độ Strict Mode vào CSDL SQLite. Áp dụng ngay cho cả Web UI và 20 MCP Tools.', tip:'Hỗ trợ wildcard (*.acefoods.vn) và dải mạng CIDR (10.7.0.0/24).'},
+  {match: el => /saveRoePolicy\(/.test(el.getAttribute('onclick')||''), ico:'🛡️', title:'Lưu Chính sách RoE (SQLite)', tag:'Deny-Wins', tone:'amber', desc:'Lưu danh sách mục tiêu Allowed/Denied và chế độ Strict Mode vào CSDL SQLite. Áp dụng ngay cho cả Web UI và 50 MCP Tools.', tip:'Hỗ trợ wildcard (*.acefoods.vn) và dải mạng CIDR (10.7.0.0/24).'},
   {match: el => /createAttTree\(/.test(el.getAttribute('onclick')||''), ico:'🌳', title:'Tạo Audit Task Tree (OWASP ASVS)', tag:'Trí nhớ kiểm toán', tone:'green', desc:'Khởi tạo cây kiểm toán 14 chương chuẩn OWASP ASVS 4.0 (29 hạng mục) để theo dõi tỷ lệ độ phủ % xuyên suốt đợt audit.', tip:'Sau khi tạo, bấm "Đồng bộ từ Evidence Pack" để tự điền PASS/FAIL.'},
   {match: el => /syncSelectedAtt\(/.test(el.getAttribute('onclick')||''), ico:'⚡', title:'Đồng bộ ATT từ Evidence Pack', tag:'Nén 60–90% Token', tone:'purple', desc:'Chạy Evidence Parser nén toàn bộ log Semgrep/Trivy/Gitleaks/Passive/Mail của báo cáo và tự động cập nhật trạng thái ATT.', tip:'Giúp biết chính xác hạng mục OWASP ASVS nào đã đạt hay còn thiếu.'},
 
@@ -4940,7 +4942,7 @@ async def api_purple_ai_hunt(request: Request):
     if not question:
         raise HTTPException(400, "Missing question")
     folder = (body.get("folder") or "").strip()
-    model = (body.get("model") or "qwen3-vl:8b").strip()
+    model = (body.get("model") or "deepseek-v4-pro-9b-32k:latest").strip()
     try:
         ollama_url = os.environ.get("OLLAMA_URL", "http://10.7.0.19:11434").rstrip("/")
         res = await asyncio.to_thread(purple_ai_hunter.run_purple_ai_hunt, question, REPORTS_ROOT, folder, model, ollama_url)
@@ -4968,7 +4970,7 @@ async def api_agentic_verify(folder: str, request: Request):
         body = await request.json()
     except Exception:
         pass
-    model = (body.get("model") or "qwen3-vl:8b").strip()
+    model = (body.get("model") or "deepseek-v4-pro-9b-32k:latest").strip()
     max_f = max(1, min(12, int(body.get("max_findings") or 6)))
     return agentic_verifier.verify_report_folder(d, model=model, max_findings=max_f)
 
@@ -5274,7 +5276,7 @@ def api_sign_report(folder: str, request: Request):
     d = (REPORTS_ROOT / folder).resolve()
     if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
         raise HTTPException(404, "Report folder not found")
-    return evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v7.6:{actor}")
+    return evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
 
 
 @app.get("/api/reports/{folder}/verify-signature")
@@ -5421,13 +5423,13 @@ async def api_subnet_scan(request: Request):
     out_d = REPORTS_ROOT / tag
     base_f = WEB_DIR / f"lan_baseline_{re.sub(r'[^0-9a-zA-Z]+', '_', cidr)}.json"
     res = await asyncio.to_thread(subnet_lan_auditor.run_subnet_audit, cidr, out_d, base_f)
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.8:{actor}")
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["report_folder"] = tag
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     if body.get("notify_telegram"):
         sm = res["summary"]
         send_telegram_msg(
-            f"<b>[AI Security Audit v7.9 — Rà soát LAN]</b>\n"
+            f"<b>[AI Security Audit v14.0 — Rà soát LAN]</b>\n"
             f"🌐 Dải: <code>{cidr}</code> | Máy sống: <b>{sm['hosts_alive']}</b> | Cổng mở: <b>{sm['total_open_ports']}</b>\n"
             f"• Drift: <b>+{sm['new_hosts_count']} máy mới</b>, <b>+{sm['new_ports_count']} cổng mới</b> | Cổng nhạy cảm: <b>{sm['risky_exposures_count']}</b>"
         )
@@ -5456,7 +5458,7 @@ async def api_llm_audit_run(request: Request):
     tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_llmaudit_{re.sub(r'[^a-zA-Z0-9._-]+', '_', model)[:28]}"
     out_d = REPORTS_ROOT / tag
     res = await asyncio.to_thread(llm_security_auditor.run_llm_security_audit, model, endpoint, engine, profile, out_d)
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.9:{actor}")
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["report_folder"] = tag
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     return res
@@ -5481,7 +5483,7 @@ async def api_velociraptor_hunt(request: Request):
     res = await asyncio.to_thread(velociraptor_bridge.run_vql_hunt, pack_id, custom_vql, target_os, out_d)
     if not res.get("ok"):
         raise HTTPException(400, res.get("error", "Velociraptor VQL hunt failed"))
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.9:{actor}")
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["report_folder"] = tag
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     return res
@@ -5492,7 +5494,7 @@ async def api_velociraptor_offline_collector(request: Request):
     require_auth(request)
     body = await request.json()
     target_os = (body.get("target_os") or "windows").strip()
-    return velociraptor_bridge.generate_offline_collector_script(target_os, server_url="http://10.7.0.19:2810")
+    return velociraptor_bridge.generate_offline_collector_script(target_os, server_url="http://10.7.0.3:2810")
 
 
 # =============================================================================
@@ -5527,10 +5529,10 @@ async def api_misp_match(request: Request):
     if not folder or not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
         raise HTTPException(404, "Report folder not found")
     res = await asyncio.to_thread(threat_intel_misp.match_report_folder_iocs, d, DB_PATH)
-    evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v7.10:{actor}")
+    evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     if res.get("matches_count", 0) > 0:
-        send_telegram_msg(f"<b>[AI Security Audit v7.10 — MISP/IOC Match]</b>\n🚨 Phát hiện <b>{res['matches_count']}</b> IOC khớp trên <code>{folder}</code>!")
+        send_telegram_msg(f"<b>[AI Security Audit v14.0 — MISP/IOC Match]</b>\n🚨 Phát hiện <b>{res['matches_count']}</b> IOC khớp trên <code>{folder}</code>!")
     return res
 
 
@@ -5601,231 +5603,9 @@ async def api_smb_ad_posture_scan(request: Request):
     res = await asyncio.to_thread(smb_ad_posture_auditor.run_readonly_smb_ldap_posture, target, out_d)
     if not res.get("ok"):
         raise HTTPException(400, res.get("error", "SMB/AD posture scan failed"))
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.10:{actor}")
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     return res
-
-
-# =============================================================================
-# v7.11.0 APIs — AI Labyrinth (Active Cyber Deception for Nginx + CrowdSec)
-# =============================================================================
-
-@app.post("/api/ai-labyrinth/generate")
-async def api_ai_labyrinth_generate(request: Request):
-    """Generate a production-safe AI Labyrinth static HTML maze + Nginx tarpit + CrowdSec Zero-FP Auto-Ban pack."""
-    actor = require_auth(request)
-    body = await request.json()
-    maze_prefix = (body.get("maze_prefix") or "/_archive-ref").strip()
-    page_count = int(body.get("page_count") or 32)
-    tarpit_rate = (body.get("tarpit_rate") or "2k").strip()
-    ban_duration = (body.get("ban_duration") or "24h").strip()
-    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_ai_labyrinth_pack"
-    out_d = REPORTS_ROOT / tag
-    res = await asyncio.to_thread(
-        ai_labyrinth.generate_labyrinth_bundle,
-        out_d,
-        maze_prefix,
-        page_count,
-        tarpit_rate,
-        ban_duration,
-    )
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.11:{actor}")
-    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
-    return res
-
-
-@app.get("/api/ai-labyrinth/download/{folder}")
-def api_ai_labyrinth_download(folder: str, request: Request):
-    require_auth(request)
-    zpath = (REPORTS_ROOT / folder / "ai_labyrinth_pack.zip").resolve()
-    if not str(zpath).startswith(str(REPORTS_ROOT.resolve())) or not zpath.exists():
-        raise HTTPException(404, "AI Labyrinth bundle not found")
-    return FileResponse(str(zpath), media_type="application/zip", filename="ai_labyrinth_pack.zip")
-
-
-# =============================================================================
-# v7.12.0 APIs — "The Stele" 3-Layer Fact-Intent Memory & Auto-Route Skills
-# =============================================================================
-
-@app.get("/api/stele/recall")
-def api_stele_recall(request: Request, target: str = "", max_facts: int = 40):
-    require_auth(request)
-    return stele_memory.recall_stele(DB_PATH, target=target, max_facts=max_facts)
-
-
-@app.post("/api/stele/fact")
-async def api_stele_upsert_fact(request: Request):
-    require_auth(request)
-    body = await request.json()
-    target = (body.get("target") or "").strip()
-    title = (body.get("layer1_title") or body.get("title") or "").strip()
-    summary = (body.get("layer2_summary") or body.get("summary") or "").strip()
-    if not target or not title:
-        raise HTTPException(400, "Missing target or layer1_title")
-    return stele_memory.upsert_fact(
-        DB_PATH,
-        target=target,
-        layer1_title=title,
-        layer2_summary=summary or title,
-        layer3_evidence=body.get("layer3_evidence", ""),
-        category=body.get("category", "infra"),
-        status=body.get("status", "VERIFIED"),
-        confidence=float(body.get("confidence", 0.95)),
-        source_report=body.get("source_report", ""),
-        fact_key=body.get("fact_key", ""),
-    )
-
-
-@app.post("/api/stele/intent")
-async def api_stele_upsert_intent(request: Request):
-    require_auth(request)
-    body = await request.json()
-    target = (body.get("target") or "").strip()
-    title = (body.get("title") or "").strip()
-    if not target or not title:
-        raise HTTPException(400, "Missing target or title")
-    return stele_memory.upsert_intent(
-        DB_PATH,
-        target=target,
-        title=title,
-        priority=body.get("priority", "P1"),
-        status=body.get("status", "OPEN"),
-        linked_fact_id=body.get("linked_fact_id", ""),
-        notes=body.get("notes", ""),
-        intent_key=body.get("intent_key", ""),
-    )
-
-
-@app.post("/api/stele/ingest")
-async def api_stele_ingest(request: Request):
-    require_auth(request)
-    body = await request.json()
-    folder = (body.get("folder") or "").strip()
-    d = (REPORTS_ROOT / folder).resolve()
-    if not folder or not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
-        raise HTTPException(404, "Report folder not found")
-    return await asyncio.to_thread(stele_memory.auto_ingest_report_folder, DB_PATH, d)
-
-
-@app.post("/api/skills/auto-route")
-async def api_skills_auto_route(request: Request):
-    require_auth(request)
-    body = await request.json()
-    pid = (body.get("project_id") or "").strip()
-    hint = (body.get("hint_text") or "").strip()
-    max_skills = int(body.get("max_skills") or 3)
-    target_path = None
-    if pid:
-        proj = next((p for p in load_projects() if p["id"] == pid), None)
-        if proj and proj.get("path"):
-            target_path = Path(proj["path"])
-    return await asyncio.to_thread(skill_router.auto_route_skills, AUDIT_SKILLS_DIR, target_path, hint, max_skills)
-
-
-# =============================================================================
-# v7.13.0 APIs — Web X-Ray (web-check) & Defensive Patch Diff Generator (Strix)
-# =============================================================================
-
-@app.post("/api/web-xray")
-async def api_web_xray(request: Request):
-    """Run fast passive Web X-Ray audit (TLS, Headers A+-F, Cookies, SRI, Mixed Content, DNS CAA/DNSSEC) + auto-ingest into The Stele."""
-    actor = require_auth(request)
-    body = await request.json()
-    url = (body.get("url") or "").strip()
-    connect_ip = (body.get("connect_ip") or "").strip()
-    if not url:
-        raise HTTPException(400, "Missing url")
-    host_slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", url.replace("https://", "").replace("http://", ""))[:32]
-    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_xray_{host_slug}"
-    out_d = REPORTS_ROOT / tag
-    res = await asyncio.to_thread(web_xray_auditor.run_web_xray_audit, url, out_d, connect_ip)
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.13:{actor}")
-    stele_memory.upsert_fact(
-        DB_PATH,
-        target=res.get("host") or url,
-        layer1_title=f"Web X-Ray Headers: {res.get('header_score')}/100 (Grade {res.get('header_grade')})",
-        layer2_summary=f"URL {url}: HTTP {res.get('http_status')}, thiếu {len(res.get('missing_headers') or [])} headers ({', '.join(res.get('missing_headers') or [])}), SRI thiếu={len(res.get('ext_scripts_no_sri') or [])}, CAA={bool((res.get('dns') or {}).get('caa'))}.",
-        layer3_evidence=f"{tag}/18_web_xray_report.md",
-        category="web_xray",
-        source_report=tag,
-        fact_key=f"web_xray_{res.get('host', host_slug)}",
-    )
-    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
-    return res
-
-
-@app.post("/api/reports/{folder}/defensive-patches")
-async def api_report_defensive_patches(folder: str, request: Request):
-    """Generate reviewable Unified Diff defensive remediation patches from verified findings in `folder`."""
-    actor = require_auth(request)
-    d = (REPORTS_ROOT / folder).resolve()
-    if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
-        raise HTTPException(404, "Report folder not found")
-    res = await asyncio.to_thread(defensive_patch_generator.generate_defensive_patches, d)
-    evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v7.13:{actor}")
-    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
-    return res
-
-
-# =============================================================================
-# v7.14.0 APIs — NetAlertX LAN MAC/ARP Inventory & Colab Pro+ GPU Switcher
-# =============================================================================
-
-@app.get("/api/netalert/assets")
-def api_netalert_assets(request: Request, subnet: str = ""):
-    require_auth(request)
-    return netalert_lan_inventory.list_assets(DB_PATH, subnet=subnet)
-
-
-@app.post("/api/netalert/scan")
-async def api_netalert_scan(request: Request):
-    actor = require_auth(request)
-    body = await request.json()
-    cidr = (body.get("cidr") or "10.7.0.0/24").strip()
-    enforce_roe_guard(cidr, "web_surface", actor, "netalert_lan_scan")
-    tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_netalert_{re.sub(r'[^0-9a-zA-Z]+', '_', cidr)}"
-    out_d = REPORTS_ROOT / tag
-    res = await asyncio.to_thread(netalert_lan_inventory.scan_subnet_inventory, DB_PATH, cidr, out_d)
-    if not res.get("ok"):
-        raise HTTPException(400, res.get("error", "NetAlert scan failed"))
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.14:{actor}")
-    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
-    if body.get("notify_telegram") and res.get("alerts"):
-        lines = [f"<b>[AI Security Audit v7.14 — NetAlertX LAN Alert]</b>", f"📡 Dải: <code>{cidr}</code>"]
-        for al in res["alerts"][:5]:
-            lines.append(f"• <b>[{al['severity']}]</b> {al['detail']}")
-        send_telegram_msg("\n".join(lines))
-    return res
-
-
-@app.patch("/api/netalert/assets")
-async def api_netalert_update_asset(request: Request):
-    require_auth(request)
-    body = await request.json()
-    mac = (body.get("mac") or "").strip()
-    if not mac:
-        raise HTTPException(400, "Missing mac")
-    return netalert_lan_inventory.update_asset_policy(
-        DB_PATH,
-        mac=mac,
-        trust_status=body.get("trust_status", ""),
-        is_critical=body.get("is_critical"),
-        label=body.get("label", ""),
-    )
-
-
-@app.get("/api/gpu-provider/status")
-async def api_gpu_provider_status(request: Request):
-    require_auth(request)
-    return await asyncio.to_thread(remote_gpu_switcher.resolve_effective_gpu, GPU_CFG_FILE)
-
-
-@app.post("/api/gpu-provider/config")
-async def api_gpu_provider_config(request: Request):
-    require_auth(request)
-    body = await request.json()
-    remote_gpu_switcher.save_gpu_config(GPU_CFG_FILE, body)
-    return await asyncio.to_thread(remote_gpu_switcher.resolve_effective_gpu, GPU_CFG_FILE)
 
 
 @app.post("/api/smb-ad-posture/import-pingcastle")
@@ -5840,13 +5620,13 @@ async def api_smb_ad_import_pingcastle(request: Request):
     res = await asyncio.to_thread(smb_ad_posture_auditor.parse_pingcastle_xml, xml_text, out_d)
     if not res.get("ok"):
         raise HTTPException(400, res.get("error", "PingCastle XML parse failed"))
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.10:{actor}")
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     return res
 
 
 # =============================================================================
-# v7.11.0 APIs — AI Labyrinth (Active Cyber Deception for Nginx + CrowdSec)
+# v14.0 APIs — AI Labyrinth (Active Cyber Deception for Nginx + CrowdSec)
 # =============================================================================
 
 @app.post("/api/ai-labyrinth/generate")
@@ -5868,7 +5648,7 @@ async def api_ai_labyrinth_generate(request: Request):
         tarpit_rate,
         ban_duration,
     )
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.11:{actor}")
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     return res
 
@@ -5883,7 +5663,7 @@ def api_ai_labyrinth_download(folder: str, request: Request):
 
 
 # =============================================================================
-# v7.12.0 APIs — "The Stele" 3-Layer Fact-Intent Memory & Auto-Route Skills
+# v14.0 APIs — "The Stele" 3-Layer Fact-Intent Memory & Auto-Route Playbooks
 # =============================================================================
 
 @app.get("/api/stele/recall")
@@ -5962,7 +5742,7 @@ async def api_skills_auto_route(request: Request):
 
 
 # =============================================================================
-# v7.13.0 APIs — Web X-Ray (web-check) & Defensive Patch Diff Generator (Strix)
+# v14.0 APIs — Web X-Ray (web-check) & Defensive Patch Diff Generator (Strix)
 # =============================================================================
 
 @app.post("/api/web-xray")
@@ -5978,7 +5758,7 @@ async def api_web_xray(request: Request):
     tag = f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_xray_{host_slug}"
     out_d = REPORTS_ROOT / tag
     res = await asyncio.to_thread(web_xray_auditor.run_web_xray_audit, url, out_d, connect_ip)
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.13:{actor}")
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     stele_memory.upsert_fact(
         DB_PATH,
         target=res.get("host") or url,
@@ -6001,13 +5781,13 @@ async def api_report_defensive_patches(folder: str, request: Request):
     if not str(d).startswith(str(REPORTS_ROOT.resolve())) or not d.exists():
         raise HTTPException(404, "Report folder not found")
     res = await asyncio.to_thread(defensive_patch_generator.generate_defensive_patches, d)
-    evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v7.13:{actor}")
+    evidence_signer.sign_report_folder(d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     return res
 
 
 # =============================================================================
-# v7.14.0 APIs — NetAlertX LAN MAC/ARP Inventory & Colab Pro+ GPU Switcher
+# v14.0 APIs — NetAlertX LAN MAC/ARP Inventory & Colab Pro+ GPU Switcher
 # =============================================================================
 
 @app.get("/api/netalert/assets")
@@ -6027,10 +5807,10 @@ async def api_netalert_scan(request: Request):
     res = await asyncio.to_thread(netalert_lan_inventory.scan_subnet_inventory, DB_PATH, cidr, out_d)
     if not res.get("ok"):
         raise HTTPException(400, res.get("error", "NetAlert scan failed"))
-    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v7.14:{actor}")
+    evidence_signer.sign_report_folder(out_d, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     if body.get("notify_telegram") and res.get("alerts"):
-        lines = [f"<b>[AI Security Audit v7.14 — NetAlertX LAN Alert]</b>", f"📡 Dải: <code>{cidr}</code>"]
+        lines = [f"<b>[AI Security Audit v14.0 — NetAlertX LAN Alert]</b>", f"📡 Dải: <code>{cidr}</code>"]
         for al in res["alerts"][:5]:
             lines.append(f"• <b>[{al['severity']}]</b> {al['detail']}")
         send_telegram_msg("\n".join(lines))

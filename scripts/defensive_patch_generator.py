@@ -1,5 +1,5 @@
 """
-defensive_patch_generator.py — AI Security Audit Platform v7.13.0
+defensive_patch_generator.py — AI Security Audit Platform v14.0
 1-Click Defensive Patch & Unified Diff Generator (inspired by Strix's Auto-Remediation workflow).
 Reads verified findings from any 2810 report folder (Web X-Ray, CIS Linux, Nginx, Edge/Infra)
 and outputs clean, reviewable defensive hardening patches + `.diff` file (100% defensive).
@@ -113,7 +113,7 @@ def generate_defensive_patches(report_dir: Path) -> Dict[str, Any]:
             pass
 
     md = [
-        f"# 🩹 Bộ Bản Vá Phòng Thủ Tự Động (Defensive Patch Diff — `{report_dir.name}` · v7.13.0)",
+        f"# 🩹 Bộ Bản Vá Phòng Thủ Tự Động (Defensive Patch Diff — `{report_dir.name}` · v14.0)",
         f"- **Thời điểm tạo:** `{ts}` | **Tổng số bản vá đề xuất:** **`{len(patches)}`**",
         "- *Mọi bản vá đều ở dạng chỉ-đề-xuất (Human-in-the-Loop): kiểm tra kỹ trước khi áp dụng lên Production.*",
         "",

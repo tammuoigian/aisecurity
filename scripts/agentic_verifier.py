@@ -1,5 +1,5 @@
 """
-agentic_verifier.py — AI Security Audit Platform v6.0
+agentic_verifier.py — AI Security Audit Platform v14.0
 ARTEX Defensive Planner-Worker + Autonomy-with-Brakes (100% Read-Only, VRAM-Aware)
 
 Architecture:
@@ -265,7 +265,7 @@ def verify_report_folder(
 
 
 def main():
-    ap = argparse.ArgumentParser(description="ARTEX Defensive Read-Only AI Verifier (v6.0)")
+    ap = argparse.ArgumentParser(description="ARTEX Defensive Read-Only AI Verifier (v14.0)")
     ap.add_argument("--folder", required=True)
     ap.add_argument("--model", default="qwen3-vl:8b")
     ap.add_argument("--max-findings", type=int, default=6)

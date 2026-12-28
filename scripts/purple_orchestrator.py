@@ -487,10 +487,10 @@ async def run_purple_cycle(
             f"- **Katana crawl `demo.acefoods.vn`:** `{easm_data.get('katana_demo_endpoints_count', 0)}` endpoints",
             f"- **Nuclei Critical/High CVEs:** `{easm_data.get('nuclei_high_crit_count', 0)}`",
             "",
-            "## 5. Chi tiết 25 Luật Bất biến Hạ tầng (Infra-Invariants)",
+            f"## 5. Chi tiết {invariants['total']} Luật Bất biến Hạ tầng (Infra-Invariants)",
             *[f"- [{'PASS' if c['ok'] else 'FAIL'}] **{c['id']}** ({c['group']}): {c['name']} — `{c['evidence']}`" for c in invariants["checks"]],
         ]
-        (rep_dir / "00_Bao_Cao_Tong_Hop_AI_SecOps_v11.md").write_text("\n".join(md_lines), encoding="utf-8")
+        (rep_dir / "00_Bao_Cao_Tong_Hop_AI_SecOps_v14.md").write_text("\n".join(md_lines), encoding="utf-8")
         (rep_dir / "01_Raw_Evidence_6_Agents.json").write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
         (rep_dir / "02_Infra_Invariants_25.json").write_text(json.dumps(invariants, indent=2, ensure_ascii=False), encoding="utf-8")
         if easm_data:

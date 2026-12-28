@@ -1,5 +1,5 @@
 """
-opplan_orchestrator.py — AI Security Audit Platform v7.5.0 (Pha 3)
+opplan_orchestrator.py — AI Security Audit Platform v14.0
 Decepticon-inspired OPPLAN Contract & Multi-Agent Defensive Orchestrator
 
 Coordinates defensive audit agents under an explicit OPPLAN contract:
@@ -226,7 +226,7 @@ def run_opplan(
     }
 
     md_lines = [
-        f"# Hợp đồng Điều phối Kiểm toán Đa-Agent (OPPLAN `{opplan_id}` — v7.5.0)",
+        f"# Hợp đồng Điều phối Kiểm toán Đa-Agent (OPPLAN `{opplan_id}` — v14.0)",
         f"- **Mục tiêu (Objective):** {objective}",
         f"- **Đối tượng (Target):** `{target}` | **Thư mục báo cáo:** `{out_dir.name}`",
         f"- **RoE Policy Gate:** `{roe_res['decision']}` — {roe_res['reason']}",

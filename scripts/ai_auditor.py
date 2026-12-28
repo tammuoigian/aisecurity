@@ -395,10 +395,10 @@ def run_full_audit(repo_dir: Path, report_dir: Path):
     )
     out_md = report_dir / "05_ai_deep_audit_report.md"
     out_md.write_text(final_md, encoding="utf-8")
-    print(f"[AI-Auditor v3.0] SAVED: {out_md}", flush=True)
+    print(f"[AI-Auditor v14.0] SAVED: {out_md}", flush=True)
 
 def run_patch_diff_audit(repo_dir: Path, report_dir: Path, old_ref: str, new_ref: str):
-    print(f"[AI-Auditor v3.0] Running Patch-Diff & Variant Analysis: {old_ref}..{new_ref}", flush=True)
+    print(f"[AI-Auditor v14.0] Running Patch-Diff & Variant Analysis: {old_ref}..{new_ref}", flush=True)
     proc = subprocess.run(
         ["git", "-C", str(repo_dir), "diff", "--unified=5", f"{old_ref}..{new_ref}"],
         capture_output=True, text=True, encoding="utf-8", errors="ignore"
@@ -417,7 +417,7 @@ def run_patch_diff_audit(repo_dir: Path, report_dir: Path, old_ref: str, new_ref
     (report_dir / "06_patch_diff_audit.md").write_text(f"# Báo Cáo Patch-Diff & Variant Analysis (`{old_ref}` -> `{new_ref}`)\n\n{res}\n", encoding="utf-8")
 
 def run_system_audit(repo_dir: Path, report_dir: Path):
-    print(f"[AI-Auditor v3.0] Running CIS & MITRE ATT&CK System Audit with {AUDIT_MODEL}...", flush=True)
+    print(f"[AI-Auditor v14.0] Running CIS & MITRE ATT&CK System Audit with {AUDIT_MODEL}...", flush=True)
     snap = repo_dir / "live_system_audit.md"
     snap_txt = redact(snap.read_text(encoding="utf-8", errors="ignore"))[:24000] if snap.exists() else "No live_system_audit.md found."
     semgrep_sum = load_semgrep_summary(report_dir / "03_semgrep_sast.json")
@@ -433,10 +433,10 @@ def run_system_audit(repo_dir: Path, report_dir: Path):
     res = call_ollama(AUDIT_MODEL, sys_prompt, user_prompt, timeout=900, keep_alive=0)
     out_md = report_dir / "05_ai_deep_audit_report.md"
     out_md.write_text(
-        f"# Báo Cáo AI CIS & MITRE System Security Audit v3.0 (100% On-Premise)\n\n- **Model:** `{AUDIT_MODEL}`\n\n---\n\n{res}\n",
+        f"# Báo Cáo AI CIS & MITRE System Security Audit v14.0 (100% On-Premise)\n\n- **Model:** `{AUDIT_MODEL}`\n\n---\n\n{res}\n",
         encoding="utf-8"
     )
-    print(f"[AI-Auditor v3.0] SAVED: {out_md}", flush=True)
+    print(f"[AI-Auditor v14.0] SAVED: {out_md}", flush=True)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -465,7 +465,7 @@ def main():
         # Immediately release 100% GPU VRAM back to Ollama & sibling systems (v7.6.1)
         for _m in {AUDIT_MODEL, CRITIC_MODEL}:
             ollama_vram.unload_model(_m, OLLAMA_URL)
-        print("[AI-Auditor v7.6.1] VRAM released (keep_alive=0).", flush=True)
+        print("[AI-Auditor v14.0] VRAM released (keep_alive=0).", flush=True)
 
 if __name__ == "__main__":
     main()

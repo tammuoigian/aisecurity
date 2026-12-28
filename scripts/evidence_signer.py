@@ -1,5 +1,5 @@
 """
-evidence_signer.py — AI Security Audit Platform v7.6.0 (Pha 1 — inspired by 0security spec/evidence-v1)
+evidence_signer.py — AI Security Audit Platform v14.0 (inspired by 0security spec/evidence-v1)
 Cryptographically Signed Evidence Bundles (Ed25519) + Tamper-Evident SHA-256 Manifest.
 
 Creates and verifies `12_evidence_signed_bundle.json` inside any audit report folder:
@@ -78,7 +78,7 @@ def _canonical_bytes(manifest: Dict[str, Any]) -> bytes:
     return json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def sign_report_folder(folder: Path, keys_dir: Path, signer: str = "ai-security-audit-v7.6") -> Dict[str, Any]:
+def sign_report_folder(folder: Path, keys_dir: Path, signer: str = "ai-security-audit-v14.0") -> Dict[str, Any]:
     """Build SHA-256 manifest of all report artifacts and sign with Ed25519."""
     folder = Path(folder)
     if not folder.exists() or not folder.is_dir():
