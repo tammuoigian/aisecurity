@@ -135,28 +135,43 @@ def _normalize_skillspector_json(raw: Any) -> Dict[str, Any]:
         nonlocal risk_score, verdict, skills_scanned
         if not isinstance(obj, dict):
             return
-        if "skill_name" in obj or "findings" in obj or "issues" in obj:
+        if "skill" in obj or "skill_name" in obj or "findings" in obj or "issues" in obj:
             skills_scanned += 1
-        sc = obj.get("risk_score") or obj.get("score")
+        ra = obj.get("risk_assessment") if isinstance(obj.get("risk_assessment"), dict) else {}
+        sc = ra.get("score") if ra.get("score") is not None else (obj.get("risk_score") or obj.get("score"))
         if isinstance(sc, (int, float)):
             risk_score = max(risk_score, int(round(sc)))
-        v = obj.get("verdict") or obj.get("status") or obj.get("risk_level")
-        if isinstance(v, str) and v.upper() in ("CRITICAL", "HIGH", "HIGH_RISK", "MALICIOUS", "UNSAFE", "FAIL", "REVIEW_REQUIRED"):
+        v = ra.get("recommendation") or ra.get("severity") or obj.get("verdict") or obj.get("status") or obj.get("risk_level")
+        if isinstance(v, str) and v.upper() in ("CRITICAL", "HIGH", "HIGH_RISK", "MALICIOUS", "UNSAFE", "FAIL", "REVIEW_REQUIRED", "DO_NOT_INSTALL", "REVIEW"):
             verdict = v.upper()
+        sk_name = (obj.get("skill") or {}).get("name", "") if isinstance(obj.get("skill"), dict) else str(obj.get("skill_name") or prefix)
         for f in (obj.get("findings") or obj.get("issues") or obj.get("vulnerabilities") or []):
             if not isinstance(f, dict):
                 continue
             sev = str(f.get("severity") or "MEDIUM").upper()
             if sev in ("ERROR",):
                 sev = "HIGH"
+            loc = f.get("location")
+            if isinstance(loc, dict):
+                f_file = str(loc.get("file") or loc.get("path") or sk_name or "SKILL.md")
+                f_line = int(loc.get("start_line") or loc.get("line") or 1)
+            else:
+                f_file = str(f.get("file") or f.get("file_path") or loc or sk_name or "SKILL.md")
+                f_line = int(f.get("line") or f.get("line_number") or 1)
+            if sk_name and not f_file.startswith(sk_name + "/"):
+                f_file = f"{sk_name}/{f_file}"
+            tags = f.get("tags") or []
+            benign_tag = " [likely-benign-context]" if "likely-benign-context" in tags else ""
+            title_txt = str(f.get("pattern") or f.get("title") or f.get("name") or f.get("message") or f.get("explanation") or "")[:200]
             findings.append({
-                "rule_id": str(f.get("rule_id") or f.get("id") or f.get("pattern_id") or "SKILLSPECTOR"),
+                "rule_id": str(f.get("id") or f.get("rule_id") or f.get("pattern_id") or "SKILLSPECTOR"),
                 "severity": sev,
                 "category": str(f.get("category") or f.get("type") or "agent_skill"),
-                "file": str(f.get("file") or f.get("file_path") or f.get("location") or prefix or "SKILL.md"),
-                "line": int(f.get("line") or f.get("line_number") or 1),
-                "title": str(f.get("title") or f.get("name") or f.get("message") or f.get("description") or "")[:240],
-                "evidence": str(f.get("evidence") or f.get("snippet") or f.get("match") or "")[:160],
+                "file": f_file,
+                "line": f_line,
+                "title": f"{title_txt}{benign_tag}".strip(),
+                "evidence": str(f.get("finding") or f.get("evidence") or f.get("snippet") or "")[:160],
+                "remediation": str(f.get("remediation") or "")[:240],
             })
         for sub_key in ("results", "skills", "reports", "items"):
             sub = obj.get(sub_key)
