@@ -222,6 +222,7 @@ def register_commands(token: str):
         {"command": "cve", "description": "Tra cứu Zero-Key CVE (NVD + EPSS + CISA KEV + SSVC v2)"},
         {"command": "wazuh", "description": "Kiểm tra 8/8 Wazuh v5.0.0 agents & CVE Critical/High"},
         {"command": "aivss", "description": "Kiểm định OWASP AIVSS v1.0 (13/13) & AIDR-Lite v2"},
+        {"command": "skillspector", "description": "Quét kho AI Skills & MCP bằng NVIDIA SkillSpector (71 rules)"},
         {"command": "kernel", "description": "Trạng thái Kernel Ubuntu & cảnh báo quên reboot >7 ngày"},
         {"command": "triage", "description": "Chạy AI SOC Triage & Attack Storyline"},
         {"command": "dfir", "description": "Săn chỉ dấu tiền-Ransomware (AI-Assisted DFIR)"},
@@ -285,6 +286,7 @@ def build_help_text() -> str:
         "• /cve <CVE-ID> — Tra NVD + EPSS + CISA KEV + SSVC v2 (VD: /cve CVE-2026-159651)\n"
         "• /wazuh — Kiểm kê 8/8 Wazuh v5.0.0 agents & lỗ hổng Critical/High\n"
         "• /aivss — Chạy kiểm định OWASP AIVSS 13/13 & AIDR-Lite v2 (17 Playbooks · 15 Plugins)\n"
+        "• /skillspector — Quét AI Skills & MCP bằng NVIDIA SkillSpector v2.14 (71 rules · thêm 'deep' để dùng Ollama)\n"
         "• /easm — Quét bề mặt tấn công *.acefoods.vn (Shadow IT + Nuclei)\n\n"
         "🚨 3. ỨNG CỨU SỰ CỐ P0 (CON NGƯỜI DUYỆT)\n"
         "• /triage — AI phân tích cảnh báo 24h & dựng Attack Storyline\n"
@@ -540,6 +542,37 @@ def main():
                         send_text(token, cid, msg_e, reply_to=mid)
                     except Exception as ex:
                         send_text(token, cid, f"⚠️ Lỗi chạy OASM EASM: {str(ex)[:180]}", reply_to=mid)
+                    continue
+                if cmd == "/skillspector":
+                    use_deep = "deep" in text.lower()
+                    send_text(
+                        token, cid,
+                        f"🔬 Đang quét kho AI Skills & MCP bằng NVIDIA/SkillSpector v2.14 (71 rules · {'Ollama Local Semantic' if use_deep else 'Static --no-llm, 0 GPU'})...",
+                        reply_to=mid,
+                    )
+                    try:
+                        res_sp = siem_secops_call("/api/skillspector/scan", {"use_llm": use_deep}, timeout=200)
+                        sm = res_sp.get("summary") or {}
+                        act = int(sm.get("actionable_count", 0))
+                        act_sev = sm.get("actionable_by_severity") or {}
+                        ben = int(sm.get("benign_context_count", 0))
+                        sk_cnt = int(sm.get("skills_scanned", 0))
+                        status_txt = "✅ AN TOÀN (0 lỗi thật)" if act == 0 else f"🚨 CẦN RÀ SOÁT ({act} lỗi thật)"
+                        lines_sp = [
+                            "🔬 [NVIDIA SKILLSPECTOR v2.14 — AI SKILLS & MCP AUDIT]",
+                            f"• Trạng thái: {status_txt}",
+                            f"• Kho quét: {sk_cnt} skills | Động cơ: {res_sp.get('engine', '?')}",
+                            f"• Lỗi thật (Actionable): {act} (CRIT={act_sev.get('CRITICAL',0)}, HIGH={act_sev.get('HIGH',0)}, MED={act_sev.get('MEDIUM',0)}, LOW={act_sev.get('LOW',0)})",
+                            f"• Tài liệu minh họa (likely-benign-context): {ben} (đã lọc nhiễu)",
+                        ]
+                        act_items = [f for f in (res_sp.get("findings") or []) if "[likely-benign-context]" not in str(f.get("title") or "")]
+                        for it in act_items[:5]:
+                            lines_sp.append(f"  - [{it.get('severity')}] {it.get('rule_id')} @ {it.get('file')}:{it.get('line',1)} — {str(it.get('title',''))[:85]}")
+                        lines_sp.append(f"• Thư mục báo cáo (Tab 6/8): {res_sp.get('report_folder', '-')}")
+                        lines_sp.append("🌐 Chi tiết: http://10.7.0.3:2810")
+                        send_text(token, cid, "\n".join(lines_sp), reply_to=mid)
+                    except Exception as ex:
+                        send_text(token, cid, f"⚠️ Lỗi chạy NVIDIA SkillSpector: {str(ex)[:180]}", reply_to=mid)
                     continue
                 if cmd == "/ledger":
                     if not zt_ledger:

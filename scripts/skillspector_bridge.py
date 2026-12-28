@@ -264,6 +264,9 @@ def run_skillspector_scan(
 
     findings = parsed.get("findings") or []
     by_sev = {k: sum(1 for f in findings if f.get("severity") == k) for k in ("CRITICAL", "HIGH", "MEDIUM", "LOW")}
+    actionable = [f for f in findings if "[likely-benign-context]" not in str(f.get("title") or "")]
+    benign_ctx = [f for f in findings if "[likely-benign-context]" in str(f.get("title") or "")]
+    act_by_sev = {k: sum(1 for f in actionable if f.get("severity") == k) for k in ("CRITICAL", "HIGH", "MEDIUM", "LOW")}
 
     # Build Markdown summary
     md_lines = [
@@ -272,7 +275,8 @@ def run_skillspector_scan(
         f"- **Mục tiêu:** `{target_path}`",
         f"- **Động cơ:** `{parsed.get('engine')}` | **Chế độ LLM:** `{'Ollama Local' if use_llm else 'Deterministic Static (--no-llm)'}`",
         f"- **Điểm rủi ro (0–100):** **`{parsed.get('risk_score', 0)} / 100`** — Kết luận: **`{parsed.get('verdict', 'SAFE')}`**",
-        f"- **Tổng phát hiện:** `{len(findings)}` (CRITICAL=`{by_sev['CRITICAL']}`, HIGH=`{by_sev['HIGH']}`, MEDIUM=`{by_sev['MEDIUM']}`, LOW=`{by_sev['LOW']}`)",
+        f"- **Lỗi thật (Actionable):** **`{len(actionable)}`** (CRITICAL=`{act_by_sev['CRITICAL']}`, HIGH=`{act_by_sev['HIGH']}`, MEDIUM=`{act_by_sev['MEDIUM']}`, LOW=`{act_by_sev['LOW']}`) | **Tài liệu minh họa (`likely-benign-context`):** `{len(benign_ctx)}`",
+        f"- **Tổng phát hiện thô:** `{len(findings)}` (CRITICAL=`{by_sev['CRITICAL']}`, HIGH=`{by_sev['HIGH']}`, MEDIUM=`{by_sev['MEDIUM']}`, LOW=`{by_sev['LOW']}`)",
         "",
     ]
     if parsed.get("cli_note"):
@@ -297,6 +301,9 @@ def run_skillspector_scan(
         "summary": {
             "total_findings": len(findings),
             "by_severity": by_sev,
+            "actionable_count": len(actionable),
+            "actionable_by_severity": act_by_sev,
+            "benign_context_count": len(benign_ctx),
             "skills_scanned": parsed.get("skills_scanned", 1),
             "files_scanned": parsed.get("files_scanned", 0),
         },
@@ -315,3 +322,116 @@ def run_skillspector_scan(
         result["report_folder"] = out_dir.name
 
     return result
+
+
+LATEST_SNAPSHOT_PATH = Path(os.environ.get("AISEC_DATA_DIR", "/opt/acefoods-ai-secops/data")) / "skillspector_latest.json"
+
+
+def _compute_skills_fingerprint(target_path: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    if target_path.exists():
+        for fp in sorted(target_path.rglob("*")):
+            if not fp.is_file():
+                continue
+            if any(p in (".git", "__pycache__", "node_modules") for p in fp.parts):
+                continue
+            if fp.name == "skills-lock.json":
+                continue
+            rel = str(fp.relative_to(target_path)).replace("\\", "/")
+            h.update(rel.encode("utf-8"))
+            h.update(fp.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def get_latest_snapshot() -> Dict[str, Any]:
+    if LATEST_SNAPSHOT_PATH.exists():
+        try:
+            return json.loads(LATEST_SNAPSHOT_PATH.read_text("utf-8", errors="ignore"))
+        except Exception:
+            pass
+    return {}
+
+
+def format_skillspector_telegram_html(res: Dict[str, Any], header: str = "🔬 <b>BÁO CÁO NVIDIA SKILLSPECTOR v2.14 (AI SUPPLY-CHAIN)</b>", delta_reasons: Optional[List[str]] = None) -> str:
+    import html as _h
+    sm = res.get("summary") or {}
+    act = int(sm.get("actionable_count", 0))
+    act_sev = sm.get("actionable_by_severity") or {}
+    ben = int(sm.get("benign_context_count", 0))
+    sk_cnt = int(sm.get("skills_scanned", 0))
+    fp = str(res.get("bundle_fingerprint") or "-")
+    status_badge = "✅ AN TOÀN (0 lỗi thật)" if act == 0 else f"🚨 CẦN RÀ SOÁT ({act} lỗi thật)"
+    lines = [
+        header,
+        f"🕒 <code>{_h.escape(str(res.get('scanned_at', '')))}</code> | 🏷️ SHA: <code>{_h.escape(fp)}</code>",
+        f"• <b>Trạng thái:</b> {status_badge}",
+        f"• <b>Kho quét:</b> <code>{_h.escape(str(res.get('target', '')))}</code> (<b>{sk_cnt}</b> skills · 71 rules)",
+        f"• <b>Lỗi thật (Actionable):</b> <b>{act}</b> (CRIT=<code>{act_sev.get('CRITICAL',0)}</code>, HIGH=<code>{act_sev.get('HIGH',0)}</code>, MED=<code>{act_sev.get('MEDIUM',0)}</code>)",
+        f"• <b>Tài liệu minh họa (<code>likely-benign-context</code>):</b> <code>{ben}</code> (đã lọc nhiễu)",
+    ]
+    if delta_reasons:
+        lines.append("• ⚠️ <b>Biến động phát hiện:</b> " + "; ".join(_h.escape(x) for x in delta_reasons[:3]))
+    act_list = [f for f in (res.get("findings") or []) if "[likely-benign-context]" not in str(f.get("title") or "")]
+    if act_list:
+        lines.append("• <b>Chi tiết lỗi thật:</b>")
+        for f in act_list[:6]:
+            lines.append(f"  - <b>[{_h.escape(str(f.get('severity')))}]</b> <code>{_h.escape(str(f.get('rule_id')))}</code> @ <code>{_h.escape(str(f.get('file')))}:{f.get('line',1)}</code> — {_h.escape(str(f.get('title',''))[:90])}")
+    lines.append("🔗 Chi tiết: http://10.7.0.3:2810 (Tab 8 · AI Supply-Chain)")
+    return "\n".join(lines)
+
+
+def run_scheduled_skillspector_check(
+    target_path: Optional[Path] = None,
+    use_llm: bool = False,
+) -> Dict[str, Any]:
+    """Run deterministic SkillSpector check, compare delta vs previous snapshot, and decide alert-only Telegram push."""
+    if target_path is None:
+        target_path = Path(__file__).resolve().parent.parent / "skills"
+    target_path = Path(target_path)
+    prev = get_latest_snapshot()
+    res = run_skillspector_scan(target_path, out_dir=None, use_llm=use_llm)
+    if not res.get("ok"):
+        return {"ok": False, "should_alert": False, "error": res.get("error")}
+
+    fp = _compute_skills_fingerprint(target_path)
+    res["bundle_fingerprint"] = fp
+    sm = res.get("summary") or {}
+    act_cnt = int(sm.get("actionable_count", 0))
+    act_sev = sm.get("actionable_by_severity") or {}
+    crit_high = int(act_sev.get("CRITICAL", 0)) + int(act_sev.get("HIGH", 0))
+
+    prev_sm = (prev.get("summary") or {}) if isinstance(prev, dict) else {}
+    prev_act = int(prev_sm.get("actionable_count", 0)) if prev else 0
+    prev_fp = str(prev.get("bundle_fingerprint") or "") if prev else ""
+
+    delta_reasons: List[str] = []
+    if crit_high > 0:
+        delta_reasons.append(f"Có {crit_high} lỗi thật mức CRITICAL/HIGH")
+    if prev and act_cnt > prev_act:
+        delta_reasons.append(f"Số lỗi thật tăng +{act_cnt - prev_act} ({prev_act}→{act_cnt})")
+    if prev_fp and prev_fp != fp:
+        delta_reasons.append(f"Mã băm kho Skills thay đổi ({prev_fp}→{fp})")
+
+    should_alert = bool(delta_reasons)
+    snapshot = {k: v for k, v in res.items() if k != "markdown"}
+    snapshot["delta_reasons"] = delta_reasons
+    snapshot["should_alert"] = should_alert
+    try:
+        LATEST_SNAPSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        LATEST_SNAPSHOT_PATH.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+    tg_html = format_skillspector_telegram_html(
+        res,
+        header="🚨 <b>[AI Security Audit v14.0 — SkillSpector Alert]</b>" if should_alert else "🔬 <b>[AI Security Audit v14.0 — SkillSpector Audit]</b>",
+        delta_reasons=delta_reasons,
+    )
+    return {
+        "ok": True,
+        "should_alert": should_alert,
+        "delta_reasons": delta_reasons,
+        "telegram_html": tg_html,
+        "snapshot": snapshot,
+    }

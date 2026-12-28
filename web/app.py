@@ -5330,6 +5330,15 @@ def api_skillspector_status(request: Request):
     return skillspector_bridge.check_skillspector_status()
 
 
+@app.get("/api/skillspector/latest")
+async def api_skillspector_latest(request: Request, refresh: bool = False):
+    require_auth(request)
+    if refresh or not skillspector_bridge.get_latest_snapshot():
+        chk = await asyncio.to_thread(skillspector_bridge.run_scheduled_skillspector_check, LAB_ROOT / "skills", False)
+        return chk
+    return {"ok": True, "snapshot": skillspector_bridge.get_latest_snapshot()}
+
+
 @app.post("/api/skillspector/scan")
 async def api_skillspector_scan(request: Request):
     """Scan AI Agent Skills / MCP configs using NVIDIA/SkillSpector (71 rules · 17 categories) + Ed25519 signature."""
@@ -5914,6 +5923,7 @@ _v8_bg_started = False
 async def _v8_background_worker():
     last_purple_day = ""
     last_digest_day = ""
+    last_skillspector_ts = 0.0
     while True:
         try:
             await noc_monitor_v8.run_monitor_cycle()
@@ -5929,6 +5939,12 @@ async def _v8_background_worker():
             if pcfg.get("send_telegram_morning_brief", True) and now.hour == 7 and 30 <= now.minute < 35 and last_digest_day != day_key:
                 last_digest_day = day_key
                 await asyncio.to_thread(purple_orchestrator.send_latest_morning_digest)
+            # Layer 2 (Every 6 hours): NVIDIA SkillSpector delta check — alert-only Telegram push (0% spam)
+            if (time.monotonic() - last_skillspector_ts) >= 21600:
+                last_skillspector_ts = time.monotonic()
+                sp_chk = await asyncio.to_thread(skillspector_bridge.run_scheduled_skillspector_check, LAB_ROOT / "skills", False)
+                if sp_chk.get("ok") and sp_chk.get("should_alert") and sp_chk.get("telegram_html"):
+                    await asyncio.to_thread(purple_orchestrator._send_telegram, sp_chk["telegram_html"])
         except Exception:
             pass
         await asyncio.sleep(60)

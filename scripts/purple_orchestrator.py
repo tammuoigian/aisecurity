@@ -573,6 +573,8 @@ def _collect_v14_digest_addons(servers: List[Dict[str, Any]]) -> Dict[str, str]:
         "aivss_aidr": "OWASP AIVSS v1.0 · AIDR-Lite v2",
         "kernel_hygiene": "Chưa có dữ liệu kernel",
         "orch_graph": "Dual Graph · SQLite WAL · CrowdSec v1.8.3 HA",
+        "skillspector": "NVIDIA/SkillSpector v2.14 (chưa có snapshot)",
+        "skillspector_alerts": [],
     }
     lab_root = Path(__file__).resolve().parent.parent
     try:
@@ -618,6 +620,29 @@ def _collect_v14_digest_addons(servers: List[Dict[str, Any]]) -> Dict[str, str]:
             f"Dual Graph <b>{nodes} nút</b> · SQLite WAL (<b>{orph}</b> orphan) · "
             f"CrowdSec <code>v1.8.3</code> HA · Zero-Key CVE Triage ✅"
         )
+    except Exception:
+        pass
+    try:
+        import skillspector_bridge as _sb
+        snap = _sb.get_latest_snapshot()
+        if not snap or not snap.get("ok"):
+            chk = _sb.run_scheduled_skillspector_check(lab_root / "skills", use_llm=False)
+            snap = chk.get("snapshot") or {}
+        if snap and snap.get("ok"):
+            sm = snap.get("summary") or {}
+            act = int(sm.get("actionable_count", 0))
+            ben = int(sm.get("benign_context_count", 0))
+            sk_cnt = int(sm.get("skills_scanned", 0))
+            act_sev = sm.get("actionable_by_severity") or {}
+            badge = "✅" if act == 0 else f"⚠️ ({act} lỗi thật)"
+            out["skillspector"] = (
+                f"<b>{sk_cnt} skills</b> · <b>{act}</b> lỗi thật (CRIT=<code>{act_sev.get('CRITICAL',0)}</code>, HIGH=<code>{act_sev.get('HIGH',0)}</code>) · "
+                f"<code>{ben}</code> benign doc · SHA:<code>{html_lib.escape(str(snap.get('bundle_fingerprint','-')))}</code> {badge}"
+            )
+            if act > 0 and (int(act_sev.get("CRITICAL", 0)) + int(act_sev.get("HIGH", 0))) > 0:
+                out["skillspector_alerts"] = [
+                    f"SkillSpector phát hiện {act_sev.get('CRITICAL',0)} CRITICAL / {act_sev.get('HIGH',0)} HIGH thật trong kho AI Skills!"
+                ]
     except Exception:
         pass
     return out
@@ -678,6 +703,8 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
     led = record.get("ledger") or verify_ledger(limit_recent=3)
     easm = get_latest_easm()
     v14 = _collect_v14_digest_addons(mon.get("servers") or [])
+    if v14.get("skillspector_alerts"):
+        alerts.extend(v14["skillspector_alerts"])
     inv_str = f"<b>{inv.get('passed',0)}/{inv.get('total',27)} PASS</b>" + (" ✅" if inv.get("failed_count", 0) == 0 else f" ⚠️ ({inv.get('failed_count')} lỗi)")
     led_str = f"<b>{led.get('intact',0)}/{led.get('total',0)} sự kiện nguyên vẹn</b>" + (" ✅" if led.get("ok") else " ❌ TAMPERED!")
     mut_str = f"<b>{a1.get('dynamic_mutation_blocked',0)}/{a1.get('dynamic_mutation_total',4)}</b> (<code>{a1.get('dynamic_mutation_pct',0)}%</code>)"
@@ -706,6 +733,7 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
         "🧾 <b>3. BẰNG CHỨNG THỰC TẾ &amp; ZERO-TRUST v14.0 (0% ẢO GIÁC)</b>",
         f"• 🛡️ Edge WAAP: Regression <b>{edge_blocked_all}</b> (<code>[{edge_codes}]</code>) | Biến thể mới: {mut_str}",
         f"• 🧠 AI Guardrails: {v14['aivss_aidr']}",
+        f"• 🔬 SkillSpector v2.14: {v14['skillspector']}",
         f"• 🐧 Kernel Hygiene: {v14['kernel_hygiene']}",
         f"• ⚙️ Platform Core: {v14['orch_graph']}",
         f"• 🌍 OASM EASM: {easm_str}",
@@ -726,7 +754,7 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
         "🤖 <b>5. NHẬN ĐỊNH NGẮN TỪ AI ORCHESTRATOR</b>",
         _clean_ai_text(record.get("report") or ""),
         "",
-        "💬 <b>Lệnh nhanh:</b> <code>/monitor</code> · <code>/cve</code> · <code>/wazuh</code> · <code>/aivss</code> · <code>/kernel</code> · <code>/triage</code> · <code>/ledger</code> · <code>/help</code>",
+        "💬 <b>Lệnh nhanh:</b> <code>/monitor</code> · <code>/cve</code> · <code>/wazuh</code> · <code>/aivss</code> · <code>/skillspector</code> · <code>/kernel</code> · <code>/triage</code> · <code>/ledger</code> · <code>/help</code>",
         "🔗 <b>Chi tiết &amp; Audit Ledger:</b> http://10.7.0.3:2810 (Tab 11 &amp; Tab 12)",
     ]
     return "\n".join(lines)
