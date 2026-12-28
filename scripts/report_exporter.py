@@ -341,6 +341,21 @@ def _gather_report_data(report_dir: Path):
     sast_low = sum(1 for r in sg_norm if r["severity"] == "LOW")
     tr_crit = sum(1 for x in tr_items if x["severity"] in ("CRITICAL", "HIGH"))
 
+    # OpenSecurity-inspired Strict 3-Bucket Verdict Separation (CONFIRMED / UNVERIFIED / REJECTED)
+    av_raw = _load_json(report_dir / "09b_ai_verified_receipts.json", {})
+    av_stats = (av_raw.get("stats") or {}) if isinstance(av_raw, dict) else {}
+    v7_ext = _gather_v7_extensions(report_dir, live_md_txt)
+    proof_dast_cnt = len(v7_ext.get("dast_hits") or [])
+    confirmed_cnt = int(av_stats.get("AI-VERIFIED-TRUE", 0)) + proof_dast_cnt + len(gl)
+    rejected_cnt = int(av_stats.get("AI-LIKELY-FP", 0)) + suppressed_count
+    unverified_cnt = max(0, len(sg_norm) - int(av_stats.get("AI-VERIFIED-TRUE", 0)) - int(av_stats.get("AI-LIKELY-FP", 0))) + int(av_stats.get("NEEDS-REVIEW", 0))
+    verdict_buckets = {
+        "confirmed": confirmed_cnt,
+        "unverified": unverified_cnt,
+        "rejected": rejected_cnt,
+        "investigator_ran": bool(av_raw),
+    }
+
     return {
         "folder": report_dir.name,
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -350,6 +365,7 @@ def _gather_report_data(report_dir: Path):
         "md_sections": md_sections,
         "cis": cis,
         "lynis": lynis,
+        "verdict_buckets": verdict_buckets,
         "attack_paths": attack_paths,
         "delta": delta,
         "kpi": {
@@ -364,7 +380,7 @@ def _gather_report_data(report_dir: Path):
             "kev_count": kev_count,
             "suppressed_fp_fixed": suppressed_count,
         },
-        "v7_ext": _gather_v7_extensions(report_dir, live_md_txt),
+        "v7_ext": v7_ext,
     }
 
 
@@ -502,6 +518,12 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
             f"{ly['score']}/100",
             f"{ly['grade']} — {ly.get('warnings',0)} Warnings, {ly.get('suggestions',0)} Suggestions",
         ))
+    vb = d.get("verdict_buckets") or {}
+    rows_summary.append((
+        "Phân rổ Bằng chứng (CONFIRMED / UNVERIFIED / REJECTED)",
+        f"{vb.get('confirmed',0)} / {vb.get('unverified',0)} / {vb.get('rejected',0)}",
+        "Tách rạch ròi lỗi đã xác thực, chưa kiểm chứng & bác bỏ (Zero-FP Separation of Duties)",
+    ))
     for r in rows_summary:
         ws1.append(list(r))
     for row in ws1.iter_rows(min_row=6, max_row=11):
@@ -820,6 +842,10 @@ pre {{ background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radi
   <div class="kpi"><div class="num org">{kpi4_val}</div><div class="lbl">{kpi4_lbl}</div></div>
 </div>
 <div class="plan-box">
+  <b>Phân Rổ Bằng Chứng Độc Lập (Separation of Duties):</b>
+  ✅ <b>CONFIRMED: {d.get('verdict_buckets',{}).get('confirmed',0)}</b> &nbsp;|&nbsp;
+  🔍 <b>UNVERIFIED: {d.get('verdict_buckets',{}).get('unverified',0)}</b> &nbsp;|&nbsp;
+  🧹 <b>REJECTED (FP/Fixed): {d.get('verdict_buckets',{}).get('rejected',0)}</b><br>
   <b>Lộ Trình Khắc Phục Ưu Tiên (Remediation Roadmap):</b><br>
   • <b>P0 (Khẩn cấp 24 giờ):</b> Xử lý toàn bộ lỗi <b>CRITICAL</b>, <b>CISA KEV CVE</b> &amp; <b>Lộ Secret</b> (xoay vòng mật khẩu/key, bật ModSecurity Virtual Patch chặn tạm trên WAF).<br>
   • <b>P1 (Trong 7 ngày):</b> Cắt đứt các chuỗi <b>Attack Path</b>, vá lỗi <b>HIGH / MEDIUM</b>, gỡ <code>network_mode: host</code>, nâng cấp gói thư viện có CVE.<br>

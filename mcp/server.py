@@ -613,6 +613,17 @@ def aisec_cve_batch_prioritize(cve_ids: list) -> dict:
     return _api("POST", "/api/cve/prioritize", {"cve_ids": cve_ids}, timeout=60)
 
 
+@mcp.tool()
+def aisec_skillspector_scan(target_path: str = "", project_id: str = "", use_llm: bool = False) -> dict:
+    """Scan AI Agent Skills, MCP configs, or a project folder with NVIDIA/SkillSpector (71 rules across 17 categories: MCP LP1-LP4, TP1-TP4, SC10, OSV SC4, AST/Taint/YARA) (v14.0)."""
+    body = {"use_llm": bool(use_llm)}
+    if target_path:
+        body["target_path"] = target_path
+    if project_id:
+        body["project_id"] = project_id
+    return _api("POST", "/api/skillspector/scan", body, timeout=240)
+
+
 def _run_self_check() -> int:
     """Verify connectivity and authentication to AISEC_URL without printing any secrets."""
     health = _api("GET", "/api/health", timeout=10)
@@ -634,7 +645,7 @@ def _run_self_check() -> int:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server (v14.0 — 50 Tools)")
+    ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server (v14.0 — 51 Tools)")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=2811)

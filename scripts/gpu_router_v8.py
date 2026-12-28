@@ -23,10 +23,37 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "colab_model": "hf.co/unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS",
     "local_url": "http://10.7.0.19:11434",
     "local_model": "deepseek-v4-pro-9b-32k:latest",
+    "local_fallback_models": ["qwen3-vl:8b", "qwen2.5vl:7b"],
+    "cooldown_sec": 300,
     "num_ctx": 16384,
     "timeout_sec": 180,
     "redact_pii": True,
 }
+
+# OpenSecurity-inspired Model Fallback Cooldown Registry (in-memory per process)
+_MODEL_COOLDOWN_UNTIL: Dict[str, float] = {}
+
+
+def _is_in_cooldown(key: str) -> bool:
+    until = _MODEL_COOLDOWN_UNTIL.get(key, 0.0)
+    if until > time.monotonic():
+        return True
+    if key in _MODEL_COOLDOWN_UNTIL:
+        _MODEL_COOLDOWN_UNTIL.pop(key, None)
+    return False
+
+
+def _mark_cooldown(key: str, sec: int = 300) -> None:
+    _MODEL_COOLDOWN_UNTIL[key] = time.monotonic() + max(30, int(sec or 300))
+
+
+def get_cooldown_status() -> Dict[str, Any]:
+    now = time.monotonic()
+    return {
+        k: round(v - now, 1)
+        for k, v in list(_MODEL_COOLDOWN_UNTIL.items())
+        if v > now
+    }
 
 REDACT_PATTERNS = [
     (re.compile(r"(?i)(password|passwd|pwd|secret|api[_-]?key|token)\s*[:=]\s*['\"]?([^\s'\",;}{]+)"), r"\1=***REDACTED***"),
@@ -167,10 +194,21 @@ async def generate_ai(
     if prefer_colab and mode in ("auto", "colab") and cfg.get("colab_url"):
         candidates.append(("colab", cfg["colab_url"], cfg.get("colab_token", ""), cfg["colab_model"]))
     if mode in ("auto", "local") and cfg.get("local_url"):
-        candidates.append(("local", cfg["local_url"], "", cfg["local_model"]))
+        primary_local = cfg.get("local_model", "deepseek-v4-pro-9b-32k:latest")
+        fallback_list = list(cfg.get("local_fallback_models") or ["qwen3-vl:8b", "qwen2.5vl:7b"])
+        local_chain = [primary_local] + [m for m in fallback_list if m and m != primary_local]
+        for lm in local_chain:
+            candidates.append(("local", cfg["local_url"], "", lm))
+
+    cooldown_sec = int(cfg.get("cooldown_sec", 300))
+    # Prioritize candidates NOT currently in cooldown; keep cooled-down candidates at the tail as last resort
+    ready_cands = [c for c in candidates if not _is_in_cooldown(f"{c[0]}:{c[3]}")]
+    cooled_cands = [c for c in candidates if _is_in_cooldown(f"{c[0]}:{c[3]}")]
+    ordered_candidates = ready_cands + cooled_cands
 
     errors = []
-    for name, url, token, model in candidates:
+    for name, url, token, model in ordered_candidates:
+        ckey = f"{name}:{model}"
         base = url.rstrip("/")
         headers = {"Content-Type": "application/json"}
         if token:
@@ -196,6 +234,8 @@ async def generate_ai(
                 {"role": "user", "content": send_prompt},
             ],
         }
+        if "qwen3" in model.lower() or "deepseek-r1" in model.lower():
+            payload["think"] = False
         t0 = time.monotonic()
         try:
             async with httpx.AsyncClient(timeout=float(cfg.get("timeout_sec", 180)), verify=False) as client:
@@ -219,15 +259,19 @@ async def generate_ai(
                 if not content:
                     content = raw_content.strip()
                 elapsed = round(time.monotonic() - t0, 2)
+                _MODEL_COOLDOWN_UNTIL.pop(ckey, None)
                 return content, {
                     "provider": name,
                     "model": model,
                     "elapsed_sec": elapsed,
                     "redacted": bool(name == "colab" and cfg.get("redact_pii", True)),
                     "injection_blocked_count": inj_hits,
+                    "fallback_used": len(errors) > 0,
+                    "cooldown_active": get_cooldown_status(),
                 }
         except Exception as exc:
-            errors.append(f"{name}: {str(exc)[:120]}")
+            _mark_cooldown(ckey, cooldown_sec)
+            errors.append(f"{name}/{model}: {str(exc)[:120]}")
 
     return (
         f"⚠️ Không thể kết nối tới cả Colab Pro+ lẫn Ollama Local.\nChi tiết: {' | '.join(errors)}",

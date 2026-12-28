@@ -1,6 +1,6 @@
 {
   "schema": "acefoods-skills-lock/v1",
-  "generated_at": "2026-12-27 17:30:50 SE Asia Standard Time",
+  "generated_at": "2026-12-28 23:09:40 SE Asia Standard Time",
   "skills_count": 26,
   "skills": {
     "skills/find-skills": {
@@ -41,97 +41,97 @@
     "skills/01-vietnamese-lyric-and-poetry-craft": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\01-vietnamese-lyric-and-poetry-craft",
       "file_count": 1,
-      "bundle_sha256": "959c7d11774a1ba9de6f3643b1032ae0c5bed93b5da65ddf6b8ee900463d8a78",
+      "bundle_sha256": "839b1b8bddab8cb3bfee0e232594cef6fce531c870a7a41454aa0525a4e3a6a1",
       "files": {
-        "SKILL.md": "2318d3b488205140c1c9c95fc3bb1ea30ed8f631b4fada32c306134f17fc7b68"
+        "SKILL.md": "748042451a25fb065a4b4514e9b89dd6176371672d72f4fbf7740275c95c7259"
       }
     },
     "skills/02-melody-hook-and-mashup-architecture": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\02-melody-hook-and-mashup-architecture",
       "file_count": 1,
-      "bundle_sha256": "ff4bcc4881c2fded4dc09beffb71d15552d442b4d70730d05682d55b2d3e5f33",
+      "bundle_sha256": "1350b6717ac8d57c91d120297a4584909818435a416ee6517cc9459160ecb485",
       "files": {
-        "SKILL.md": "c7284ac3e69f3e30082a792f6a7fbe820e742e8687e710825a2d6c1a8c08c4b2"
+        "SKILL.md": "e894ce5084c21989e353874ec721eed3f7b48c866ac49b605ee78b9e3eed2e9d"
       }
     },
     "skills/03-ai-arrangement-and-vocal-direction": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\03-ai-arrangement-and-vocal-direction",
       "file_count": 1,
-      "bundle_sha256": "00896ad7eb1ac7fc85d1cd824bfadb0793d32e962ec6b72945c246615dfd8521",
+      "bundle_sha256": "c310792198354dbc2b2b5b3bd3df8ae95568901af61a843dfbd0e1c1a74f0fc7",
       "files": {
-        "SKILL.md": "3573c08e2055aae7ab7cb982c8abd3e5cfadcbbd8a7f53c32aa8d4ae486769f1"
+        "SKILL.md": "7d4835cac69ad080924b385c0cd73fafa7442a0ad9072600246325ad611865b0"
       }
     },
     "skills/04-vocal-qc-tone-repair-and-resing": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\04-vocal-qc-tone-repair-and-resing",
       "file_count": 1,
-      "bundle_sha256": "cff76dd947d119f9c63e05151a3eb7a1625b6d83c15e7fa720a2e22926d90389",
+      "bundle_sha256": "02b7c52539d78ad485cf77693addbdc5f2e39f883aed90e26c4808067c9a7690",
       "files": {
-        "SKILL.md": "0d48e83dac9217784fd17a38312e8476b8c28c305a838dec431a34cb8fee7327"
+        "SKILL.md": "cda729c91e65a83e7d589670b8ea0757d51c379e237cd3f2c160a9ce7646409d"
       }
     },
     "skills/05-mixing-and-hiend-mastering": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\05-mixing-and-hiend-mastering",
       "file_count": 1,
-      "bundle_sha256": "bb35033331b72a76595e76df81d17576f97490265473467eda2fac6b3c0b5f24",
+      "bundle_sha256": "90ce9256bc636dd0ce7fef8beaaad6decaee771523ff5bfca80745f68dc053d2",
       "files": {
-        "SKILL.md": "586b58fcb6f183880c7150c88a1403ea4e438f96d5fd3168565a5455fabdc3f4"
+        "SKILL.md": "d9be9cf574643e73926183dd1e7f9ccf48e0a64c0f3b80df4916a1e90568d442"
       }
     },
     "skills/06-employee-voice-cloning-and-release-pack": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\06-employee-voice-cloning-and-release-pack",
       "file_count": 1,
-      "bundle_sha256": "15da17abf877d7ee9f42140c6ff4905ec5b88cf125096b532f734b2116fa579a",
+      "bundle_sha256": "30b4dccbfe7a243f6a1e0944ef05d94866186d26143eabb6b0626908682465db",
       "files": {
-        "SKILL.md": "949c5c4fc2860278a2f6d0808447d0b11de62b089755ea4167f3b5479f4576a8"
+        "SKILL.md": "5324691e3983320e135285410163bbcf5ba553755366f91c83207196699831b7"
       }
     },
     "skills/07-album-concept-sequencing-and-release": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\07-album-concept-sequencing-and-release",
       "file_count": 1,
-      "bundle_sha256": "aad8a71a30d460578e101bfc8cb98b413a362d73612202c71c55111fcac32716",
+      "bundle_sha256": "2c65b91a1c624afe3c8789ec6cc5387946bd7771f4ca8702231fc535a59c3376",
       "files": {
-        "SKILL.md": "8d5794d451abc72f57cb343e09e36fbccf001758041418744761e8475476ddf5"
+        "SKILL.md": "aae59c35789c6b774c49bb484acfce12f4401bdb0e9a623fd04af6825b888d24"
       }
     },
     "skills/08-album-art-director-and-visual-identity": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\08-album-art-director-and-visual-identity",
       "file_count": 1,
-      "bundle_sha256": "d841971f882a2ea86b7fac01e46c7e8bd7bff0c751691053a3a397c245a28b4d",
+      "bundle_sha256": "5d7b80f14ba6af58000cd578acd6775914083ae8ad2f3ea12bf72aad8b8a0edf",
       "files": {
-        "SKILL.md": "28dd0d4bef06c51d75fa514ca74c3fb5412f2ace8e59f504c959939864a2b760"
+        "SKILL.md": "164b63e6f20428695e8a4de1caf1622ab90db2adef3f722597844da2c7741f81"
       }
     },
     "skills/09-factory-v3-dual-gate-batch-ops": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\09-factory-v3-dual-gate-batch-ops",
       "file_count": 1,
-      "bundle_sha256": "4fe4e3d5926b045949212b6ab8d50a2aceedaa2387238bf2b22f4a12b897bad3",
+      "bundle_sha256": "955d91577d0e6a1c891280486fb7580aaa6b9ecfd3a68c44c1d90dc191b5ef4c",
       "files": {
-        "SKILL.md": "1f4ffc89c12c8dd1ed2c825c392ee64883cf22d72539f667ddd8be651b202c34"
+        "SKILL.md": "27b85143523dd51db5a76d199315c878261a1457443c0eb2fcbb6b689d42bfbf"
       }
     },
     "skills/10-tunecore-legal-and-voice-rights-compliance": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\10-tunecore-legal-and-voice-rights-compliance",
       "file_count": 1,
-      "bundle_sha256": "e06082125c36e41de958da5f5fc9aaf21cd7a7e24e6af288451fdfadb6daea18",
+      "bundle_sha256": "6f7266dfb7cf548b7261441e257ff2131eaf9c94d93a8f235a795015a889aa3c",
       "files": {
-        "SKILL.md": "ebd123c1ca92dac7821fa5f343e1ae69ef5d51ebec3c9f4dd501c6e713b89422"
+        "SKILL.md": "9d0796617b806f5bb6c908fe63d71778e1435c2943f9d2fdd9c99c4fb6ddedb3"
       }
     },
     "skills/11-enterprise-secops-and-telegram-incident-response": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\11-enterprise-secops-and-telegram-incident-response",
       "file_count": 1,
-      "bundle_sha256": "8e427adcd2d7c5c8b45b9ea0410a32621a1c708262b104454838fe3445bb59b4",
+      "bundle_sha256": "6f51461c870c51f83c112262fb342486c97f385bde6fc4f3066789944c2b757c",
       "files": {
-        "SKILL.md": "95d12dd1dd3b72345f2ddc9f6ecad727b58d02b22d300722342694ad61d5aa70"
+        "SKILL.md": "93a6de466d6b8f778c82e3f073489c3f5910a4216e1f390fe9e15718ecb7ae52"
       }
     },
     "skills/12-abbey-road-mastering-ab-and-multi-tenant-studio": {
       "path": "C:\\Users\\gd\\.gemini\\config\\skills\\12-abbey-road-mastering-ab-and-multi-tenant-studio",
       "file_count": 1,
-      "bundle_sha256": "880c74a3c584d8b8f47ab0f43a668dd2cf0c952a0a71de0d47a152dcbace1669",
+      "bundle_sha256": "0fb29824ffe11dc8c8582b06e4591a15308011b47dbadb5e4bdd041c7413aaea",
       "files": {
-        "SKILL.md": "92d803f7bd4a51dfaa8fb0f239baaabfb62e786031ebd97aa03055da564380b4"
+        "SKILL.md": "dd2f0430604ae521d784d3315aca29528b31308ae96de0fcad93185103660e7a"
       }
     },
     "skills/acefoods-docker-hardening-audit": {

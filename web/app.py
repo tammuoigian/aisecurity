@@ -58,6 +58,7 @@ import stele_memory
 import skill_router
 import web_xray_auditor
 import defensive_patch_generator
+import skillspector_bridge
 import netalert_lan_inventory
 import remote_gpu_switcher
 import noc_monitor_v8
@@ -1623,11 +1624,12 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     </div>
 
     <div class="card">
-      <h2>🔐 AI Supply-Chain (Agent Config / Pickle Backdoor) &amp; CBOM/PQC Readiness (v14.0)</h2>
-      <p style="color:#94a3b8;font-size:13px;margin-top:0">Quét tĩnh (0 thực thi) phát hiện ký tự Unicode BiDi ẩn trong <code>.cursorrules</code>/<code>CLAUDE.md</code>/<code>.mcp.json</code>, mã độc Pickle trong <code>.pkl</code>/<code>.pt</code>, <code>postinstall</code> độc hại, License Copyleft và kiểm kê mật mã Hậu lượng tử (CycloneDX CBOM + PQC Score 0–100).</p>
+      <h2>🔐 AI Supply-Chain (Agent Config / Pickle Backdoor), NVIDIA SkillSpector &amp; CBOM/PQC (v14.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-top:0">Quét tĩnh (0 thực thi) phát hiện ký tự Unicode BiDi ẩn trong <code>.cursorrules</code>/<code>CLAUDE.md</code>/<code>.mcp.json</code>, mã độc Pickle trong <code>.pkl</code>/<code>.pt</code>, <code>postinstall</code> độc hại, <b>NVIDIA/SkillSpector (71 rules · 17 nhóm: MCP LP1–LP4, TP1–TP4, SC10, OSV.dev)</b> và kiểm kê mật mã Hậu lượng tử (CycloneDX CBOM + PQC Score 0–100).</p>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <select id="supProjSel" style="max-width:340px"></select>
         <button class="btn btn-ai" onclick="runAiSupplyAuditUI()">🤖 Quét AI Supply-Chain &amp; Model</button>
+        <button class="btn btn-green" onclick="runSkillspectorAuditUI()">🔬 Quét Skill / MCP (NVIDIA SkillSpector)</button>
         <button class="btn btn-primary" onclick="runCbomPqcAuditUI()">🔐 Kiểm kê CBOM &amp; PQC Score</button>
       </div>
       <div id="supResult" class="md" style="margin-top:12px"></div>
@@ -2899,6 +2901,14 @@ async function runLlmSecurityAuditUI(){
   document.getElementById('llmAuditResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||d.error||r.status}</p>`;
 }
 
+async function runSkillspectorAuditUI(){
+  const pid = (document.getElementById('supProjSel')||{}).value || '';
+  document.getElementById('supResult').innerHTML = '<p style="color:#38bdf8">⏳ Đang quét AI Agent Skills &amp; MCP bằng NVIDIA/SkillSpector (71 rules · 17 categories)...</p>';
+  const r = await fetch('/api/skillspector/scan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({project_id: pid, use_llm: false})});
+  const d = await r.json();
+  document.getElementById('supResult').innerHTML = r.ok ? (d.html || '<pre>OK</pre>') : `<p style="color:#f87171">❌ ${d.detail||d.error||r.status}</p>`;
+}
+
 async function runVelociraptorHuntUI(){
   const pack_id = (document.getElementById('veloPackSel')||{}).value || 'win_ransomware_persistence';
   const custom_vql = (document.getElementById('veloCustomVql')||{}).value?.trim() || '';
@@ -4009,9 +4019,19 @@ UID0_CNT=$(awk -F: '$3 == 0 {{c++}} END {{print c+0}}' /etc/passwd 2>/dev/null |
 SHADOW_PERM=$(stat -c '%a' /etc/shadow 2>/dev/null || echo 640)
 TMP_MOUNT=$(findmnt -no OPTIONS /tmp 2>/dev/null || echo "same-as-root")
 GCC_BIN=$(command -v gcc cc 2>/dev/null | head -n 1 || true)
+TLS_LOADED=$(lsmod 2>/dev/null | awk '$1=="tls"{{print 1}}')
+TLS_BLK=$(grep -rls 'install tls /bin/false' /etc/modprobe.d/ 2>/dev/null | head -n 1)
+DW_VULN=0
+case "$KERNEL" in
+  6.8.0-*)
+    DW_ABI=$(echo "$KERNEL" | cut -d- -f2)
+    [ "${{DW_ABI:-0}}" -lt 166 ] 2>/dev/null && DW_VULN=1
+    ;;
+esac
 
 # Evaluate Lynis-inspired Hardening Index checks
 add_chk "KRNL-6000" 10 "$([ "$REBOOT_DAYS" -lt 7 ] && echo 1 || echo 0)" "WARNING" "Kernel mới đã cài nhưng chờ reboot ${{REBOOT_DAYS}} ngày (nguy cơ chạy nhân cũ có CVE trong RAM)."
+add_chk "KRNL-68166" 8 "$([ "$DW_VULN" = "0" ] || [ -n "$TLS_BLK" ] && echo 1 || echo 0)" "WARNING" "Dirty Wrap (CVE-2026-145930, CVSS 7.8): Kernel $KERNEL < 6.8.0-166 và chưa chặn module kTLS (/etc/modprobe.d/disable-ktls-dirtywrap.conf)."
 add_chk "KRNL-ASLR"  6 "$([ "$ASLR" = "2" ] && echo 1 || echo 0)" "WARNING" "ASLR (kernel.randomize_va_space=$ASLR) chưa đặt mức tối đa 2."
 add_chk "KRNL-KPTR"  5 "$([ "$KPTR" -ge 1 ] 2>/dev/null && echo 1 || echo 0)" "SUGGESTION" "kernel.kptr_restrict=$KPTR (khuyến nghị >= 1 để ẩn địa chỉ kernel)."
 add_chk "KRNL-DMSG"  5 "$([ "$DMESG_R" = "1" ] && echo 1 || echo 0)" "SUGGESTION" "kernel.dmesg_restrict=$DMESG_R (khuyến nghị = 1)."
@@ -5300,6 +5320,45 @@ async def api_ai_supply_chain(request: Request):
     out_dir = REPORTS_ROOT / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_aisupply_{re.sub(r'[^a-zA-Z0-9._-]+', '_', pid)[:32]}"
     res = await asyncio.to_thread(ai_supply_chain_auditor.scan_directory_ai_supply_chain, Path(proj["path"]), out_dir)
     res["report_folder"] = out_dir.name
+    res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
+    return res
+
+
+@app.get("/api/skillspector/status")
+def api_skillspector_status(request: Request):
+    require_auth(request)
+    return skillspector_bridge.check_skillspector_status()
+
+
+@app.post("/api/skillspector/scan")
+async def api_skillspector_scan(request: Request):
+    """Scan AI Agent Skills / MCP configs using NVIDIA/SkillSpector (71 rules · 17 categories) + Ed25519 signature."""
+    actor = require_auth(request)
+    body = await request.json()
+    target_path_str = (body.get("target_path") or "").strip()
+    pid = (body.get("project_id") or "").strip()
+    use_llm = bool(body.get("use_llm", False))
+
+    target_p: Optional[Path] = None
+    slug = "skills"
+    if target_path_str:
+        target_p = Path(target_path_str)
+        slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", target_p.name or "custom")[:28]
+    elif pid:
+        proj = next((p for p in load_projects() if p["id"] == pid), None)
+        if proj and proj.get("path"):
+            target_p = Path(proj["path"])
+            slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", pid)[:28]
+    if target_p is None:
+        # Default to platform's own skills/ directory
+        target_p = LAB_ROOT / "skills"
+        slug = "platform_skills"
+
+    out_dir = REPORTS_ROOT / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}_skillspector_{slug}"
+    res = await asyncio.to_thread(skillspector_bridge.run_skillspector_scan, target_p, out_dir, use_llm)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "SkillSpector scan failed"))
+    evidence_signer.sign_report_folder(out_dir, KEYS_DIR, signer=f"aisec-v14.0:{actor}")
     res["html"] = markdown.markdown(res.get("markdown", ""), extensions=["fenced_code", "tables"])
     return res
 

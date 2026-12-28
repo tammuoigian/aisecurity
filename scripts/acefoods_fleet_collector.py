@@ -72,12 +72,59 @@ if reboot_req and rr_pkgs_file.exists():
         kernel_reboot_pending = "linux-image-" in rr_pkgs_file.read_text(errors="ignore")
     except Exception:
         pass
+# Dirty Wrap (CVE-2026-145930) live status: fixed in Ubuntu noble 6.8.0-166.166
+tls_loaded = False
+tls_ref = 0
+try:
+    for ln in Path("/proc/modules").read_text(errors="ignore").splitlines():
+        if ln.startswith("tls "):
+            tls_loaded = True
+            parts = ln.split()
+            tls_ref = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+            break
+except Exception:
+    pass
+tls_blacklisted = False
+try:
+    for mf in Path("/etc/modprobe.d").glob("*.conf"):
+        if "install tls /bin/false" in mf.read_text(errors="ignore"):
+            tls_blacklisted = True
+            break
+except Exception:
+    pass
+dirtywrap_patch_ready = False
+dirtywrap_candidate = ""
+try:
+    pol = subprocess.run(["apt-cache", "policy", "linux-image-generic"], capture_output=True, text=True, timeout=3).stdout
+    for ln in pol.splitlines():
+        if "Candidate:" in ln:
+            dirtywrap_candidate = ln.split("Candidate:", 1)[1].strip()
+            break
+    if dirtywrap_candidate.startswith("6.8.0-"):
+        abi = int(dirtywrap_candidate.split("-")[1].split(".")[0])
+        dirtywrap_patch_ready = abi >= 166
+except Exception:
+    pass
+dirtywrap_vulnerable = False
+if kernel_rel.startswith("6.8.0-"):
+    try:
+        cur_abi = int(kernel_rel.split("-")[1])
+        dirtywrap_vulnerable = cur_abi < 166
+    except Exception:
+        pass
 print(json.dumps({
     "os": os_name,
     "kernel": kernel_rel,
     "reboot_required": reboot_req,
     "kernel_reboot_pending": kernel_reboot_pending,
     "reboot_pending_days": reboot_days,
+    "tls_module_loaded": tls_loaded,
+    "tls_module_ref": tls_ref,
+    "tls_blacklisted": tls_blacklisted,
+    "dirtywrap_vulnerable": dirtywrap_vulnerable,
+    "dirtywrap_mitigated": (not tls_loaded) and tls_blacklisted,
+    "dirtywrap_patch_ready": dirtywrap_patch_ready,
+    "dirtywrap_candidate": dirtywrap_candidate,
     "cpu_cores": os.cpu_count() or 1,
     "cpu_pct": cpu_pct(),
     "ram_used_gb": round(mu, 2),

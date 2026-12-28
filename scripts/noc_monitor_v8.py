@@ -176,12 +176,43 @@ def _local_host_metrics() -> Dict[str, Any]:
             kernel_reboot_pending = "linux-image-" in rr_pkgs.read_text(errors="ignore")
         except Exception:
             pass
+    # Dirty Wrap (CVE-2026-145930) live check on local siemace host
+    tls_loaded = False
+    tls_ref = 0
+    try:
+        for ln in Path("/proc/modules").read_text(errors="ignore").splitlines():
+            if ln.startswith("tls "):
+                tls_loaded = True
+                pts = ln.split()
+                tls_ref = int(pts[2]) if len(pts) > 2 and pts[2].isdigit() else 0
+                break
+    except Exception:
+        pass
+    tls_blacklisted = False
+    try:
+        for mf in Path("/etc/modprobe.d").glob("*.conf"):
+            if "install tls /bin/false" in mf.read_text(errors="ignore"):
+                tls_blacklisted = True
+                break
+    except Exception:
+        pass
+    dirtywrap_vulnerable = False
+    if kernel_rel.startswith("6.8.0-"):
+        try:
+            dirtywrap_vulnerable = int(kernel_rel.split("-")[1]) < 166
+        except Exception:
+            pass
     return {
         "os": "Ubuntu Linux (siemace)",
         "kernel": kernel_rel,
         "reboot_required": reboot_req,
         "kernel_reboot_pending": kernel_reboot_pending,
         "reboot_pending_days": reboot_days,
+        "tls_module_loaded": tls_loaded,
+        "tls_module_ref": tls_ref,
+        "tls_blacklisted": tls_blacklisted,
+        "dirtywrap_vulnerable": dirtywrap_vulnerable,
+        "dirtywrap_mitigated": (not tls_loaded) and tls_blacklisted,
         "cpu_cores": cpus,
         "cpu_pct": cpu_pct,
         "load_1m": round(load1, 2),
@@ -280,6 +311,10 @@ async def run_monitor_cycle() -> Dict[str, Any]:
                 "reboot_required": host_metrics.get("reboot_required", False),
                 "kernel_reboot_pending": host_metrics.get("kernel_reboot_pending", False),
                 "reboot_pending_days": host_metrics.get("reboot_pending_days", 0.0),
+                "tls_module_loaded": host_metrics.get("tls_module_loaded", False),
+                "tls_blacklisted": host_metrics.get("tls_blacklisted", False),
+                "dirtywrap_vulnerable": host_metrics.get("dirtywrap_vulnerable", False),
+                "dirtywrap_mitigated": host_metrics.get("dirtywrap_mitigated", False),
                 "cpu_cores": host_metrics["cpu_cores"],
                 "cpu_pct": host_metrics["cpu_pct"],
                 "ram_used_gb": host_metrics["ram_used_gb"],
@@ -309,6 +344,14 @@ async def run_monitor_cycle() -> Dict[str, Any]:
             alerts.append(
                 f"Kernel cũ chờ reboot >7 ngày trên {srv['name']} ({srv['ip']}): "
                 f"{m.get('kernel', '?')} (chờ {m.get('reboot_pending_days')} ngày)"
+            )
+        if m.get("dirtywrap_vulnerable") and m.get("dirtywrap_patch_ready"):
+            alerts.append(
+                f"Đã có bản vá Dirty Wrap (CVE-2026-145930: {m.get('dirtywrap_candidate', '6.8.0-166+')}) trên {srv['name']} ({srv['ip']}) — cần lên lịch vá kernel!"
+            )
+        elif m.get("dirtywrap_vulnerable") and m.get("tls_module_loaded") and not m.get("tls_blacklisted"):
+            alerts.append(
+                f"Dirty Wrap (CVE-2026-145930) CHƯA chặn kTLS trên {srv['name']} ({srv['ip']}): {m.get('kernel', '?')}"
             )
     for dom in domains_out:
         if dom["health"] == "DOWN":
