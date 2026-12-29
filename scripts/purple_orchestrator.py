@@ -556,8 +556,12 @@ def _format_fleet_chart_tg(servers: List[Dict[str, Any]]) -> str:
         if not m:
             continue
         ram = float(m.get("ram_pct") or 0.0)
-        ip_last = "." + str(srv.get("ip", "")).split(".")[-1]
-        ico = "🔴" if ram >= 95 else ("🟡" if ram >= 85 else "🟢")
+        ip_str = str(srv.get("ip", ""))
+        ip_last = "." + ip_str.split(".")[-1]
+        if ip_str == "10.7.0.8":
+            ico = "🔴" if ram >= 94 else ("🟡" if ram >= 90 else "🟢")
+        else:
+            ico = "🔴" if ram >= 95 else ("🟡" if ram >= 85 else "🟢")
         bars.append(f"{ico}{ip_last}:{_mini_bar(ram, 4)}{ram:.0f}%")
     bar_lines = [" ".join(bars[i:i+3]) for i in range(0, len(bars), 3)]
     return (

@@ -1098,7 +1098,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
     <div class="card" style="margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
         <h4 style="margin:0;">📊 Biểu đồ Tài nguyên Toàn bộ 8 Máy chủ Production (CPU · RAM · Ổ cứng · Kết nối TCP)</h4>
-        <span style="font-size:11.5px;opacity:.75;">🟢 &lt;70% Tốt &nbsp; 🟡 70–85% Theo dõi &nbsp; 🔴 &gt;85% Cao</span>
+        <span style="font-size:11.5px;opacity:.75;">🟢 &lt;70% Tốt &nbsp; 🟡 70–85% Theo dõi &nbsp; 🔴 &gt;85% Cao &nbsp;|&nbsp; 🗄️ SQL DB (.8 Cap 44G): 🟢 &lt;90% · 🟡 90–94% · 🔴 &gt;94%</span>
       </div>
       <div id="v8-noc-fleet-bars">Đang tải biểu đồ 8 máy chủ...</div>
     </div>
@@ -1925,8 +1925,8 @@ async function v8LoadNoc(refresh=false){
       chEl.innerHTML = gauges + bars;
     }
     const barColor = p => p>=85 ? '#ef4444' : (p>=70 ? '#f59e0b' : '#22c55e');
-    const miniBar = (p, label) => (p===null||p===undefined) ? `<span style="opacity:.45">—</span>`
-      : `<div style="min-width:110px;"><div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:2px;"><b>${p}%</b><span style="opacity:.75">${label}</span></div><div style="background:#0f172a;height:7px;border-radius:4px;overflow:hidden;"><div style="width:${Math.min(100,Math.max(2,p))}%;height:100%;background:${barColor(p)};"></div></div></div>`;
+    const miniBar = (p, label, warnAt=70, critAt=85) => (p===null||p===undefined) ? `<span style="opacity:.45">—</span>`
+      : `<div style="min-width:110px;"><div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:2px;"><b>${p}%</b><span style="opacity:.75">${label}</span></div><div style="background:#0f172a;height:7px;border-radius:4px;overflow:hidden;"><div style="width:${Math.min(100,Math.max(2,p))}%;height:100%;background:${p>=critAt?'#ef4444':(p>=warnAt?'#f59e0b':'#22c55e')};"></div></div></div>`;
     const fbEl = document.getElementById('v8-noc-fleet-bars');
     if(fbEl){
       fbEl.innerHTML = `<div style="overflow-x:auto;"><table style="width:100%;font-size:12px;border-collapse:collapse;">
@@ -1935,7 +1935,8 @@ async function v8LoadNoc(refresh=false){
           <th style="padding:6px;">CPU</th><th style="padding:6px;">RAM (Used/Total)</th><th style="padding:6px;">Ổ đĩa (Trống)</th><th style="padding:6px;">TCP Est.</th><th style="padding:6px;">OS / Cổng</th>
         </tr></thead><tbody>` + (d.servers||[]).map(x=>{
           const m = x.metrics||{};
-          const ramLbl = m.ram_total_gb ? `${m.ram_used_gb}/${m.ram_total_gb}G` : '';
+          const isSqlDb = (x.ip === '10.7.0.8');
+          const ramLbl = m.ram_total_gb ? `${m.ram_used_gb}/${m.ram_total_gb}G${isSqlDb?' · SQL Cap 44G':''}` : '';
           const dskLbl = m.disk_total_gb ? `trống ${m.disk_free_gb}G` : '';
           const cpuLbl = m.cpu_cores ? `${m.cpu_cores} vCPU` : '';
           return `<tr style="border-bottom:1px solid rgba(255,255,255,.06);">
@@ -1943,7 +1944,7 @@ async function v8LoadNoc(refresh=false){
             <td style="padding:6px;font-family:monospace;">${x.ip}</td>
             <td style="padding:6px;"><b style="color:${x.status==='UP'?'#4ade80':'#f59e0b'}">${x.status}</b> <span style="opacity:.7">${x.latency_ms??'-'}ms</span></td>
             <td style="padding:6px;">${miniBar(m.cpu_pct, cpuLbl)}</td>
-            <td style="padding:6px;">${miniBar(m.ram_pct, ramLbl)}</td>
+            <td style="padding:6px;">${miniBar(m.ram_pct, ramLbl, isSqlDb?90:70, isSqlDb?94:85)}</td>
             <td style="padding:6px;">${miniBar(m.disk_pct, dskLbl)}</td>
             <td style="padding:6px;text-align:center;"><b>${m.tcp_est??'—'}</b></td>
             <td style="padding:6px;font-size:11px;opacity:.8;">${m.os||'-'} · ${(x.open_ports||[]).join(',')}</td>
