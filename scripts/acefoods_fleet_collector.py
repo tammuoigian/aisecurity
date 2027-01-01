@@ -234,6 +234,22 @@ def main() -> int:
         ),
         encoding="utf-8",
     )
+    # Least-privilege read-only snapshot of recent Wazuh v5.0 alerts for non-root :2810 & Tameng SOC correlator
+    try:
+        import subprocess as _sp
+        for src in (
+            Path("/var/lib/docker/volumes/single-node_wazuh_logs/_data/alerts/alerts.json"),
+            Path("/var/lib/docker/volumes/wazuh5_wazuh_logs/_data/alerts/alerts.json"),
+        ):
+            if src.exists():
+                dst = DATA_DIR / "wazuh_alerts_tail.json"
+                raw_tail = _sp.run(["tail", "-n", "2500", str(src)], capture_output=True, text=True, timeout=8).stdout
+                if raw_tail:
+                    dst.write_text(raw_tail, encoding="utf-8")
+                    os.chmod(dst, 0o644)
+                break
+    except Exception:
+        pass
     return 0
 
 

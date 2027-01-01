@@ -29,6 +29,7 @@ WAZUH5_ENV_FILE = DATA_DIR / "wazuh5_manager.env"
 WAZUH_API_BASE = os.environ.get("WAZUH_API_URL", "https://127.0.0.1:55000").rstrip("/")
 WAZUH_INDEXER_BASE = os.environ.get("WAZUH_INDEXER_URL", "https://127.0.0.1:9200").rstrip("/")
 ALERTS_JSON_CANDIDATES = [
+    DATA_DIR / "wazuh_alerts_tail.json",
     Path(os.environ.get("WAZUH_ALERTS_JSON", "/var/lib/docker/volumes/single-node_wazuh_logs/_data/alerts/alerts.json")),
     Path("/var/lib/docker/volumes/single-node_wazuh_logs/_data/alerts/alerts.json"),
     Path("/var/lib/docker/volumes/wazuh5_wazuh_logs/_data/alerts/alerts.json"),
