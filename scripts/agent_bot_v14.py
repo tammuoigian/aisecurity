@@ -232,6 +232,8 @@ VOICE_FORBIDDEN_WRITE_RE = re.compile(
 
 def route_voice_shortcut(vtext: str) -> str:
     low = (vtext or "").lower().strip()
+    if any(k in low for k in ("ultraview", "ultra view", "ai đã vào", "ai vừa vào", "điều khiển từ xa")):
+        return "/ultraview"
     if any(k in low for k in ("mù giám sát", "detection trust", "độ tin cậy nguồn", "ống log", "readiness")):
         return "/trust"
     if any(k in low for k in ("sự cố 24", "incidents", "cảnh báo gom nhóm", "tương quan sự cố")):
@@ -249,8 +251,10 @@ def register_commands(token: str):
     cmds = [
         {"command": "help", "description": "Cẩm nang 1 phút theo tình huống thực tế (v14.0)"},
         {"command": "monitor", "description": "NOC Monitor 24/7 (8/8 Server · 10/10 Domain · 6/6 SOC)"},
-        {"command": "trust", "description": "Detection Trust 6 ống log & Defender ASR Readiness 7 ngày"},
-        {"command": "incidents", "description": "Live Correlated Incidents 24h (Risk 1-100 tường minh & SOAR Leash)"},
+        {"command": "trust", "description": "Detection Trust 7 ống log (Noise Guard) & ASR Readiness 7 ngày"},
+        {"command": "incidents", "description": "Live Correlated Incidents 24h (Risk 1-100 · SOC L1->L2)"},
+        {"command": "ultraview", "description": "Kiểm tra ai đã vào UltraViewer trên API (.6) · APP (.7) · DB (.8)"},
+        {"command": "hunt", "description": "Retro-Hunt 7 ngày theo IP / Partner ID / User (/hunt 110541547)"},
         {"command": "cve", "description": "Tra cứu Zero-Key CVE (NVD + EPSS + CISA KEV + SSVC v2)"},
         {"command": "wazuh", "description": "Kiểm tra 8/8 Wazuh v5.0.0 agents & CVE Critical/High"},
         {"command": "aivss", "description": "Kiểm định OWASP AIVSS v1.0 (13/13) & AIDR-Lite v2"},
@@ -312,8 +316,10 @@ def build_help_text() -> str:
         "━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "📅 1. GIÁM SÁT HẰNG NGÀY (5 PHÚT SÁNG)\n"
         "• /monitor — Kiểm tra sống 8/8 Server · 10/10 Domain · 6/6 SOC\n"
-        "• /trust — Detection Trust 6 ống log (Chống mù giám sát) & ASR Readiness 7 ngày\n"
-        "• /incidents — Live Correlated Incidents 24h (Risk 1–100 tường minh & 6 luật chuỗi)\n"
+        "• /trust — Detection Trust 7 ống log (Noise Guard & Chống mù giám sát) + ASR Readiness\n"
+        "• /incidents — Live Correlated Incidents 24h (Risk 1–100 · SOC Simulator L1→L2)\n"
+        "• /ultraview — Lịch sử ai đã vào UltraViewer trên API (.6) · APP (.7) · DB (.8)\n"
+        "• /hunt <IP|PartnerID|User> — Retro-Hunt 7 ngày trên Wazuh + UltraViewer\n"
         "• /kernel — Xem phiên bản Kernel Ubuntu & cảnh báo quên reboot >7d\n"
         "• /ledger — Xác minh sổ cái SHA-256 + Ed25519 nguyên vẹn\n\n"
         "🔍 2. TRA CỨU LỖ HỔNG & KIỂM ĐỊNH AI\n"
@@ -662,6 +668,54 @@ def main():
                         send_text(token, cid, "\n".join(lines_i), reply_to=mid)
                     except Exception as ex:
                         send_text(token, cid, f"⚠️ Lỗi truy vấn Live Incidents: {str(ex)[:180]}", reply_to=mid)
+                    continue
+                if cmd == "/ultraview":
+                    try:
+                        uv = siem_secops_call("/api/soc/ultraview", timeout=25)
+                        parts = uv.get("partners") or []
+                        sess = uv.get("sessions") or []
+                        svcs = uv.get("hosts_service") or {}
+                        lines_u = [
+                            "🖥️ [GIÁM SÁT ULTRAVIEWER — API (.6) · APP-SSE (.7) · DB-SSE (.8)]",
+                            f"• Dịch vụ: {', '.join(f'{k}={v}' for k, v in svcs.items()) or 'N/A'}",
+                            f"• Tổng phiên đọc được: {uv.get('total_sessions',0)} | Partner ID chưa định danh: {uv.get('unknown_count',0)}",
+                        ]
+                        if parts:
+                            lines_u.append("\n👥 Danh sách Partner ID đã kết nối:")
+                            for p in parts[:10]:
+                                ico = "✅" if p.get("trusted") else "⚠️"
+                                lines_u.append(
+                                    f"  {ico} ID {p.get('partner_id')} — {p.get('owner')}\n"
+                                    f"     └ Máy: {', '.join(p.get('hosts') or [])} | {p.get('session_count')} phiên | Gần nhất: {p.get('last_seen')}"
+                                )
+                        if sess:
+                            lines_u.append("\n📜 5 phiên gần nhất:")
+                            for s in sess[:5]:
+                                fl = ", ".join(s.get("flags") or []) or "OK"
+                                lines_u.append(f"  • {s.get('timestamp')} | {s.get('host_name')} | ID {s.get('partner_id')} | {s.get('duration_sec')}s | [{fl}]")
+                        lines_u.append("\n🌐 Gán tên Partner ID hợp lệ trên Tab 11: http://10.7.0.3:2810")
+                        send_text(token, cid, "\n".join(lines_u), reply_to=mid)
+                    except Exception as ex:
+                        send_text(token, cid, f"⚠️ Lỗi kiểm tra UltraViewer: {str(ex)[:180]}", reply_to=mid)
+                    continue
+                if cmd == "/hunt":
+                    q = text.partition(" ")[2].strip()
+                    if len(q) < 2:
+                        send_text(token, cid, "ℹ️ Cú pháp: /hunt <IP | PartnerID | User | Process>\nVí dụ: /hunt 110541547 hoặc /hunt w3wp", reply_to=mid)
+                        continue
+                    try:
+                        ht = siem_secops_call("/api/soc/retro-hunt", {"query": q, "hours": 168}, timeout=25)
+                        lines_h = [f"🔎 [RETRO-HUNT 7 NGÀY — IOC: {q}]"]
+                        if ht.get("cdn_shared_ip_warning"):
+                            lines_h.append(ht.get("cdn_note", ""))
+                        lines_h.append(f"• Khớp Wazuh SIEM: {ht.get('wazuh_matches',0)} | Khớp UltraViewer: {ht.get('ultraview_matches',0)}")
+                        for s in (ht.get("ultraview_hits") or [])[:5]:
+                            lines_h.append(f"  🖥️ {s.get('timestamp')} | {s.get('host_name')} | ID {s.get('partner_id')} ({s.get('owner')}) | {s.get('duration_sec')}s")
+                        for w in (ht.get("wazuh_hits") or [])[:5]:
+                            lines_h.append(f"  🛡️ {w.get('timestamp')} [L{w.get('level')}/{w.get('rule_id')}] {w.get('agent')} — {w.get('description','')[:85]}")
+                        send_text(token, cid, "\n".join(lines_h), reply_to=mid)
+                    except Exception as ex:
+                        send_text(token, cid, f"⚠️ Lỗi chạy Retro-Hunt: {str(ex)[:180]}", reply_to=mid)
                     continue
                 if cmd == "/skillspector":
                     use_deep = "deep" in text.lower()

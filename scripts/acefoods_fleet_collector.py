@@ -146,6 +146,9 @@ WINDOWS_PS = (
     "$cpu=(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average; "
     "$d=(Get-CimInstance Win32_LogicalDisk -Filter \\\"DeviceID='C:'\\\"); "
     "$tcp=(Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | Measure-Object).Count; "
+    "$uvp='C:\\Program Files (x86)\\UltraViewer\\ConnectionLog.log'; "
+    "$uv=@(); if(Test-Path $uvp){ $uv=@([System.IO.File]::ReadAllLines($uvp) | Select-Object -Last 40) }; "
+    "$uvs=(Get-Service UltraViewService -ErrorAction SilentlyContinue).Status.ToString(); "
     "$rt=[math]::Round($os.TotalVisibleMemorySize/1MB,2); "
     "$rf=[math]::Round($os.FreePhysicalMemory/1MB,2); "
     "$ru=[math]::Round($rt-$rf,2); "
@@ -155,7 +158,7 @@ WINDOWS_PS = (
     "@{os=$os.Caption;cpu_cores=[int]$cs.NumberOfLogicalProcessors;cpu_pct=[math]::Round([double]$cpu,1);"
     "ram_used_gb=$ru;ram_total_gb=$rt;ram_pct=[math]::Round(($ru/$rt)*100,1);"
     "disk_used_gb=$du;disk_total_gb=$dt;disk_free_gb=$df;disk_pct=[math]::Round(($du/$dt)*100,1);"
-    "tcp_est=[int]$tcp;source='ssh_windows'} | ConvertTo-Json -Compress\""
+    "tcp_est=[int]$tcp;uv_service=$uvs;uv_tail=$uv;source='ssh_windows'} | ConvertTo-Json -Compress -Depth 3\""
 )
 
 
@@ -234,20 +237,156 @@ def main() -> int:
         ),
         encoding="utf-8",
     )
+    # Persist UltraViewer ConnectionLog.log sessions across Windows Prod hosts (.6/.7/.8) & alert Telegram on brand-new sessions
+    try:
+        uv_file = DATA_DIR / "ultraview_sessions.json"
+        allow_file = DATA_DIR / "ultraview_allowlist.json"
+        prev_keys = set()
+        had_prev = uv_file.exists()
+        if had_prev:
+            try:
+                old_uv = json.loads(uv_file.read_text(encoding="utf-8"))
+                for s in (old_uv.get("sessions") or []):
+                    prev_keys.add(f"{s.get('host_ip')}|{s.get('raw')}")
+            except Exception:
+                pass
+        allow_map: Dict[str, Any] = {}
+        if allow_file.exists():
+            try:
+                allow_map = json.loads(allow_file.read_text(encoding="utf-8"))
+            except Exception:
+                allow_map = {}
+        host_labels = {"10.7.0.6": "API-ACEFOODS", "10.7.0.7": "APP-SSE", "10.7.0.8": "DB-SSE"}
+        sessions = []
+        new_sessions = []
+        for ip, hdata in hosts_out.items():
+            if not isinstance(hdata, dict):
+                continue
+            raw_tail = hdata.get("uv_tail")
+            if isinstance(raw_tail, str):
+                raw_tail = [raw_tail]
+            if not isinstance(raw_tail, list):
+                continue
+            hname = host_labels.get(ip, ip)
+            for ln in raw_tail:
+                if isinstance(ln, dict):
+                    ln = ln.get("value") or ""
+                ln_clean = str(ln).replace("\x00", "").strip()
+                parts = [x.strip() for x in ln_clean.split("|")]
+                if len(parts) < 4:
+                    continue
+                ts_raw, direction, dur_s, partner_id = parts[0], parts[1].lower(), parts[2], parts[3]
+                if not partner_id.isdigit():
+                    continue
+                dur_int = int(dur_s) if dur_s.isdigit() else 0
+                iso_ts = ts_raw
+                after_hours = False
+                try:
+                    dt_obj = datetime.strptime(ts_raw, "%d/%m/%y %H:%M:%S")
+                    iso_ts = dt_obj.strftime("%Y-%m-%d %H:%M:%S")
+                    after_hours = dt_obj.hour < 7 or dt_obj.hour >= 19
+                except Exception:
+                    pass
+                ent = allow_map.get(partner_id) if isinstance(allow_map.get(partner_id), dict) else {}
+                trusted = bool(ent.get("trusted", False))
+                owner = ent.get("owner") or "Chưa định danh (Partner ID lạ)"
+                flags = []
+                if not trusted:
+                    flags.append("UNKNOWN_ID")
+                if ip == "10.7.0.8":
+                    flags.append("DB_ACCESS")
+                if after_hours:
+                    flags.append("AFTER_HOURS")
+                if dur_int >= 7200:
+                    flags.append("LONG_SESSION_2H+")
+                rec = {
+                    "host_ip": ip,
+                    "host_name": hname,
+                    "timestamp": iso_ts,
+                    "raw_ts": ts_raw,
+                    "direction": direction,
+                    "duration_sec": dur_int,
+                    "partner_id": partner_id,
+                    "owner": owner,
+                    "trusted": trusted,
+                    "flags": flags,
+                    "raw": str(ln).strip(),
+                }
+                sessions.append(rec)
+                if had_prev and f"{ip}|{rec['raw']}" not in prev_keys:
+                    new_sessions.append(rec)
+        sessions.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
+        uv_payload = {
+            "updated_at": datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z"),
+            "total_sessions": len(sessions),
+            "unknown_partner_ids": sorted({s["partner_id"] for s in sessions if not s["trusted"]}),
+            "hosts_service": {
+                host_labels.get(ip, ip): hosts_out.get(ip, {}).get("uv_service", "Unknown")
+                for ip in ("10.7.0.6", "10.7.0.7", "10.7.0.8")
+            },
+            "sessions": sessions[:120],
+        }
+        uv_file.write_text(json.dumps(uv_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.chmod(uv_file, 0o644)
+        if not allow_file.exists():
+            seed = {
+                pid: {"owner": "Chưa gán tên (Cần xác nhận IT/SSE)", "role": "Pending Review", "trusted": False}
+                for pid in sorted({s["partner_id"] for s in sessions})
+            }
+            allow_file.write_text(json.dumps(seed, indent=2, ensure_ascii=False), encoding="utf-8")
+            os.chmod(allow_file, 0o644)
+        # Edge-triggered Telegram alert on any brand-new UltraViewer session
+        if new_sessions:
+            import urllib.request as _ur
+            tg_env = Path("/opt/acefoods-ai-agent/.env")
+            tok = cid = ""
+            if tg_env.exists():
+                for eln in tg_env.read_text("utf-8", errors="ignore").splitlines():
+                    k, _, v = eln.partition("=")
+                    ku = k.strip().upper()
+                    vv = v.strip().strip('"').strip("'")
+                    if ku in ("TELEGRAM_BOT_TOKEN", "TG_BOT_TOKEN", "BOT_TOKEN") and vv and not tok:
+                        tok = vv
+                    elif ku in ("TELEGRAM_CHAT_ID", "TG_CHAT_ID", "CHAT_ID", "ALLOWED_CHAT_IDS", "ALLOWED_CHAT_ID") and vv and not cid:
+                        cid = vv.split(",")[0].strip()
+            if tok and cid:
+                al_lines = ["🖥️ [CẢNH BÁO ULTRAVIEWER — PHIÊN KẾT NỐI MỚI TRÊN MÁY CHỦ PRODUCTION]"]
+                for ns in new_sessions[:5]:
+                    badge = "🚨 PARTNER ID LẠ" if not ns["trusted"] else "✅ Đã định danh"
+                    extra = " · ".join(ns["flags"]) if ns["flags"] else "Bình thường"
+                    al_lines.append(
+                        f"• Máy chủ: {ns['host_name']} ({ns['host_ip']})\n"
+                        f"  └ Partner ID: {ns['partner_id']} ({ns['owner']}) [{badge}]\n"
+                        f"  └ Thời gian: {ns['timestamp']} | Thời lượng: {ns['duration_sec']}s | Cờ: {extra}"
+                    )
+                al_lines.append("👉 Gõ /ultraview hoặc mở Tab 11 (http://10.7.0.3:2810) để gán tên / kiểm tra.")
+                req = _ur.Request(
+                    f"https://api.telegram.org/bot{tok}/sendMessage",
+                    data=json.dumps({"chat_id": cid, "text": "\n".join(al_lines)}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                _ur.urlopen(req, timeout=10).read()
+    except Exception:
+        pass
+
     # Least-privilege read-only snapshot of recent Wazuh v5.0 alerts for non-root :2810 & Tameng SOC correlator
     try:
         import subprocess as _sp
-        for src in (
-            Path("/var/lib/docker/volumes/single-node_wazuh_logs/_data/alerts/alerts.json"),
-            Path("/var/lib/docker/volumes/wazuh5_wazuh_logs/_data/alerts/alerts.json"),
-        ):
-            if src.exists():
-                dst = DATA_DIR / "wazuh_alerts_tail.json"
-                raw_tail = _sp.run(["tail", "-n", "2500", str(src)], capture_output=True, text=True, timeout=8).stdout
-                if raw_tail:
-                    dst.write_text(raw_tail, encoding="utf-8")
-                    os.chmod(dst, 0o644)
-                break
+        candidates = [
+            p for p in (
+                Path("/var/lib/docker/volumes/wazuh5_wazuh_logs/_data/alerts/alerts.json"),
+                Path("/var/lib/docker/volumes/single-node_wazuh_logs/_data/alerts/alerts.json"),
+            )
+            if p.exists() and p.stat().st_size > 0
+        ]
+        candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        if candidates:
+            dst = DATA_DIR / "wazuh_alerts_tail.json"
+            raw_tail = _sp.run(["tail", "-n", "2500", str(candidates[0])], capture_output=True, text=True, timeout=8).stdout
+            if raw_tail:
+                dst.write_text(raw_tail, encoding="utf-8")
+                os.chmod(dst, 0o644)
     except Exception:
         pass
     return 0

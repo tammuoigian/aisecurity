@@ -1125,22 +1125,42 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       </div>
     </div>
 
-    <!-- TAMENG-STYLE SOC COMMAND CENTER (v14.0): Detection Trust + Explainable Incidents + Readiness + Dual-AI Debate -->
+    <!-- TAMENG-STYLE SOC COMMAND CENTER (v14.0): Detection Trust + Explainable Incidents + Readiness + Dual-AI Debate + SOC Simulator L1-L2 & UltraViewer -->
     <div class="card" style="margin-top:12px;border-color:#0ea5e9;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-        <h4 style="margin:0;color:#38bdf8;">👁️ Detection Trust &amp; Chống Mù Giám Sát (Tameng-Style · 6 Đường Ống Dữ Liệu Sống)</h4>
-        <button class="btn btn-primary" style="padding:4px 10px;font-size:12px;" onclick="v14LoadTamengSoc()">↻ Quét Detection Trust &amp; Incidents</button>
+        <h4 style="margin:0;color:#38bdf8;">👁️ Detection Trust &amp; Chống Mù Giám Sát (Tameng + SOC Noise Guard · 7 Đường Ống Dữ Liệu Sống)</h4>
+        <button class="btn btn-primary" style="padding:4px 10px;font-size:12px;" onclick="v14LoadTamengSoc()">↻ Quét Detection Trust, Incidents &amp; UltraViewer</button>
       </div>
-      <div id="v14-trust-box" style="font-size:12.5px;">Đang kiểm tra độ tươi 6 ống log/feed...</div>
+      <div id="v14-trust-box" style="font-size:12.5px;">Đang kiểm tra độ tươi 7 ống log/feed...</div>
     </div>
 
     <div class="card" style="margin-top:12px;border-color:#f59e0b;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-        <h4 style="margin:0;color:#fbbf24;">🚨 Live Correlated Incidents (Explainable Risk 1–100 · 6 Luật Chuỗi · ⚖️ Dual-AI Debate 0đ)</h4>
-        <span style="font-size:11.5px;color:#94a3b8;">Công thức tường minh: <code>Severity × Confidence × AssetWeight = Risk (1–100)</code></span>
+        <h4 style="margin:0;color:#fbbf24;">🚨 Live Correlated Incidents (Explainable Risk 1–100 · SOC Simulator L1→L2 TP/BTP/FP · ⚖️ Dual-AI Debate 0đ)</h4>
+        <span id="v14-triage-stats" style="font-size:11.5px;color:#94a3b8;">Công thức: <code>Severity × Confidence × AssetWeight = Risk (1–100)</code></span>
       </div>
       <div id="v14-incidents-box" style="font-size:12.5px;">Đang tương quan cảnh báo Wazuh v5.0 (24h)...</div>
+      <div id="v14-triage-msg" class="hidden" style="margin-top:8px;background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:10px;font-size:12px;"></div>
       <div id="v14-debate-box" class="hidden" style="margin-top:10px;background:#020617;border:1px solid #7c3aed;border-radius:8px;padding:10px;font-size:12.5px;"></div>
+    </div>
+
+    <div class="card" style="margin-top:12px;border-color:#ec4899;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h4 style="margin:0;color:#f472b6;">🖥️ Giám Sát UltraViewer &amp; RMM (API .6 · APP-SSE .7 · DB-SSE .8 — Danh Bạ Partner ID)</h4>
+        <span style="font-size:11.5px;color:#94a3b8;">Tự động cảnh báo Telegram khi có phiên mới / Partner ID lạ / truy cập DB-SSE</span>
+      </div>
+      <div id="v14-ultraview-box" style="font-size:12.5px;">Đang đọc lịch sử UltraViewer ConnectionLog.log...</div>
+    </div>
+
+    <div class="card" style="margin-top:12px;border-color:#8b5cf6;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h4 style="margin:0;color:#a78bfa;">🔎 Threat Intel Retro-Hunt 7 Ngày (SOC Simulator Mission 13 · Chống Báo Nhầm Shared CDN)</h4>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="v14-hunt-q" placeholder="Nhập IP, UltraViewer ID (vd: 110541547), user, w3wp..." style="padding:5px 9px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:12px;min-width:260px;" onkeydown="if(event.key==='Enter')v14RunRetroHunt()">
+          <button class="btn btn-primary" style="padding:5px 12px;font-size:12px;" onclick="v14RunRetroHunt()">🔎 Truy vết 7 ngày</button>
+        </div>
+      </div>
+      <div id="v14-hunt-box" style="font-size:12px;color:#94a3b8;">Nhập IP, Partner ID UltraViewer, tài khoản hoặc tên tiến trình để săn dấu vết trong Wazuh &amp; UltraViewer logs.</div>
     </div>
 
     <div class="card" style="margin-top:12px;border-color:#22c55e;">
@@ -1986,12 +2006,16 @@ async function v8LoadNoc(refresh=false){
   v14LoadTamengSoc();
 }
 let _v14CachedIncidents = [];
+let _v14SocLoadedAt = Date.now();
 async function v14LoadTamengSoc(){
+  _v14SocLoadedAt = Date.now();
   try {
-    const [rt, ri, rr] = await Promise.all([
+    const [rt, ri, rr, ruv, rtr] = await Promise.all([
       fetch('/api/soc/detection-trust'),
       fetch('/api/soc/incidents?hours=24&min_level=5'),
       fetch('/api/soc/readiness?hours=168'),
+      fetch('/api/soc/ultraview'),
+      fetch('/api/soc/incidents/triage'),
     ]);
     if(rt.ok){
       const t = await rt.json();
@@ -2005,6 +2029,12 @@ async function v14LoadTamengSoc(){
           return `<div style="background:#0f172a;border:1px solid ${pc};border-radius:8px;padding:8px;"><b>${ico} ${p.name}</b><div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">${p.detail}</div></div>`;
         }).join('') + `</div>`;
     }
+    if(rtr && rtr.ok){
+      const td = await rtr.json();
+      const c = td.counts || {};
+      const el = document.getElementById('v14-triage-stats');
+      if(el) el.innerHTML = `Phán quyết L1→L2: <b style="color:#ef4444">TP:${c.TP||0}</b> · <b style="color:#fbbf24">BTP:${c.BTP||0}</b> · <b style="color:#94a3b8">FP:${c.FP||0}</b> · MTTR TB: <b>${td.avg_mttr_sec||0}s</b>`;
+    }
     if(ri.ok){
       const d = await ri.json();
       _v14CachedIncidents = d.incidents || [];
@@ -2013,7 +2043,7 @@ async function v14LoadTamengSoc(){
       } else {
         document.getElementById('v14-incidents-box').innerHTML =
           `<div style="margin-bottom:6px;color:#94a3b8;">Đã gom <b>${d.raw_alerts_analyzed}</b> cảnh báo Wazuh v5.0 (${d.window_hours}h) thành <b>${d.incidents_count}</b> Unified Incidents:</div>` +
-          `<div style="overflow-x:auto;"><table style="width:100%;font-size:12px;border-collapse:collapse;"><thead><tr style="border-bottom:1px solid #1e293b;color:#94a3b8;text-align:left;"><th style="padding:6px;">Risk</th><th style="padding:6px;">Incident &amp; Luật Chuỗi</th><th style="padding:6px;">Máy chủ / IP</th><th style="padding:6px;">Công thức điểm tường minh</th><th style="padding:6px;">Thao tác</th></tr></thead><tbody>` +
+          `<div style="overflow-x:auto;"><table style="width:100%;font-size:12px;border-collapse:collapse;"><thead><tr style="border-bottom:1px solid #1e293b;color:#94a3b8;text-align:left;"><th style="padding:6px;">Risk</th><th style="padding:6px;">Incident &amp; Luật Chuỗi</th><th style="padding:6px;">Máy chủ / IP</th><th style="padding:6px;">Công thức điểm tường minh</th><th style="padding:6px;">SOC L1→L2 Triage &amp; AI Debate</th></tr></thead><tbody>` +
           _v14CachedIncidents.slice(0,12).map((inc, idx)=>{
             const sc = inc.scoring||{};
             const rc = sc.risk_score>=80?'#ef4444':(sc.risk_score>=60?'#f97316':(sc.risk_score>=35?'#eab308':'#22c55e'));
@@ -2022,10 +2052,43 @@ async function v14LoadTamengSoc(){
               <td style="padding:6px;"><b>${(inc.title||'').replace(/</g,'&lt;')}</b><div style="font-size:11px;color:#38bdf8;margin-top:2px;">${(inc.detection_kinds||[]).join(' · ')} (${inc.event_count} sự kiện)</div><div style="font-size:11px;color:#94a3b8;">👉 ${(inc.recommended_action||'').replace(/</g,'&lt;')}</div></td>
               <td style="padding:6px;font-family:monospace;">${(inc.agents||[]).join(', ')}<br>${inc.src_ip||'-'}</td>
               <td style="padding:6px;font-size:11px;color:#cbd5e1;">${(sc.formula_explained||'').replace(/</g,'&lt;')}</td>
-              <td style="padding:6px;white-space:nowrap;"><button class="btn btn-ai" style="padding:4px 8px;font-size:11px;" onclick="v14RunDebate(${idx})">⚖️ Dual-AI Debate</button></td>
+              <td style="padding:6px;white-space:nowrap;">
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  <button class="btn" style="padding:3px 7px;font-size:11px;background:#7f1d1d;" onclick="v14TriageIncident(${idx},'TP',true)" title="True Positive + Mở Phiếu L1->L2">🚨 TP+L2</button>
+                  <button class="btn" style="padding:3px 7px;font-size:11px;background:#78350f;" onclick="v14TriageIncident(${idx},'BTP',false)" title="Benign True Positive (Hợp lệ - cần tuning)">🟡 BTP</button>
+                  <button class="btn" style="padding:3px 7px;font-size:11px;background:#334155;" onclick="v14TriageIncident(${idx},'FP',false)" title="False Positive (Báo động giả)">⚪ FP</button>
+                  <button class="btn btn-ai" style="padding:3px 7px;font-size:11px;" onclick="v14RunDebate(${idx})">⚖️ Debate</button>
+                </div>
+              </td>
             </tr>`;
           }).join('') + `</tbody></table></div>`;
       }
+    }
+    if(ruv && ruv.ok){
+      const uv = await ruv.json();
+      const svcs = uv.hosts_service || {};
+      const svcTxt = Object.entries(svcs).map(([k,v])=>`<code>${k}: ${v}</code>`).join(' · ');
+      const parts = (uv.partners||[]).map(p=>{
+        const bc = p.trusted?'#22c55e':'#f59e0b';
+        const st = p.trusted?'✅ Đã định danh':'⚠️ ID Lạ (chưa gán tên)';
+        return `<tr style="border-bottom:1px solid rgba(255,255,255,.06);">
+          <td style="padding:5px;font-family:monospace;"><b>${p.partner_id}</b></td>
+          <td style="padding:5px;">${(p.owner||'').replace(/</g,'&lt;')}</td>
+          <td style="padding:5px;color:${bc};font-weight:600;">${st}</td>
+          <td style="padding:5px;">${(p.hosts||[]).join(', ')}</td>
+          <td style="padding:5px;">${p.session_count} phiên (${Math.round((p.total_duration_sec||0)/60)} phút) · gần nhất <code>${p.last_seen||'-'}</code></td>
+          <td style="padding:5px;"><button class="btn btn-primary" style="padding:2px 8px;font-size:11px;" onclick="v14TagUvPartner('${p.partner_id}')">🏷️ Gán tên</button></td>
+        </tr>`;
+      }).join('');
+      const recent = (uv.sessions||[]).slice(0,8).map(s=>{
+        const fl = (s.flags||[]).join(', ') || 'OK';
+        const fc = (s.flags||[]).includes('UNKNOWN_ID') || (s.flags||[]).includes('DB_ACCESS') ? '#f87171' : '#94a3b8';
+        return `<div style="font-size:11.5px;padding:2px 0;border-bottom:1px dashed rgba(255,255,255,.05);"><code>${s.timestamp}</code> · <b>${s.host_name}</b> · ID <code>${s.partner_id}</code> (${(s.owner||'').replace(/</g,'&lt;')}) · <b>${s.duration_sec}s</b> · <span style="color:${fc}">${fl}</span></div>`;
+      }).join('');
+      document.getElementById('v14-ultraview-box').innerHTML =
+        `<div style="margin-bottom:6px;color:#cbd5e1;">Dịch vụ UltraViewService: ${svcTxt||'N/A'} · Tổng phiên đọc được: <b>${uv.total_sessions||0}</b> · Partner ID chưa định danh: <b style="color:${(uv.unknown_count||0)>0?'#f59e0b':'#4ade80'}">${uv.unknown_count||0}</b></div>` +
+        (parts ? `<div style="overflow-x:auto;margin-bottom:8px;"><table style="width:100%;font-size:12px;border-collapse:collapse;"><thead><tr style="border-bottom:1px solid #1e293b;color:#94a3b8;text-align:left;"><th style="padding:5px;">Partner ID</th><th style="padding:5px;">Người dùng / Đơn vị</th><th style="padding:5px;">Trạng thái</th><th style="padding:5px;">Máy chủ đã vào</th><th style="padding:5px;">Thống kê</th><th style="padding:5px;">Định danh</th></tr></thead><tbody>${parts}</tbody></table></div>` : '') +
+        `<details><summary style="cursor:pointer;color:#38bdf8;font-size:12px;">📜 8 phiên UltraViewer gần nhất trên API / APP-SSE / DB-SSE</summary><div style="margin-top:6px;">${recent||'Chưa có dữ liệu'}</div></details>`;
     }
     if(rr.ok){
       const rd = await rr.json();
@@ -2048,6 +2111,46 @@ async function v14LoadTamengSoc(){
         </div>`;
     }
   } catch(e){ console.error('v14LoadTamengSoc:', e); }
+}
+async function v14TriageIncident(idx, verdict, escalate){
+  const inc = _v14CachedIncidents[idx];
+  if(!inc) return;
+  const note = prompt(`[${verdict}] Ghi chú điều tra cho ${inc.incident_id} (${(inc.title||'').slice(0,60)}):`, verdict==='BTP'?'Hành vi quản trị hợp lệ — đề xuất tuning rule':'');
+  if(note === null) return;
+  const mttr = Math.max(1, Math.round((Date.now() - _v14SocLoadedAt)/1000));
+  const box = document.getElementById('v14-triage-msg');
+  box.classList.remove('hidden');
+  box.innerHTML = '⏳ Đang lưu phán quyết SOC L1→L2...';
+  const r = await fetch('/api/soc/incidents/triage', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({incident_id: inc.incident_id, verdict, analyst_note: note, tuning_note: verdict==='BTP'?note:'', escalate_l2: escalate, severity: (inc.scoring||{}).risk_band||'MEDIUM', mttr_sec: mttr, incident: inc})
+  });
+  const d = await r.json();
+  if(!r.ok || !d.ok){ box.innerHTML = `<span style="color:#f87171;">❌ ${d.error||d.detail||r.status}</span>`; return; }
+  box.innerHTML = `<b>✅ Đã chốt phán quyết <code>${d.verdict}</code> cho <code>${d.incident_id}</code> (MTTR ${d.mttr_sec}s${d.ir_case_id?' · Phiếu L2: <code>'+d.ir_case_id+'</code>':''})</b>` +
+    `<ul style="margin:6px 0 0 18px;color:#cbd5e1;">${(d.safe_containment||[]).map(x=>`<li>${x}</li>`).join('')}</ul>`;
+  v14LoadTamengSoc();
+}
+async function v14TagUvPartner(pid){
+  const owner = prompt(`Gắn tên chủ sở hữu hợp lệ cho UltraViewer Partner ID ${pid} (vd: IT ACEFOODS - Hưng, hoặc Kỹ thuật NCC SSE):`);
+  if(!owner || !owner.trim()) return;
+  const r = await fetch('/api/soc/ultraview/allowlist', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({partner_id: pid, owner: owner.trim(), trusted: true})});
+  if(r.ok) v14LoadTamengSoc();
+}
+async function v14RunRetroHunt(){
+  const q = (document.getElementById('v14-hunt-q')||{}).value?.trim() || '';
+  const box = document.getElementById('v14-hunt-box');
+  if(q.length < 2){ box.innerHTML = '<span style="color:#f59e0b;">⚠️ Nhập ít nhất 2 ký tự (IP, Partner ID, user, tiến trình...).</span>'; return; }
+  box.innerHTML = `<span style="color:#a78bfa;">🔎 Đang truy vết ngược 7 ngày cho <code>${q.replace(/</g,'&lt;')}</code> trên Wazuh + UltraViewer...</span>`;
+  const r = await fetch('/api/soc/retro-hunt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({query: q, hours: 168})});
+  const d = await r.json();
+  if(!r.ok || !d.ok){ box.innerHTML = `<span style="color:#f87171;">❌ ${d.error||d.detail||r.status}</span>`; return; }
+  const cdn = d.cdn_shared_ip_warning ? `<div style="color:#fbbf24;margin-bottom:6px;">${d.cdn_note}</div>` : '';
+  const wh = (d.wazuh_hits||[]).slice(0,8).map(h=>`<div style="font-size:11.5px;"><code>${h.timestamp}</code> [L${h.level}/${h.rule_id}] <b>${h.agent}</b> — ${(h.description||'').replace(/</g,'&lt;')} ${h.src_ip?'(IP '+h.src_ip+')':''}</div>`).join('');
+  const uh = (d.ultraview_hits||[]).slice(0,8).map(s=>`<div style="font-size:11.5px;">🖥️ <code>${s.timestamp}</code> <b>${s.host_name}</b> · Partner ID <code>${s.partner_id}</code> (${(s.owner||'').replace(/</g,'&lt;')}) · ${s.duration_sec}s</div>`).join('');
+  box.innerHTML = `${cdn}<div>Kết quả cho <code>${q.replace(/</g,'&lt;')}</code>: <b>${d.wazuh_matches}</b> khớp Wazuh · <b>${d.ultraview_matches}</b> khớp UltraViewer</div>` +
+    (uh ? `<div style="margin-top:6px;"><b>UltraViewer:</b>${uh}</div>` : '') +
+    (wh ? `<div style="margin-top:6px;"><b>Wazuh SIEM:</b>${wh}</div>` : '');
 }
 async function v14RunDebate(idx){
   const inc = _v14CachedIncidents[idx];
@@ -5549,6 +5652,60 @@ async def api_plugins_dry_run(request: Request):
     filename = (body.get("filename") or "test_rule.yaml").strip()
     content = body.get("content") or ""
     return await asyncio.to_thread(tameng_soc_engine.dry_run_plugin_on_recent_logs, filename, content, REPORTS_ROOT)
+
+
+@app.get("/api/soc/ultraview")
+async def api_soc_ultraview(request: Request):
+    require_auth(request)
+    return await asyncio.to_thread(tameng_soc_engine.get_ultraview_audit)
+
+
+@app.post("/api/soc/ultraview/allowlist")
+async def api_soc_ultraview_allowlist(request: Request):
+    require_auth(request)
+    body = await request.json()
+    return await asyncio.to_thread(
+        tameng_soc_engine.update_ultraview_allowlist,
+        str(body.get("partner_id") or ""),
+        str(body.get("owner") or ""),
+        str(body.get("role") or "IT / NCC SSE"),
+        bool(body.get("trusted", True)),
+    )
+
+
+@app.get("/api/soc/incidents/triage")
+async def api_soc_incidents_triage_list(request: Request, limit: int = 30):
+    require_auth(request)
+    return await asyncio.to_thread(tameng_soc_engine.list_incident_triages, DB_PATH, limit)
+
+
+@app.post("/api/soc/incidents/triage")
+async def api_soc_incidents_triage_save(request: Request):
+    require_auth(request)
+    body = await request.json()
+    return await asyncio.to_thread(
+        tameng_soc_engine.save_incident_triage,
+        DB_PATH,
+        str(body.get("incident_id") or "INC-MANUAL"),
+        str(body.get("verdict") or ""),
+        str(body.get("analyst_note") or ""),
+        str(body.get("tuning_note") or ""),
+        bool(body.get("escalate_l2", False)),
+        str(body.get("severity") or "MEDIUM"),
+        int(body.get("mttr_sec") or 0),
+        body.get("incident") if isinstance(body.get("incident"), dict) else None,
+    )
+
+
+@app.post("/api/soc/retro-hunt")
+async def api_soc_retro_hunt(request: Request):
+    require_auth(request)
+    body = await request.json()
+    return await asyncio.to_thread(
+        tameng_soc_engine.retro_hunt_iocs,
+        str(body.get("query") or ""),
+        int(body.get("hours") or 168),
+    )
 
 
 # =============================================================================

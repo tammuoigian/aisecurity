@@ -214,6 +214,38 @@ def compute_detection_trust(lab_root: Optional[Path] = None, db_path: Optional[P
         st_l, det_l = "DEGRADED", f"Chưa xác minh được Ledger: {str(ex)[:80]}"
     pipelines.append({"id": "TRUST-LEDGER", "name": "Zero-Trust Audit Ledger (Ed25519)", "status": st_l, "fresh": st_l == "TRUSTED", "detail": det_l})
 
+    # Pipeline 7 (SOC Simulator Mission 06): Noise/Dedup Storm Guard & UltraViewer Telemetry
+    noise_st, noise_det = "TRUSTED", "Phân bố log cân bằng (không bị bão nhiễu 1 rule >35%)"
+    try:
+        tail_f = DATA_DIR / "wazuh_alerts_tail.json"
+        if tail_f.exists():
+            from collections import Counter as _Cnt
+            rcnt = _Cnt()
+            total_l = 0
+            for ln in tail_f.read_text("utf-8", errors="ignore").splitlines()[-1500:]:
+                try:
+                    d = json.loads(ln)
+                    rid = str((d.get("rule") or {}).get("id") or "?")
+                    rcnt[rid] += 1
+                    total_l += 1
+                except Exception:
+                    continue
+            if total_l >= 100 and rcnt:
+                top_id, top_n = rcnt.most_common(1)[0]
+                pct = round(top_n / total_l * 100.0, 1)
+                if pct >= 35.0:
+                    noise_st = "DEGRADED"
+                    noise_det = f"Cảnh báo bão nhiễu BTP: Rule {top_id} chiếm {pct}% ({top_n}/{total_l} dòng) — cần tuning!"
+                else:
+                    noise_det = f"Ổn định: Rule cao nhất ({top_id}) chỉ chiếm {pct}% ({top_n}/{total_l} dòng)"
+        uv_f = DATA_DIR / "ultraview_sessions.json"
+        if uv_f.exists():
+            uv_age = _file_age_hours(uv_f)
+            noise_det += f" · UltraViewer Monitor: tươi ({round((uv_age or 0)*60,1)}p trước)"
+    except Exception:
+        pass
+    pipelines.append({"id": "TRUST-NOISE-UV", "name": "SOC Noise Guard & UltraViewer Log", "status": noise_st, "fresh": noise_st == "TRUSTED", "detail": noise_det})
+
     trusted_cnt = sum(1 for x in pipelines if x["status"] == "TRUSTED")
     blind_cnt = sum(1 for x in pipelines if x["status"] == "BLIND")
     score = int(round((trusted_cnt + 0.5 * sum(1 for x in pipelines if x["status"] == "DEGRADED")) / len(pipelines) * 100))
@@ -339,6 +371,34 @@ def correlate_live_incidents(hours: int = 24, min_level: int = 5, db_path: Optio
             seq_bonus += 15
             rule_hits.append(("CORR-PRIV-EDR", 0.88))
             recommended_action = "Kiểm tra tiến trình & xác nhận hành vi quản trị (Human-in-the-Loop, KHÔNG tự chặn)."
+        # SOC Simulator Mission 09: IIS w3wp.exe spawning shell / web shell dropper
+        raw_blob = " ".join(str(e.get("full_log") or "") + " " + str(e.get("description") or "") for e in evs).lower()
+        if "w3wp" in raw_blob and any(k in raw_blob for k in ("cmd.exe", "powershell", "certutil", "whoami", "bitsadmin", "nltest", "net.exe")):
+            kinds.append("IIS-WebShell(w3wp->Shell)")
+            seq_bonus += 25
+            rule_hits.append(("SOC-M09-IIS-SHELL", 0.96))
+            mitre = sorted(set(mitre + ["T1190", "T1505.003", "T1059.003"]))
+            recommended_action = "KHẨN P0 (Mission 09): w3wp.exe đẻ tiến trình shell! Thu chứng cứ IIS log + cô lập AppPool trước khi xóa."
+        # SOC Simulator Mission 15: Defender Tampering / New Exclusion (5007) / Security Log Cleared (1102)
+        if any(k in raw_blob for k in ("5007", "5001", "1102", "exclusionpath", "audit log was cleared", "tamper")):
+            kinds.append("Defender-Tamper/LogClear")
+            seq_bonus += 20
+            rule_hits.append(("SOC-M15-TAMPER", 0.92))
+            mitre = sorted(set(mitre + ["T1562.001", "T1070.001"]))
+            recommended_action = "KHẨN P0 (Mission 15): Phát hiện thay đổi Exclusion Defender hoặc xóa Security Log — kiểm tra ngay tài khoản thực thi!"
+        # SOC Simulator Mission 03: Encoded PowerShell / Local Admin Added (4732/4720)
+        if any(k in raw_blob for k in ("-enc", "frombase64string", "encodedcommand", "4732", "4720", "member was added to a security-enabled local group")):
+            kinds.append("EncodedPS/PrivEsc")
+            seq_bonus += 18
+            rule_hits.append(("SOC-M03-PRIVESC", 0.90))
+            mitre = sorted(set(mitre + ["T1059.001", "T1078"]))
+            recommended_action = "Cảnh báo P1 (Mission 03): Giải mã PowerShell / rà soát thay đổi nhóm Administrators."
+        # RMM / UltraViewer / Lateral Movement (Mission 01)
+        if any(k in raw_blob for k in ("ultraview", "connectionlog.log", "anydesk", "winrm", "psexec", "1149")):
+            kinds.append("Lateral/RMM-Access")
+            seq_bonus += 12
+            rule_hits.append(("SOC-M01-RMM-LAT", 0.82))
+            mitre = sorted(set(mitre + ["T1021", "T1219"]))
         if primary_ip and primary_ip in bad_ips:
             kinds.append("ThreatFeed(IncidentOnly)")
             seq_bonus += 12
@@ -642,4 +702,280 @@ def dry_run_plugin_on_recent_logs(filename: str, content: str, reports_root: Pat
             else f"✅ AN TOÀN: Đã thử trên {len(sample_flows)} luồng (0 báo động giả trên luồng ERP/API sạch, {len(hits)} phát hiện trên mẫu kiểm thử)."
         ),
         "hits": hits[:15],
+    }
+
+
+# =============================================================================
+# 7. ULTRAVIEWER AUDIT & PARTNER ID ALLOWLIST (.6 API, .7 APP-SSE, .8 DB-SSE)
+# =============================================================================
+UV_SESSIONS_FILE = DATA_DIR / "ultraview_sessions.json"
+UV_ALLOWLIST_FILE = DATA_DIR / "ultraview_allowlist.json"
+
+
+def get_ultraview_audit() -> Dict[str, Any]:
+    """Return parsed UltraViewer sessions across API (.6), APP-SSE (.7), DB-SSE (.8) with Partner ID attribution."""
+    allow: Dict[str, Any] = {}
+    if UV_ALLOWLIST_FILE.exists():
+        try:
+            allow = json.loads(UV_ALLOWLIST_FILE.read_text("utf-8", errors="ignore"))
+        except Exception:
+            allow = {}
+    raw_data: Dict[str, Any] = {}
+    if UV_SESSIONS_FILE.exists():
+        try:
+            raw_data = json.loads(UV_SESSIONS_FILE.read_text("utf-8", errors="ignore"))
+        except Exception:
+            raw_data = {}
+
+    sessions: List[Dict[str, Any]] = []
+    partner_stats: Dict[str, Dict[str, Any]] = {}
+    for s in (raw_data.get("sessions") or []):
+        pid = str(s.get("partner_id") or "")
+        ent = allow.get(pid) if isinstance(allow.get(pid), dict) else {}
+        trusted = bool(ent.get("trusted", False))
+        owner = ent.get("owner") or s.get("owner") or "Chưa định danh (Partner ID lạ)"
+        role = ent.get("role") or ("Đã xác minh" if trusted else "Cần xác nhận IT/SSE")
+        flags = [f for f in (s.get("flags") or []) if f != "UNKNOWN_ID"]
+        if not trusted:
+            flags.insert(0, "UNKNOWN_ID")
+        item = dict(s)
+        item["owner"] = owner
+        item["role"] = role
+        item["trusted"] = trusted
+        item["flags"] = flags
+        sessions.append(item)
+
+        ps = partner_stats.setdefault(pid, {
+            "partner_id": pid,
+            "owner": owner,
+            "role": role,
+            "trusted": trusted,
+            "session_count": 0,
+            "total_duration_sec": 0,
+            "hosts": set(),
+            "last_seen": "",
+        })
+        ps["session_count"] += 1
+        ps["total_duration_sec"] += int(item.get("duration_sec") or 0)
+        ps["hosts"].add(item.get("host_name") or item.get("host_ip") or "?")
+        if item.get("timestamp", "") > ps["last_seen"]:
+            ps["last_seen"] = item.get("timestamp", "")
+
+    partners_out = []
+    for ps in partner_stats.values():
+        ps["hosts"] = sorted(ps["hosts"])
+        partners_out.append(ps)
+    partners_out.sort(key=lambda x: (x["trusted"], -x["session_count"]))
+
+    return {
+        "ok": True,
+        "updated_at": raw_data.get("updated_at") or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "hosts_service": raw_data.get("hosts_service") or {},
+        "total_sessions": len(sessions),
+        "unknown_count": sum(1 for p in partners_out if not p["trusted"]),
+        "partners": partners_out,
+        "sessions": sessions[:60],
+        "note": "UltraViewer ConnectionLog.log lưu Thời gian | Chiều (in/out) | Thời lượng (giây) | Partner ID (không lưu IP nguồn do qua relay cloud). Hãy gắn tên cho Partner ID hợp lệ để phát hiện truy cập trái phép tức thời.",
+    }
+
+
+def update_ultraview_allowlist(partner_id: str, owner: str, role: str = "IT / NCC SSE", trusted: bool = True) -> Dict[str, Any]:
+    pid = re.sub(r"[^0-9A-Za-z_-]", "", (partner_id or "").strip())
+    if not pid:
+        return {"ok": False, "error": "Partner ID không hợp lệ"}
+    allow: Dict[str, Any] = {}
+    if UV_ALLOWLIST_FILE.exists():
+        try:
+            allow = json.loads(UV_ALLOWLIST_FILE.read_text("utf-8", errors="ignore"))
+        except Exception:
+            allow = {}
+    allow[pid] = {
+        "owner": (owner or "IT Nội bộ").strip()[:80],
+        "role": (role or "IT / NCC SSE").strip()[:60],
+        "trusted": bool(trusted),
+        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    UV_ALLOWLIST_FILE.parent.mkdir(parents=True, exist_ok=True)
+    UV_ALLOWLIST_FILE.write_text(json.dumps(allow, indent=2, ensure_ascii=False), encoding="utf-8")
+    return {"ok": True, "partner_id": pid, "entry": allow[pid]}
+
+
+# =============================================================================
+# 8. SOC SIMULATOR L1->L2 TRIAGE (TP / BTP / FP + MTTR + SAFE CONTAINMENT)
+# =============================================================================
+SAFE_CONTAINMENT_GUIDE: Dict[str, List[str]] = {
+    "TP": [
+        "1. Thu thập chứng cứ trước khi cô lập (log Wazuh/Sysmon/UltraViewer, danh sách tiến trình & kết nối TCP — KHÔNG tắt máy/reimage ngay!).",
+        "2. Nếu IP tấn công từ Internet: đề xuất chặn có thời hạn ≤24h qua /soar_ban <IP> → /approve <LEASE_ID> (SOAR Leash).",
+        "3. Nếu liên quan tài khoản cục bộ (.6/.7/.8) hoặc UltraViewer ID lạ: đổi mật khẩu, vô hiệu hóa phiên trái phép và tạo Case L2.",
+    ],
+    "BTP": [
+        "1. Xác nhận đây là hành vi quản trị/hệ thống hợp lệ (Benign True Positive) — KHÔNG chặn IP/tắt tài khoản gây gián đoạn ERP/DMS.",
+        "2. Ghi nhận đề xuất Tuning Rule (loại trừ tiến trình/IP hợp lệ cụ thể) để giảm nhiễu SOC.",
+    ],
+    "FP": [
+        "1. Đóng cảnh báo là False Positive — KHÔNG thực hiện hành động chặn hay cô lập.",
+        "2. Kiểm tra trùng lặp ingestion hoặc siết chặt regex luật phát hiện.",
+    ],
+}
+
+
+def _ensure_triage_table(con: sqlite3.Connection) -> None:
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS soc_incident_triage (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            incident_id TEXT NOT NULL,
+            verdict TEXT NOT NULL,
+            severity TEXT DEFAULT 'MEDIUM',
+            analyst_note TEXT DEFAULT '',
+            tuning_note TEXT DEFAULT '',
+            escalate_l2 INTEGER DEFAULT 0,
+            mttr_sec INTEGER DEFAULT 0,
+            ir_case_id TEXT DEFAULT '',
+            created_at TEXT NOT NULL
+        )"""
+    )
+
+
+def save_incident_triage(
+    db_path: Path,
+    incident_id: str,
+    verdict: str,
+    analyst_note: str = "",
+    tuning_note: str = "",
+    escalate_l2: bool = False,
+    severity: str = "MEDIUM",
+    mttr_sec: int = 0,
+    incident_obj: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    v = (verdict or "").upper().strip()
+    if v not in ("TP", "BTP", "FP"):
+        return {"ok": False, "error": "Verdict phải là TP, BTP hoặc FP"}
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ir_case_id = ""
+    con = sqlite3.connect(str(db_path), timeout=5)
+    try:
+        _ensure_triage_table(con)
+        if escalate_l2 or v == "TP":
+            try:
+                ir_case_id = f"L2-{datetime.now().strftime('%m%d%H%M%S')}"
+                title = (incident_obj or {}).get("title") or f"L1->L2 Escalation: {incident_id}"
+                desc = (
+                    f"[SOC L1->L2 TICKET | Verdict={v} | MTTR={mttr_sec}s]\n"
+                    f"Incident: {incident_id}\n"
+                    f"Hosts: {', '.join((incident_obj or {}).get('agents') or [])} | IP: {(incident_obj or {}).get('src_ip') or '-'}\n"
+                    f"Analyst Note: {analyst_note}\n"
+                    f"Tuning Note: {tuning_note}\n"
+                    f"Safe Containment:\n" + "\n".join(SAFE_CONTAINMENT_GUIDE[v])
+                )
+                con.execute(
+                    "INSERT INTO ir_cases(case_id, title, severity, status, owner, summary, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?)",
+                    (ir_case_id, title[:140], severity.upper(), "OPEN" if v == "TP" else "CLOSED", "SOC-L1", desc, now_s, now_s),
+                )
+            except Exception:
+                ir_case_id = ""
+        con.execute(
+            "INSERT INTO soc_incident_triage(incident_id, verdict, severity, analyst_note, tuning_note, escalate_l2, mttr_sec, ir_case_id, created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (incident_id, v, severity.upper(), analyst_note[:500], tuning_note[:500], 1 if escalate_l2 else 0, int(mttr_sec or 0), ir_case_id, now_s),
+        )
+        con.commit()
+    finally:
+        con.close()
+    return {
+        "ok": True,
+        "incident_id": incident_id,
+        "verdict": v,
+        "ir_case_id": ir_case_id,
+        "mttr_sec": int(mttr_sec or 0),
+        "safe_containment": SAFE_CONTAINMENT_GUIDE[v],
+        "created_at": now_s,
+    }
+
+
+def list_incident_triages(db_path: Path, limit: int = 30) -> Dict[str, Any]:
+    con = sqlite3.connect(str(db_path), timeout=5)
+    try:
+        _ensure_triage_table(con)
+        rows = con.execute(
+            "SELECT incident_id, verdict, severity, analyst_note, tuning_note, escalate_l2, mttr_sec, ir_case_id, created_at "
+            "FROM soc_incident_triage ORDER BY id DESC LIMIT ?",
+            (int(limit),),
+        ).fetchall()
+    finally:
+        con.close()
+    items = [
+        {
+            "incident_id": r[0], "verdict": r[1], "severity": r[2],
+            "analyst_note": r[3], "tuning_note": r[4], "escalate_l2": bool(r[5]),
+            "mttr_sec": r[6], "ir_case_id": r[7], "created_at": r[8],
+        }
+        for r in rows
+    ]
+    counts = {"TP": 0, "BTP": 0, "FP": 0}
+    mttrs = []
+    for it in items:
+        if it["verdict"] in counts:
+            counts[it["verdict"]] += 1
+        if it["mttr_sec"] > 0:
+            mttrs.append(it["mttr_sec"])
+    avg_mttr = int(round(sum(mttrs) / len(mttrs))) if mttrs else 0
+    return {"ok": True, "counts": counts, "avg_mttr_sec": avg_mttr, "triages": items}
+
+
+# =============================================================================
+# 9. SOC SIMULATOR MISSION 13 — 7-DAY IOC RETRO-HUNT (WITH SHARED CDN GUARD)
+# =============================================================================
+SHARED_CDN_PREFIXES = ("104.16.", "104.17.", "104.18.", "104.21.", "172.67.", "151.101.", "13.107.", "23.200.", "142.250.")
+
+
+def retro_hunt_iocs(query: str, hours: int = 168) -> Dict[str, Any]:
+    """Hunt an IOC (IP, UltraViewer Partner ID, username, hostname, rule ID) across Wazuh tail & UltraViewer logs."""
+    q = (query or "").strip()
+    if len(q) < 2:
+        return {"ok": False, "error": "Nhập từ khóa/IOC dài ít nhất 2 ký tự (IP, Partner ID, user, tên tiến trình...)"}
+    ql = q.lower()
+    cdn_warning = any(q.startswith(p) for p in SHARED_CDN_PREFIXES)
+
+    wazuh_hits: List[Dict[str, Any]] = []
+    tail_f = DATA_DIR / "wazuh_alerts_tail.json"
+    if tail_f.exists():
+        for ln in reversed(tail_f.read_text("utf-8", errors="ignore").splitlines()):
+            if ql in ln.lower():
+                try:
+                    d = json.loads(ln)
+                    wazuh_hits.append({
+                        "timestamp": str(d.get("timestamp") or "")[:19],
+                        "agent": (d.get("agent") or {}).get("name", "?"),
+                        "rule_id": (d.get("rule") or {}).get("id", ""),
+                        "level": (d.get("rule") or {}).get("level", 0),
+                        "description": str((d.get("rule") or {}).get("description") or "")[:120],
+                        "src_ip": (d.get("data") or {}).get("srcip") or "",
+                    })
+                except Exception:
+                    continue
+                if len(wazuh_hits) >= 25:
+                    break
+
+    uv_hits: List[Dict[str, Any]] = []
+    uv_data = get_ultraview_audit()
+    for s in (uv_data.get("sessions") or []):
+        blob = f"{s.get('partner_id')} {s.get('owner')} {s.get('host_name')} {s.get('host_ip')} {s.get('timestamp')}".lower()
+        if ql in blob:
+            uv_hits.append(s)
+            if len(uv_hits) >= 20:
+                break
+
+    return {
+        "ok": True,
+        "query": q,
+        "window_hours": hours,
+        "cdn_shared_ip_warning": cdn_warning,
+        "cdn_note": (
+            "⚠️ CẢNH BÁO MISSION 13: IP này thuộc dải Shared CDN (Cloudflare/Fastly/Google) — tránh kết luận vội True Positive nếu chỉ khớp IP!"
+            if cdn_warning else ""
+        ),
+        "wazuh_matches": len(wazuh_hits),
+        "ultraview_matches": len(uv_hits),
+        "wazuh_hits": wazuh_hits,
+        "ultraview_hits": uv_hits,
     }
