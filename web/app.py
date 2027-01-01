@@ -59,6 +59,7 @@ import skill_router
 import web_xray_auditor
 import defensive_patch_generator
 import skillspector_bridge
+import tameng_soc_engine
 import netalert_lan_inventory
 import remote_gpu_switcher
 import noc_monitor_v8
@@ -1121,6 +1122,29 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
         <pre id="v8-gpu-out" style="margin-top:8px;display:none;white-space:pre-wrap;font-size:12px;"></pre>
       </div>
     </div>
+
+    <!-- TAMENG-STYLE SOC COMMAND CENTER (v14.0): Detection Trust + Explainable Incidents + Readiness + Dual-AI Debate -->
+    <div class="card" style="margin-top:12px;border-color:#0ea5e9;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h4 style="margin:0;color:#38bdf8;">👁️ Detection Trust &amp; Chống Mù Giám Sát (Tameng-Style · 6 Đường Ống Dữ Liệu Sống)</h4>
+        <button class="btn btn-primary" style="padding:4px 10px;font-size:12px;" onclick="v14LoadTamengSoc()">↻ Quét Detection Trust &amp; Incidents</button>
+      </div>
+      <div id="v14-trust-box" style="font-size:12.5px;">Đang kiểm tra độ tươi 6 ống log/feed...</div>
+    </div>
+
+    <div class="card" style="margin-top:12px;border-color:#f59e0b;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h4 style="margin:0;color:#fbbf24;">🚨 Live Correlated Incidents (Explainable Risk 1–100 · 6 Luật Chuỗi · ⚖️ Dual-AI Debate 0đ)</h4>
+        <span style="font-size:11.5px;color:#94a3b8;">Công thức tường minh: <code>Severity × Confidence × AssetWeight = Risk (1–100)</code></span>
+      </div>
+      <div id="v14-incidents-box" style="font-size:12.5px;">Đang tương quan cảnh báo Wazuh v5.0 (24h)...</div>
+      <div id="v14-debate-box" class="hidden" style="margin-top:10px;background:#020617;border:1px solid #7c3aed;border-radius:8px;padding:10px;font-size:12.5px;"></div>
+    </div>
+
+    <div class="card" style="margin-top:12px;border-color:#22c55e;">
+      <h4 style="margin-top:0;color:#4ade80;">🧪 Enforce Readiness (Defender ASR / WAF 7 Ngày) &amp; ⛓️ SOAR Leash (Giới Hạn Cứng)</h4>
+      <div id="v14-readiness-box" style="font-size:12.5px;">Đang phân tích Readiness 7 ngày qua...</div>
+    </div>
   </div>
 </div>
 
@@ -1810,7 +1834,8 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       <p style="color:#94a3b8;font-size:13px;margin-top:0">Mọi plugin Python đều đi qua <b>AST Sandbox Validator</b> (chặn cứng <code>os/subprocess/sys/socket/eval/exec/open</code>) trước khi nạp nóng vào Passive Auditor.</p>
       <div class="row">
         <div><label>Tên file Plugin (<code>.yaml</code>, <code>.yml</code> hoặc <code>.py</code>)</label><input id="plName" placeholder="passive_custom_rule.yaml"></div>
-        <div style="display:flex;align-items:flex-end;gap:8px">
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-green" onclick="dryRunPluginUI()">🧪 Chạy thử Dry-Run trên Log thật</button>
           <button class="btn btn-primary" onclick="savePluginUI()">💾 Kiểm tra Sandbox &amp; Tải nóng</button>
           <button class="btn btn-gray" onclick="loadPluginsUI()">Tải lại danh sách</button>
         </div>
@@ -1956,6 +1981,102 @@ async function v8LoadNoc(refresh=false){
     document.getElementById('v8-noc-soc').innerHTML = '<table style="width:100%;font-size:12px;">'+(d.soc_services||[]).map(x=>`<tr><td>${x.name}</td><td>:${x.port}</td><td><b style="color:${x.status==='UP'?'#4ade80':'#ef4444'}">${x.status}</b></td></tr>`).join('')+'</table>';
   }catch(e){ console.error(e); }
   v8LoadGpu();
+  v14LoadTamengSoc();
+}
+let _v14CachedIncidents = [];
+async function v14LoadTamengSoc(){
+  try {
+    const [rt, ri, rr] = await Promise.all([
+      fetch('/api/soc/detection-trust'),
+      fetch('/api/soc/incidents?hours=24&min_level=5'),
+      fetch('/api/soc/readiness?hours=168'),
+    ]);
+    if(rt.ok){
+      const t = await rt.json();
+      const col = t.overall_status==='TRUSTED'?'#4ade80':(t.overall_status==='DEGRADED'?'#f59e0b':'#ef4444');
+      document.getElementById('v14-trust-box').innerHTML =
+        `<div style="margin-bottom:8px;">Trạng thái tổng thể: <b style="color:${col}">${t.overall_status} (${t.trust_score}% · ${t.trusted_count}/${t.total_pipelines} ống tươi)</b> · Cập nhật: <code>${t.checked_at}</code></div>` +
+        `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;">` +
+        (t.pipelines||[]).map(p=>{
+          const pc = p.status==='TRUSTED'?'#22c55e':(p.status==='DEGRADED'?'#f59e0b':'#ef4444');
+          const ico = p.status==='TRUSTED'?'🟢':(p.status==='DEGRADED'?'🟡':'🔴');
+          return `<div style="background:#0f172a;border:1px solid ${pc};border-radius:8px;padding:8px;"><b>${ico} ${p.name}</b><div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">${p.detail}</div></div>`;
+        }).join('') + `</div>`;
+    }
+    if(ri.ok){
+      const d = await ri.json();
+      _v14CachedIncidents = d.incidents || [];
+      if(!_v14CachedIncidents.length){
+        document.getElementById('v14-incidents-box').innerHTML = `<div style="color:#4ade80;">✅ Không có sự cố tương quan nào trong ${d.window_hours}h qua (đã phân tích ${d.raw_alerts_analyzed} cảnh báo Wazuh v5.0).</div>`;
+      } else {
+        document.getElementById('v14-incidents-box').innerHTML =
+          `<div style="margin-bottom:6px;color:#94a3b8;">Đã gom <b>${d.raw_alerts_analyzed}</b> cảnh báo Wazuh v5.0 (${d.window_hours}h) thành <b>${d.incidents_count}</b> Unified Incidents:</div>` +
+          `<div style="overflow-x:auto;"><table style="width:100%;font-size:12px;border-collapse:collapse;"><thead><tr style="border-bottom:1px solid #1e293b;color:#94a3b8;text-align:left;"><th style="padding:6px;">Risk</th><th style="padding:6px;">Incident &amp; Luật Chuỗi</th><th style="padding:6px;">Máy chủ / IP</th><th style="padding:6px;">Công thức điểm tường minh</th><th style="padding:6px;">Thao tác</th></tr></thead><tbody>` +
+          _v14CachedIncidents.slice(0,12).map((inc, idx)=>{
+            const sc = inc.scoring||{};
+            const rc = sc.risk_score>=80?'#ef4444':(sc.risk_score>=60?'#f97316':(sc.risk_score>=35?'#eab308':'#22c55e'));
+            return `<tr style="border-bottom:1px solid rgba(255,255,255,.06);">
+              <td style="padding:6px;"><b style="color:${rc};font-size:14px;">${sc.risk_score}/100</b><div style="font-size:10.5px;">${sc.risk_band}</div></td>
+              <td style="padding:6px;"><b>${(inc.title||'').replace(/</g,'&lt;')}</b><div style="font-size:11px;color:#38bdf8;margin-top:2px;">${(inc.detection_kinds||[]).join(' · ')} (${inc.event_count} sự kiện)</div><div style="font-size:11px;color:#94a3b8;">👉 ${(inc.recommended_action||'').replace(/</g,'&lt;')}</div></td>
+              <td style="padding:6px;font-family:monospace;">${(inc.agents||[]).join(', ')}<br>${inc.src_ip||'-'}</td>
+              <td style="padding:6px;font-size:11px;color:#cbd5e1;">${(sc.formula_explained||'').replace(/</g,'&lt;')}</td>
+              <td style="padding:6px;white-space:nowrap;"><button class="btn btn-ai" style="padding:4px 8px;font-size:11px;" onclick="v14RunDebate(${idx})">⚖️ Dual-AI Debate</button></td>
+            </tr>`;
+          }).join('') + `</tbody></table></div>`;
+      }
+    }
+    if(rr.ok){
+      const rd = await rr.json();
+      const asr = rd.defender_asr_audit || {};
+      const waf = rd.edge_waf_crowdsec || {};
+      const leash = rd.soar_leash || {};
+      const ac = asr.verdict==='READY_FOR_BLOCK'?'#4ade80':'#f59e0b';
+      document.getElementById('v14-readiness-box').innerHTML =
+        `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;">
+          <div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:10px;">
+            <b>🛡️ Defender ASR Audit → Block Readiness (7 ngày)</b>
+            <div style="margin-top:4px;">Readiness: <b style="color:${ac}">${asr.readiness_pct}% (${asr.verdict})</b> · Chạm luật Audit: <b>${asr.audit_rule_hits_7d}</b></div>
+            <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">${asr.recommendation||''}</div>
+          </div>
+          <div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:10px;">
+            <b>⛓️ SOAR Leash (Giới Hạn Cứng Không Thể Tắt)</b>
+            <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">${leash.statement||''}</div>
+            <div style="font-size:11px;color:#38bdf8;margin-top:4px;">Edge WAF: ${waf.mode||''} (${waf.waf_events_7d||0} sự kiện/7d) · Max TTL: ${leash.max_ban_ttl_hours||24}h · Lease: ${leash.human_lease_ttl_sec||90}s</div>
+          </div>
+        </div>`;
+    }
+  } catch(e){ console.error('v14LoadTamengSoc:', e); }
+}
+async function v14RunDebate(idx){
+  const inc = _v14CachedIncidents[idx];
+  if(!inc) return;
+  const box = document.getElementById('v14-debate-box');
+  box.classList.remove('hidden');
+  box.innerHTML = `<span style="color:#c4b5fd;">⚖️ Đang chạy Dual-AI Debate Local 0đ (Prosecutor <code>deepseek-v4-pro-9b-32k</code> vs Advocate <code>qwen3-vl:8b</code>) cho <code>${inc.incident_id}</code>...</span>`;
+  try {
+    const r = await fetch('/api/soc/incidents/debate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({incident: inc})});
+    const d = await r.json();
+    if(!r.ok){ box.innerHTML = `<span style="color:#f87171;">❌ Lỗi Debate: ${d.detail||r.status}</span>`; return; }
+    const vc = d.verdict==='CONFIRMED_ATTACK'?'#ef4444':(d.verdict==='LIKELY_BENIGN'?'#4ade80':'#f59e0b');
+    box.innerHTML = `
+      <div style="margin-bottom:8px;"><b>⚖️ Phán quyết Dual-AI (${d.elapsed_sec}s · Local 0đ):</b> <b style="color:${vc};font-size:14px;">${d.verdict}</b></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;">
+        <div style="background:#1e1b4b;padding:8px;border-radius:6px;border-left:3px solid #ef4444;"><b>🔴 AI Prosecutor (<code>${d.prosecutor.model}</code>)</b><pre style="white-space:pre-wrap;font-size:12px;margin:4px 0 0;">${(d.prosecutor.argument_md||'').replace(/</g,'&lt;')}</pre></div>
+        <div style="background:#052e16;padding:8px;border-radius:6px;border-left:3px solid #22c55e;"><b>🟢 AI Benign Advocate (<code>${d.advocate.model}</code>)</b><pre style="white-space:pre-wrap;font-size:12px;margin:4px 0 0;">${(d.advocate.argument_md||'').replace(/</g,'&lt;')}</pre></div>
+      </div>`;
+  } catch(e){ box.innerHTML = `<span style="color:#f87171;">❌ Lỗi kết nối: ${e}</span>`; }
+}
+async function dryRunPluginUI(){
+  const filename = (document.getElementById('plName')||{}).value?.trim() || 'dryrun_rule.yaml';
+  const content = (document.getElementById('plContent')||{}).value || '';
+  const msg = document.getElementById('plMsg');
+  if(!content.trim()){ msg.innerHTML = '<span style="color:#f59e0b;">⚠️ Nhập nội dung rule YAML hoặc Python trước khi chạy thử Dry-Run!</span>'; return; }
+  msg.innerHTML = '<span style="color:#38bdf8;">🧪 Đang kiểm tra AST Sandbox &amp; chạy thử Dry-Run trên mẫu log ERP/API...</span>';
+  const r = await fetch('/api/plugins/dry-run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({filename, content})});
+  const d = await r.json();
+  if(!r.ok || !d.ok){ msg.innerHTML = `<span style="color:#f87171;">❌ ${d.error||d.detail||r.status}</span>`; return; }
+  const col = d.readiness==='SAFE_TO_ENABLE'?'#4ade80':'#f59e0b';
+  msg.innerHTML = `<span style="color:${col};font-weight:600;">${d.verdict_msg}</span>`;
 }
 async function v8LoadGpu(){
   try{
@@ -5338,6 +5459,47 @@ async def api_skillspector_latest(request: Request, refresh: bool = False):
         chk = await asyncio.to_thread(skillspector_bridge.run_scheduled_skillspector_check, LAB_ROOT / "skills", False)
         return chk
     return {"ok": True, "snapshot": skillspector_bridge.get_latest_snapshot()}
+
+
+# =============================================================================
+# v14.0 TAMENG-STYLE SOC APIs — Detection Trust, Explainable Incidents, Readiness, Dual-AI Debate & Rule Dry-Run
+# =============================================================================
+
+@app.get("/api/soc/detection-trust")
+async def api_soc_detection_trust(request: Request):
+    require_auth(request)
+    return await asyncio.to_thread(tameng_soc_engine.compute_detection_trust, LAB_ROOT, DB_PATH)
+
+
+@app.get("/api/soc/incidents")
+async def api_soc_live_incidents(request: Request, hours: int = 24, min_level: int = 5):
+    require_auth(request)
+    return await asyncio.to_thread(tameng_soc_engine.correlate_live_incidents, hours, min_level, DB_PATH)
+
+
+@app.get("/api/soc/readiness")
+async def api_soc_enforce_readiness(request: Request, hours: int = 168):
+    require_auth(request)
+    return await asyncio.to_thread(tameng_soc_engine.check_enforce_readiness, hours)
+
+
+@app.post("/api/soc/incidents/debate")
+async def api_soc_incident_debate(request: Request):
+    require_auth(request)
+    body = await request.json()
+    inc = body.get("incident")
+    if not isinstance(inc, dict):
+        raise HTTPException(400, "Missing incident object")
+    return await asyncio.to_thread(tameng_soc_engine.run_dual_ai_debate, inc, OLLAMA_URL)
+
+
+@app.post("/api/plugins/dry-run")
+async def api_plugins_dry_run(request: Request):
+    require_auth(request)
+    body = await request.json()
+    filename = (body.get("filename") or "test_rule.yaml").strip()
+    content = body.get("content") or ""
+    return await asyncio.to_thread(tameng_soc_engine.dry_run_plugin_on_recent_logs, filename, content, REPORTS_ROOT)
 
 
 @app.post("/api/skillspector/scan")

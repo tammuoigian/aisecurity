@@ -624,6 +624,18 @@ def aisec_skillspector_scan(target_path: str = "", project_id: str = "", use_llm
     return _api("POST", "/api/skillspector/scan", body, timeout=240)
 
 
+@mcp.tool()
+def aisec_soc_detection_trust() -> dict:
+    """Check Tameng-style Detection Trust & Blind-Spot status across 6 live telemetry pipelines (Wazuh v5.0, TrueNAS Syslog, Fleet Collector, MISP/KEV, OpenCanary, Ed25519 Ledger) (v14.0)."""
+    return _api("GET", "/api/soc/detection-trust", timeout=25)
+
+
+@mcp.tool()
+def aisec_soc_live_incidents(hours: int = 24, min_level: int = 5) -> dict:
+    """Correlate live Wazuh v5.0 alerts into Tameng-style Unified Incidents with explainable Risk (Severity x Confidence x AssetWeight = 1-100), 6 sequence rules, and SOAR Leash policy (v14.0)."""
+    return _api("GET", f"/api/soc/incidents?hours={int(hours)}&min_level={int(min_level)}", timeout=30)
+
+
 def _run_self_check() -> int:
     """Verify connectivity and authentication to AISEC_URL without printing any secrets."""
     health = _api("GET", "/api/health", timeout=10)
@@ -645,7 +657,7 @@ def _run_self_check() -> int:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server (v14.0 — 51 Tools)")
+    ap = argparse.ArgumentParser(description="mcp-aisecurityaudit MCP Server (v14.0 — 53 Tools)")
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=2811)

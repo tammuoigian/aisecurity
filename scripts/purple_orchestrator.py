@@ -578,6 +578,7 @@ def _collect_v14_digest_addons(servers: List[Dict[str, Any]]) -> Dict[str, str]:
         "kernel_hygiene": "Chưa có dữ liệu kernel",
         "orch_graph": "Dual Graph · SQLite WAL · CrowdSec v1.8.3 HA",
         "skillspector": "NVIDIA/SkillSpector v2.14 (chưa có snapshot)",
+        "detection_trust": "Detection Trust (chưa đo)",
         "skillspector_alerts": [],
     }
     lab_root = Path(__file__).resolve().parent.parent
@@ -647,6 +648,13 @@ def _collect_v14_digest_addons(servers: List[Dict[str, Any]]) -> Dict[str, str]:
                 out["skillspector_alerts"] = [
                     f"SkillSpector phát hiện {act_sev.get('CRITICAL',0)} CRITICAL / {act_sev.get('HIGH',0)} HIGH thật trong kho AI Skills!"
                 ]
+    except Exception:
+        pass
+    try:
+        import tameng_soc_engine as _tse
+        tr = _tse.compute_detection_trust(lab_root=lab_root, db_path=lab_root / "web" / "audit_enterprise.db")
+        t_ico = "✅" if tr.get("overall_status") == "TRUSTED" else ("⚠️" if tr.get("overall_status") == "DEGRADED" else "🚨")
+        out["detection_trust"] = f"<b>{tr.get('trusted_count',0)}/{tr.get('total_pipelines',6)} nguồn tươi</b> (<code>{tr.get('trust_score',0)}% {tr.get('overall_status','?')}</code>) {t_ico}"
     except Exception:
         pass
     return out
@@ -738,6 +746,7 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
         f"• 🛡️ Edge WAAP: Regression <b>{edge_blocked_all}</b> (<code>[{edge_codes}]</code>) | Biến thể mới: {mut_str}",
         f"• 🧠 AI Guardrails: {v14['aivss_aidr']}",
         f"• 🔬 SkillSpector v2.14: {v14['skillspector']}",
+        f"• 👁️ Detection Trust: {v14['detection_trust']}",
         f"• 🐧 Kernel Hygiene: {v14['kernel_hygiene']}",
         f"• ⚙️ Platform Core: {v14['orch_graph']}",
         f"• 🌍 OASM EASM: {easm_str}",
