@@ -215,6 +215,36 @@ def download_tg_photo_b64(token: str, file_id: str) -> str:
         return base64.b64encode(r.read()).decode("ascii")
 
 
+def download_tg_audio_b64(token: str, file_id: str) -> tuple:
+    info = tg_call(token, "getFile", {"file_id": file_id}, timeout=15)
+    fpath = (info.get("result") or {}).get("file_path") or ""
+    if not fpath:
+        return "", "voice.ogg"
+    url = f"https://api.telegram.org/file/bot{token}/{fpath}"
+    with urllib.request.urlopen(url, timeout=25, context=TG_SSL_CTX) as r:
+        return base64.b64encode(r.read()).decode("ascii"), Path(fpath).name
+
+
+VOICE_FORBIDDEN_WRITE_RE = re.compile(
+    r"(?i)(/approve|/soar_ban|chặn\s+ip|ban\s+ip|khởi\s+động\s+lại|restart\s+server|tắt\s+máy|shutdown|xóa\s+dữ\s+liệu)"
+)
+
+
+def route_voice_shortcut(vtext: str) -> str:
+    low = (vtext or "").lower().strip()
+    if any(k in low for k in ("mù giám sát", "detection trust", "độ tin cậy nguồn", "ống log", "readiness")):
+        return "/trust"
+    if any(k in low for k in ("sự cố 24", "incidents", "cảnh báo gom nhóm", "tương quan sự cố")):
+        return "/incidents"
+    if any(k in low for k in ("skillspector", "quét skill", "kiểm tra skill")):
+        return "/skillspector"
+    if any(k in low for k in ("kiểm tra hệ thống", "trạng thái máy chủ", "8 máy chủ", "10 website", "monitor", "noc")):
+        return "/monitor"
+    if any(k in low for k in ("phiên bản kernel", "kiểm tra kernel", "quên reboot")):
+        return "/kernel"
+    return ""
+
+
 def register_commands(token: str):
     cmds = [
         {"command": "help", "description": "Cẩm nang 1 phút theo tình huống thực tế (v14.0)"},
@@ -296,7 +326,9 @@ def build_help_text() -> str:
         "• /triage — AI phân tích cảnh báo 24h & dựng Attack Storyline\n"
         "• /dfir — Săn dấu hiệu tiền-Ransomware trên 10.7.0.0/24\n"
         "• /soar_ban <IP> → /approve <LEASE_ID> — Chặn IP ngoài (Ed25519 90s)\n\n"
-        "🧠 4. QUẢN LÝ AI & CHAT TỰ NHIÊN\n"
+        "🧠 4. QUẢN LÝ AI, GIỌNG NÓI TIẾNG VIỆT (0 GPU) & CHAT\n"
+        "• 🎙️ Giữ nút Mic gửi tin nhắn thoại Tiếng Việt — TinyASR tự dịch (<0.5s, 0 GPU) và thực thi tra cứu (/monitor, /trust, /incidents, /skillspector) hoặc nói 'Ghi sự cố: ...' để mở IR Case!\n"
+        "• 🔐 Chốt Zero-Trust: Giọng nói chỉ tra cứu/ghi chú — tuyệt đối KHÔNG tự duyệt /approve hay chặn IP.\n"
         "• /gpu_mode | /model | /unload | /reset\n"
         "• Hoặc nhắn Tiếng Việt tự nhiên / gửi ảnh chụp lỗi để AI phân tích!\n"
         "🌐 Web Portal (LAN): http://10.7.0.3:2810"
@@ -339,6 +371,42 @@ def main():
                 mid = msg.get("message_id")
                 text = (msg.get("text") or msg.get("caption") or "").strip()
                 photos = msg.get("photo") or []
+                voice_obj = msg.get("voice") or msg.get("audio")
+                from_voice = False
+
+                if voice_obj and not text:
+                    try:
+                        tg_call(token, "sendChatAction", {"chat_id": cid, "action": "typing"}, timeout=8)
+                    except Exception:
+                        pass
+                    try:
+                        ab64, afn = download_tg_audio_b64(token, voice_obj["file_id"])
+                        vres = siem_secops_call("/api/voice/transcribe", {"audio_b64": ab64, "filename": afn, "lang": "vi"}, timeout=60)
+                        vtext = (vres.get("text") or "").strip()
+                        ms = vres.get("elapsed_ms", 0)
+                        if not vtext:
+                            send_text(token, cid, f"🎙️ TinyASR ({ms}ms · 0 GPU) không nghe rõ lời nói trong đoạn ghi âm — anh nói lại gần mic hơn nhé!", reply_to=mid)
+                            continue
+                        send_text(token, cid, f"🎙️ Đã nghe ({ms}ms · TinyASR CPU · 0 GPU):\n\"{vtext}\"", reply_to=mid)
+                        if VOICE_FORBIDDEN_WRITE_RE.search(vtext):
+                            send_text(
+                                token, cid,
+                                "🔐 [ZERO-TRUST VOICE GUARDRAIL] Lệnh ghi/chặn/restart KHÔNG được phép kích hoạt bằng giọng nói. Vui lòng gõ lệnh trực tiếp (VD: /soar_ban <IP> → /approve <LEASE_ID>) để xác nhận!",
+                                reply_to=mid,
+                            )
+                            continue
+                        low_v = vtext.lower()
+                        if low_v.startswith(("ghi sự cố", "tạo sự cố", "mở case", "ghi nhận sự cố")):
+                            c_res = siem_secops_call("/api/cases", {"title": vtext[:160], "severity": "MEDIUM", "owner": f"telegram:{uid}", "description": f"[Voice-to-IR-Case via TinyASR 0 GPU]\n{vtext}"}, timeout=20)
+                            c_obj = c_res.get("case") or {}
+                            send_text(token, cid, f"🐝 Đã tạo IR Case từ giọng nói!\n• Mã Case: {c_obj.get('id','?')}\n• Nội dung: {vtext}\n🌐 Xem & đẩy TheHive 5 tại Tab 8: http://10.7.0.3:2810", reply_to=mid)
+                            continue
+                        shortcut = route_voice_shortcut(vtext)
+                        text = shortcut if shortcut else vtext
+                        from_voice = True
+                    except Exception as ex:
+                        send_text(token, cid, f"⚠️ Lỗi dịch giọng nói TinyASR: {str(ex)[:180]}", reply_to=mid)
+                        continue
 
                 if text.startswith("ACEFOODS_COLAB_AUTOSYNC|"):
                     parts = text.split("|")

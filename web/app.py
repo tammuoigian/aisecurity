@@ -60,6 +60,7 @@ import web_xray_auditor
 import defensive_patch_generator
 import skillspector_bridge
 import tameng_soc_engine
+import tinyasr_bridge
 import netalert_lan_inventory
 import remote_gpu_switcher
 import noc_monitor_v8
@@ -1075,6 +1076,7 @@ body.hints-hidden .notion-hint,body.hints-hidden .onboard-card{display:none!impo
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
         <button class="btn btn-ai" onclick="runPurpleHunt()">🟣 Chạy Purple AI Hunt</button>
+        <button class="btn btn-green" id="voiceMicBtn" onclick="toggleVoiceMic('purpleQ')">🎙️ Nói câu hỏi (Tiếng Việt · 0 GPU)</button>
         <button class="btn btn-gray" style="font-size:11.5px;padding:4px 9px" onclick="setPurplePreset('Tổng hợp các lỗ hổng CRITICAL, CISA KEV và phát hiện [PROOF-VERIFIED] quan trọng nhất kèm kế hoạch vá ưu tiên?')">Gợi ý: Top CRITICAL &amp; KEV</button>
         <button class="btn btn-gray" style="font-size:11.5px;padding:4px 9px" onclick="setPurplePreset('Kiểm tra có dấu hiệu DFIR IOC, brute-force SSH, webshell hoặc cấu hình yếu chống AI Agent tấn công không?')">Gợi ý: Săn DFIR &amp; IOC</button>
         <button class="btn btn-gray" style="font-size:11.5px;padding:4px 9px" onclick="setPurplePreset('Đề xuất các lệnh cô lập và hardening Nginx/Firewall an toàn (Human-in-the-Loop) để giảm rủi ro ngay?')">Gợi ý: Containment Playbook</button>
@@ -2077,6 +2079,53 @@ async function dryRunPluginUI(){
   if(!r.ok || !d.ok){ msg.innerHTML = `<span style="color:#f87171;">❌ ${d.error||d.detail||r.status}</span>`; return; }
   const col = d.readiness==='SAFE_TO_ENABLE'?'#4ade80':'#f59e0b';
   msg.innerHTML = `<span style="color:${col};font-weight:600;">${d.verdict_msg}</span>`;
+}
+let _voiceRec = null, _voiceChunks = [];
+async function toggleVoiceMic(targetInputId){
+  const btn = document.getElementById('voiceMicBtn');
+  if(_voiceRec && _voiceRec.state === 'recording'){
+    _voiceRec.stop();
+    if(btn) btn.textContent = '⏳ Đang dịch Tiếng Việt (0 GPU)...';
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    alert('Trình duyệt cần HTTPS hoặc localhost để mở Micro. Anh có thể gửi tin nhắn thoại trực tiếp cho Bot Telegram @dntvn_bot!');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    _voiceChunks = [];
+    _voiceRec = new MediaRecorder(stream);
+    _voiceRec.ondataavailable = e => { if(e.data && e.data.size > 0) _voiceChunks.push(e.data); };
+    _voiceRec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(_voiceChunks, {type: 'audio/webm'});
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const b64 = String(reader.result||'').split(',')[1] || '';
+        try {
+          const r = await fetch('/api/voice/transcribe', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({audio_b64: b64, filename:'mic.webm', lang:'vi'})});
+          const d = await r.json();
+          if(r.ok && d.ok){
+            const inp = document.getElementById(targetInputId);
+            if(inp) inp.value = d.text || '';
+            if(btn) btn.textContent = `🎙️ Xong (${d.elapsed_ms}ms · 0 GPU) — Nói lại`;
+          } else {
+            alert('Lỗi TinyASR: ' + (d.error || d.detail || r.status));
+            if(btn) btn.textContent = '🎙️ Nói câu hỏi (Tiếng Việt · 0 GPU)';
+          }
+        } catch(ex){
+          alert('Lỗi gửi âm thanh: ' + ex);
+          if(btn) btn.textContent = '🎙️ Nói câu hỏi (Tiếng Việt · 0 GPU)';
+        }
+      };
+      reader.readAsDataURL(blob);
+    };
+    _voiceRec.start();
+    if(btn) btn.textContent = '⏹️ Đang nghe... (Bấm để dừng & dịch)';
+  } catch(e){
+    alert('Không mở được Micro: ' + e);
+  }
 }
 async function v8LoadGpu(){
   try{
@@ -5500,6 +5549,37 @@ async def api_plugins_dry_run(request: Request):
     filename = (body.get("filename") or "test_rule.yaml").strip()
     content = body.get("content") or ""
     return await asyncio.to_thread(tameng_soc_engine.dry_run_plugin_on_recent_logs, filename, content, REPORTS_ROOT)
+
+
+# =============================================================================
+# v14.0 ZERO-GPU VIETNAMESE VOICE API — TelegramMessenger/TinyASR (AVX-512 CPU)
+# =============================================================================
+
+@app.get("/api/voice/status")
+def api_voice_status(request: Request):
+    require_auth(request)
+    return tinyasr_bridge.check_tinyasr_status()
+
+
+@app.post("/api/voice/transcribe")
+async def api_voice_transcribe(request: Request):
+    """On-premises Vietnamese speech-to-text via TelegramMessenger/TinyASR (0 MB GPU, <0.5s CPU)."""
+    require_auth(request)
+    import base64
+    body = await request.json()
+    audio_b64 = (body.get("audio_b64") or "").strip()
+    if not audio_b64:
+        raise HTTPException(400, "Missing audio_b64")
+    try:
+        raw = base64.b64decode(audio_b64)
+    except Exception:
+        raise HTTPException(400, "Invalid base64 audio payload")
+    filename = (body.get("filename") or "voice.ogg").strip()
+    lang = (body.get("lang") or "vi").strip() or "vi"
+    res = await asyncio.to_thread(tinyasr_bridge.transcribe_audio_bytes, raw, filename, lang)
+    if not res.get("ok"):
+        raise HTTPException(500, res.get("error", "TinyASR transcription failed"))
+    return res
 
 
 @app.post("/api/skillspector/scan")
