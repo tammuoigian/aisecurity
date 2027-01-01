@@ -62,6 +62,9 @@ ASSET_CRITICALITY: Dict[str, Tuple[float, str]] = {
     "10.7.0.3": (0.95, "SIEM/SOC Core"),
     "Web-Marketing": (0.65, "Public Marketing Web (10.7.0.17)"),
     "10.7.0.17": (0.65, "Public Marketing Web"),
+    "TrueNAS": (0.98, "TrueNAS Immutable Backup Vault (20.0.0.134 / 103.141.177.106)"),
+    "20.0.0.134": (0.98, "TrueNAS Immutable Backup Vault (LAN)"),
+    "103.141.177.106": (0.98, "TrueNAS Vault Public IP (TPCloud)"),
 }
 
 # Immutable SOAR Leash limits ("Limits that no policy can lift")
