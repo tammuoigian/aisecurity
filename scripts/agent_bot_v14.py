@@ -219,6 +219,8 @@ def register_commands(token: str):
     cmds = [
         {"command": "help", "description": "Cẩm nang 1 phút theo tình huống thực tế (v14.0)"},
         {"command": "monitor", "description": "NOC Monitor 24/7 (8/8 Server · 10/10 Domain · 6/6 SOC)"},
+        {"command": "trust", "description": "Detection Trust 6 ống log & Defender ASR Readiness 7 ngày"},
+        {"command": "incidents", "description": "Live Correlated Incidents 24h (Risk 1-100 tường minh & SOAR Leash)"},
         {"command": "cve", "description": "Tra cứu Zero-Key CVE (NVD + EPSS + CISA KEV + SSVC v2)"},
         {"command": "wazuh", "description": "Kiểm tra 8/8 Wazuh v5.0.0 agents & CVE Critical/High"},
         {"command": "aivss", "description": "Kiểm định OWASP AIVSS v1.0 (13/13) & AIDR-Lite v2"},
@@ -280,6 +282,8 @@ def build_help_text() -> str:
         "━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "📅 1. GIÁM SÁT HẰNG NGÀY (5 PHÚT SÁNG)\n"
         "• /monitor — Kiểm tra sống 8/8 Server · 10/10 Domain · 6/6 SOC\n"
+        "• /trust — Detection Trust 6 ống log (Chống mù giám sát) & ASR Readiness 7 ngày\n"
+        "• /incidents — Live Correlated Incidents 24h (Risk 1–100 tường minh & 6 luật chuỗi)\n"
         "• /kernel — Xem phiên bản Kernel Ubuntu & cảnh báo quên reboot >7d\n"
         "• /ledger — Xác minh sổ cái SHA-256 + Ed25519 nguyên vẹn\n\n"
         "🔍 2. TRA CỨU LỖ HỔNG & KIỂM ĐỊNH AI\n"
@@ -542,6 +546,54 @@ def main():
                         send_text(token, cid, msg_e, reply_to=mid)
                     except Exception as ex:
                         send_text(token, cid, f"⚠️ Lỗi chạy OASM EASM: {str(ex)[:180]}", reply_to=mid)
+                    continue
+                if cmd == "/trust":
+                    try:
+                        tr = siem_secops_call("/api/soc/detection-trust", timeout=25)
+                        rd = siem_secops_call("/api/soc/readiness?hours=168", timeout=25)
+                        asr = rd.get("defender_asr_audit") or {}
+                        lines_t = [
+                            "👁️ [DETECTION TRUST & ENFORCE READINESS — TAMENG SOC v14.0]",
+                            f"• Trạng thái tổng thể: {tr.get('overall_status','?')} ({tr.get('trust_score',0)}% · {tr.get('trusted_count',0)}/{tr.get('total_pipelines',6)} ống tươi)",
+                        ]
+                        for p in (tr.get("pipelines") or []):
+                            ico = "🟢" if p.get("status") == "TRUSTED" else ("🟡" if p.get("status") == "DEGRADED" else "🔴")
+                            lines_t.append(f"  {ico} {p.get('name')}: {p.get('detail')}")
+                        lines_t.append(
+                            f"\n🧪 Defender ASR Audit (7 ngày): {asr.get('readiness_pct',100)}% ({asr.get('verdict','?')}) · "
+                            f"{asr.get('audit_rule_hits_7d',0)} chạm luật\n• {asr.get('recommendation','')}"
+                        )
+                        lines_t.append("🌐 Chi tiết Tab 11: http://10.7.0.3:2810")
+                        send_text(token, cid, "\n".join(lines_t), reply_to=mid)
+                    except Exception as ex:
+                        send_text(token, cid, f"⚠️ Lỗi kiểm tra Detection Trust: {str(ex)[:180]}", reply_to=mid)
+                    continue
+                if cmd == "/incidents":
+                    try:
+                        inc = siem_secops_call("/api/soc/incidents?hours=24&min_level=5", timeout=30)
+                        items = inc.get("incidents") or []
+                        lines_i = [
+                            "🚨 [LIVE CORRELATED INCIDENTS 24H — EXPLAINABLE RISK 1–100]",
+                            f"• Đã phân tích: {inc.get('raw_alerts_analyzed',0)} cảnh báo Wazuh v5.0 → {inc.get('incidents_count',0)} sự cố gom nhóm",
+                        ]
+                        if not items:
+                            lines_i.append("✅ Không phát hiện sự cố tương quan nào (mức ≥ 5) trong 24h qua!")
+                        else:
+                            for it in items[:6]:
+                                sc = it.get("scoring") or {}
+                                lines_i.append(
+                                    f"• [{sc.get('risk_band')}] Risk {sc.get('risk_score')}/100 — {it.get('title','')[:90]}\n"
+                                    f"  └ Host: {', '.join(it.get('agents') or [])} | Luật: {', '.join(it.get('detection_kinds') or [])}\n"
+                                    f"  └ Công thức: {sc.get('formula_explained','')}\n"
+                                    f"  └ 👉 {it.get('recommended_action','')}"
+                                )
+                        leash = inc.get("soar_leash") or {}
+                        if leash.get("statement"):
+                            lines_i.append(f"\n⛓️ SOAR Leash: {leash['statement']}")
+                        lines_i.append("🌐 Dual-AI Debate (0đ) trên Tab 11: http://10.7.0.3:2810")
+                        send_text(token, cid, "\n".join(lines_i), reply_to=mid)
+                    except Exception as ex:
+                        send_text(token, cid, f"⚠️ Lỗi truy vấn Live Incidents: {str(ex)[:180]}", reply_to=mid)
                     continue
                 if cmd == "/skillspector":
                     use_deep = "deep" in text.lower()

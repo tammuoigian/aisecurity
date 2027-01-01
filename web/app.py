@@ -6087,6 +6087,8 @@ async def _v8_background_worker():
     last_purple_day = ""
     last_digest_day = ""
     last_skillspector_ts = 0.0
+    last_trust_ts = 0.0
+    last_blind_ids: set = set()
     while True:
         try:
             await noc_monitor_v8.run_monitor_cycle()
@@ -6108,6 +6110,30 @@ async def _v8_background_worker():
                 sp_chk = await asyncio.to_thread(skillspector_bridge.run_scheduled_skillspector_check, LAB_ROOT / "skills", False)
                 if sp_chk.get("ok") and sp_chk.get("should_alert") and sp_chk.get("telegram_html"):
                     await asyncio.to_thread(purple_orchestrator._send_telegram, sp_chk["telegram_html"])
+            # Tameng Blind-Spot Watchdog (Every 15 min): Edge-triggered alert ONLY when a source turns BLIND or recovers
+            if (time.monotonic() - last_trust_ts) >= 900:
+                last_trust_ts = time.monotonic()
+                tr = await asyncio.to_thread(tameng_soc_engine.compute_detection_trust, LAB_ROOT, DB_PATH)
+                cur_blinds = {p["id"]: p for p in (tr.get("pipelines") or []) if p.get("status") == "BLIND"}
+                cur_ids = set(cur_blinds.keys())
+                new_blinds = cur_ids - last_blind_ids
+                recovered = last_blind_ids - cur_ids
+                if new_blinds:
+                    lines_b = [
+                        "🚨 <b>[AI Security Audit v14.0 — CẢNH BÁO MÙ GIÁM SÁT (BLIND-SPOT)]</b>",
+                        f"🕒 <code>{tr.get('checked_at','')}</code> | Trust: <b>{tr.get('trust_score',0)}%</b> ({tr.get('trusted_count',0)}/{tr.get('total_pipelines',6)} tươi)",
+                    ]
+                    for bid in sorted(new_blinds):
+                        bp = cur_blinds[bid]
+                        lines_b.append(f"• 🔴 <b>{bp.get('name')}</b>: {bp.get('detail')}")
+                    lines_b.append("💬 Gõ <code>/trust</code> hoặc mở Tab 11: http://10.7.0.3:2810")
+                    await asyncio.to_thread(purple_orchestrator._send_telegram, "\n".join(lines_b))
+                elif recovered and not cur_ids:
+                    await asyncio.to_thread(
+                        purple_orchestrator._send_telegram,
+                        f"✅ <b>[Detection Trust PHỤC HỒI — 100% TRUSTED]</b>\n• Các ống log đã hoạt động lại bình thường: <code>{', '.join(sorted(recovered))}</code> ({tr.get('trusted_count',6)}/{tr.get('total_pipelines',6)} tươi).",
+                    )
+                last_blind_ids = cur_ids
         except Exception:
             pass
         await asyncio.sleep(60)

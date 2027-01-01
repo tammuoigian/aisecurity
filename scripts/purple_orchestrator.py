@@ -579,7 +579,9 @@ def _collect_v14_digest_addons(servers: List[Dict[str, Any]]) -> Dict[str, str]:
         "orch_graph": "Dual Graph · SQLite WAL · CrowdSec v1.8.3 HA",
         "skillspector": "NVIDIA/SkillSpector v2.14 (chưa có snapshot)",
         "detection_trust": "Detection Trust (chưa đo)",
+        "soc_readiness_incidents": "ASR Readiness · Live Incidents (chưa đo)",
         "skillspector_alerts": [],
+        "detection_trust_alerts": [],
     }
     lab_root = Path(__file__).resolve().parent.parent
     try:
@@ -652,9 +654,23 @@ def _collect_v14_digest_addons(servers: List[Dict[str, Any]]) -> Dict[str, str]:
         pass
     try:
         import tameng_soc_engine as _tse
-        tr = _tse.compute_detection_trust(lab_root=lab_root, db_path=lab_root / "web" / "audit_enterprise.db")
+        db_p = lab_root / "web" / "audit_enterprise.db"
+        tr = _tse.compute_detection_trust(lab_root=lab_root, db_path=db_p)
         t_ico = "✅" if tr.get("overall_status") == "TRUSTED" else ("⚠️" if tr.get("overall_status") == "DEGRADED" else "🚨")
         out["detection_trust"] = f"<b>{tr.get('trusted_count',0)}/{tr.get('total_pipelines',6)} nguồn tươi</b> (<code>{tr.get('trust_score',0)}% {tr.get('overall_status','?')}</code>) {t_ico}"
+        for bs in (tr.get("blind_spots") or []):
+            if bs.get("status") == "BLIND":
+                out["detection_trust_alerts"].append(f"Mù giám sát (BLIND): {bs.get('name','?')} — {bs.get('detail','')}")
+        rd = _tse.check_enforce_readiness(hours=168)
+        asr = rd.get("defender_asr_audit") or {}
+        inc = _tse.correlate_live_incidents(hours=24, min_level=5, db_path=db_p)
+        inc_cnt = int(inc.get("incidents_count", 0))
+        top_risk = (inc.get("incidents") or [{}])[0].get("scoring", {}).get("risk_score", 0) if inc_cnt > 0 else 0
+        inc_lbl = f"<b>0 sự cố</b> ✅" if inc_cnt == 0 else f"<b>{inc_cnt} sự cố</b> (max Risk <code>{top_risk}/100</code>)"
+        out["soc_readiness_incidents"] = (
+            f"ASR Audit 7d: <b>{asr.get('readiness_pct',100)}%</b> (<code>{asr.get('audit_rule_hits_7d',0)}</code> hit · <code>{asr.get('verdict','?')}</code>) · "
+            f"Live Incidents 24h: {inc_lbl}"
+        )
     except Exception:
         pass
     return out
@@ -717,6 +733,8 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
     v14 = _collect_v14_digest_addons(mon.get("servers") or [])
     if v14.get("skillspector_alerts"):
         alerts.extend(v14["skillspector_alerts"])
+    if v14.get("detection_trust_alerts"):
+        alerts.extend(v14["detection_trust_alerts"])
     inv_str = f"<b>{inv.get('passed',0)}/{inv.get('total',27)} PASS</b>" + (" ✅" if inv.get("failed_count", 0) == 0 else f" ⚠️ ({inv.get('failed_count')} lỗi)")
     led_str = f"<b>{led.get('intact',0)}/{led.get('total',0)} sự kiện nguyên vẹn</b>" + (" ✅" if led.get("ok") else " ❌ TAMPERED!")
     mut_str = f"<b>{a1.get('dynamic_mutation_blocked',0)}/{a1.get('dynamic_mutation_total',4)}</b> (<code>{a1.get('dynamic_mutation_pct',0)}%</code>)"
@@ -747,6 +765,7 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
         f"• 🧠 AI Guardrails: {v14['aivss_aidr']}",
         f"• 🔬 SkillSpector v2.14: {v14['skillspector']}",
         f"• 👁️ Detection Trust: {v14['detection_trust']}",
+        f"• 🧪 Readiness &amp; Incidents: {v14['soc_readiness_incidents']}",
         f"• 🐧 Kernel Hygiene: {v14['kernel_hygiene']}",
         f"• ⚙️ Platform Core: {v14['orch_graph']}",
         f"• 🌍 OASM EASM: {easm_str}",
@@ -767,7 +786,7 @@ def build_daily_telegram_digest(record: Dict[str, Any]) -> str:
         "🤖 <b>5. NHẬN ĐỊNH NGẮN TỪ AI ORCHESTRATOR</b>",
         _clean_ai_text(record.get("report") or ""),
         "",
-        "💬 <b>Lệnh nhanh:</b> <code>/monitor</code> · <code>/cve</code> · <code>/wazuh</code> · <code>/aivss</code> · <code>/skillspector</code> · <code>/kernel</code> · <code>/triage</code> · <code>/ledger</code> · <code>/help</code>",
+        "💬 <b>Lệnh nhanh:</b> <code>/monitor</code> · <code>/trust</code> · <code>/incidents</code> · <code>/cve</code> · <code>/wazuh</code> · <code>/aivss</code> · <code>/skillspector</code> · <code>/kernel</code> · <code>/help</code>",
         "🔗 <b>Chi tiết &amp; Audit Ledger:</b> http://10.7.0.3:2810 (Tab 11 &amp; Tab 12)",
     ]
     return "\n".join(lines)
