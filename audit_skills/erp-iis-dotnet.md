@@ -1,8 +1,13 @@
 ---
 id: erp-iis-dotnet
 name: ERP IIS / ASP.NET & MSSQL Defensive Audit
+description: White-box & config audit for ASP.NET WebForms/Core, IIS hardening, SQLi, cookie flags, and ViewState.
 stacks: [dotnet, mssql, windows-app, owasp]
+mitre_attack: [T1190, T1505.003, T1552.001]
+mitre_d3fend: [D3-SICA, D3-EH, D3-SCV]
+nist_csf: [PR.DS-01, PR.PS-02, DE.CM-09]
 asvs_focus: [V2, V3, V4, V5, V7, V14]
+triggers: [iis, asp.net, dotnet, erp, web.config, viewstate, sqli]
 ---
 # ERP IIS / ASP.NET & MSSQL Defensive Audit Skill
 

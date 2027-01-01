@@ -253,7 +253,7 @@ def _gather_report_data(report_dir: Path):
             "cwe": cwe,
             "cvss": cvss,
             "rule_id": cid,
-            "path": raw_path.replace("/mnt/f/ERP-Audit-Lab/repo/", "").replace("/mnt/f/ERP-Audit-Lab/targets/", ""),
+            "path": re.sub(r"^(?:/mnt/f/ERP-Audit-Lab|/opt/acefoods-aisecurity-v8)/(?:repo|targets)/", "", raw_path),
             "line": ln,
             "message": msg,
             "solution": get_solution(cid, msg),
@@ -317,16 +317,19 @@ def _gather_report_data(report_dir: Path):
     live_md_fp = report_dir / "00_live_system_audit.md"
     live_md_txt = live_md_fp.read_text(encoding="utf-8", errors="ignore") if live_md_fp.exists() else ""
     cis = enterprise_intel.compute_cis_scorecard(live_md_txt)
+    lynis = _parse_lynis_hardening(live_md_txt)
     attack_paths = enterprise_intel.detect_attack_paths(live_md_txt, sg_norm, gl, tr_items)
     delta = enterprise_intel.compute_scan_delta(report_dir.parent, report_dir)
     kev_count = sum(1 for x in tr_items if x.get("is_kev"))
 
     md_sections = []
     for fname, label in [
+        ("00_Bao_Cao_Tong_Hop_AI_SecOps_v14.md", "Báo Cáo Tổng Hợp AI SecOps & Purple Team (v14.0)"),
+        ("00_Bao_Cao_Tong_Hop_AI_SecOps_v11.md", "Báo Cáo Tổng Hợp AI SecOps & Purple Team"),
         ("05_ai_deep_audit_report.md", "Phân Tích Chuyên Sâu AI & Đề Xuất Khắc Phục"),
         ("06_patch_diff_audit.md", "Phân Tích So Sánh Bản Vá (Patch-Diff & Variant Analysis)"),
         ("07_web_surface_katana.md", "Khám Phá Bề Mặt Web & Nuclei Safe Scan"),
-        ("00_live_system_audit.md", "Hiện Trạng Hệ Thống & Kiểm Toán CIS / MITRE"),
+        ("00_live_system_audit.md", "Hiện Trạng Hệ Thống & Kiểm Toán CIS / Lynis / MITRE"),
     ]:
         fp = report_dir / fname
         if fp.exists():
@@ -338,6 +341,21 @@ def _gather_report_data(report_dir: Path):
     sast_low = sum(1 for r in sg_norm if r["severity"] == "LOW")
     tr_crit = sum(1 for x in tr_items if x["severity"] in ("CRITICAL", "HIGH"))
 
+    # OpenSecurity-inspired Strict 3-Bucket Verdict Separation (CONFIRMED / UNVERIFIED / REJECTED)
+    av_raw = _load_json(report_dir / "09b_ai_verified_receipts.json", {})
+    av_stats = (av_raw.get("stats") or {}) if isinstance(av_raw, dict) else {}
+    v7_ext = _gather_v7_extensions(report_dir, live_md_txt)
+    proof_dast_cnt = len(v7_ext.get("dast_hits") or [])
+    confirmed_cnt = int(av_stats.get("AI-VERIFIED-TRUE", 0)) + proof_dast_cnt + len(gl)
+    rejected_cnt = int(av_stats.get("AI-LIKELY-FP", 0)) + suppressed_count
+    unverified_cnt = max(0, len(sg_norm) - int(av_stats.get("AI-VERIFIED-TRUE", 0)) - int(av_stats.get("AI-LIKELY-FP", 0))) + int(av_stats.get("NEEDS-REVIEW", 0))
+    verdict_buckets = {
+        "confirmed": confirmed_cnt,
+        "unverified": unverified_cnt,
+        "rejected": rejected_cnt,
+        "investigator_ran": bool(av_raw),
+    }
+
     return {
         "folder": report_dir.name,
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -346,6 +364,8 @@ def _gather_report_data(report_dir: Path):
         "trivy": tr_items,
         "md_sections": md_sections,
         "cis": cis,
+        "lynis": lynis,
+        "verdict_buckets": verdict_buckets,
         "attack_paths": attack_paths,
         "delta": delta,
         "kpi": {
@@ -360,7 +380,28 @@ def _gather_report_data(report_dir: Path):
             "kev_count": kev_count,
             "suppressed_fp_fixed": suppressed_count,
         },
-        "v7_ext": _gather_v7_extensions(report_dir, live_md_fp.read_text("utf-8", "ignore") if live_md_fp.exists() else ""),
+        "v7_ext": v7_ext,
+    }
+
+
+def _parse_lynis_hardening(live_md: str) -> dict:
+    """Parse CISOfy/Lynis-style Hardening Index (0-100), Warnings & Suggestions from 00_live_system_audit.md."""
+    if not live_md:
+        return {"available": False}
+    m = re.search(r"\*\*Hardening Index\*\*\s*\|\s*\*\*(\d+)\s*/\s*100\*\*\s*\(([^|\n]+)\)", live_md)
+    if not m:
+        return {"available": False}
+    score = int(m.group(1))
+    grade = m.group(2).strip()
+    mw = re.search(r"\*\*Warnings[^|]*\*\*\s*\|\s*\*\*(\d+)\*\*", live_md)
+    ms = re.search(r"\*\*Suggestions[^|]*\*\*\s*\|\s*\*\*(\d+)\*\*", live_md)
+    return {
+        "available": True,
+        "score": score,
+        "grade": grade,
+        "warnings": int(mw.group(1)) if mw else 0,
+        "suggestions": int(ms.group(1)) if ms else 0,
+        "label": f"{score}/100 ({grade})",
     }
 
 def _gather_v7_extensions(report_dir: Path, live_md: str = "") -> dict:
@@ -451,10 +492,12 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
     # Sheet 1: Tong_Quan
     ws1 = wb.active
     ws1.title = "Tong_Quan"
-    ws1["A1"] = "BÁO CÁO KIỂM TOÁN BẢO MẬT ĐA TẦNG — AI SECURITY AUDIT v7.0"
+    ws1["A1"] = "BÁO CÁO KIỂM TOÁN BẢO MẬT ĐA TẦNG — AI SECURITY AUDIT v14.0"
     ws1["A1"].font = title_font
     ws1["A2"] = f"Đợt kiểm toán: {d['folder']}"
-    ws1["A3"] = f"Ngày xuất báo cáo: {d['generated_at']}"
+    ly = d.get("lynis") or {}
+    ly_txt = f" | Lynis Hardening Index: {ly['label']} (Warnings: {ly.get('warnings',0)}, Suggestions: {ly.get('suggestions',0)})" if ly.get("available") else ""
+    ws1["A3"] = f"Ngày xuất báo cáo: {d['generated_at']}{ly_txt}"
 
     ws1.append([])
     ws1.append(["Hạng mục kiểm toán", "Số lượng phát hiện", "Mức độ ưu tiên / Lộ trình xử lý"])
@@ -469,6 +512,18 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
         ("Lộ thông tin nhạy cảm / Secrets (Gitleaks)", d["kpi"]["secrets_total"], "P0 - Xoay vòng mật khẩu/key ngay & gỡ khỏi mã nguồn"),
         ("Lỗ hổng Thư viện & Cấu hình (Trivy Critical/High)", d["kpi"]["sca_crit_high"], "P1 - Nâng cấp gói thư viện / vá cấu hình"),
     ]
+    if ly.get("available"):
+        rows_summary.append((
+            "Điểm Cứng hóa Hệ thống (CISOfy/Lynis Hardening Index)",
+            f"{ly['score']}/100",
+            f"{ly['grade']} — {ly.get('warnings',0)} Warnings, {ly.get('suggestions',0)} Suggestions",
+        ))
+    vb = d.get("verdict_buckets") or {}
+    rows_summary.append((
+        "Phân rổ Bằng chứng (CONFIRMED / UNVERIFIED / REJECTED)",
+        f"{vb.get('confirmed',0)} / {vb.get('unverified',0)} / {vb.get('rejected',0)}",
+        "Tách rạch ròi lỗi đã xác thực, chưa kiểm chứng & bác bỏ (Zero-FP Separation of Duties)",
+    ))
     for r in rows_summary:
         ws1.append(list(r))
     for row in ws1.iter_rows(min_row=6, max_row=11):
@@ -476,6 +531,8 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
             row[1].fill = crit_fill if "P0" in str(row[2].value) else med_fill
         else:
             row[1].fill = grn_fill
+    if ly.get("available"):
+        ws1.cell(12, 2).fill = grn_fill if ly["score"] >= 80 else (med_fill if ly["score"] >= 50 else crit_fill)
     ws1.column_dimensions["A"].width = 48
     ws1.column_dimensions["B"].width = 22
     ws1.column_dimensions["C"].width = 50
@@ -499,7 +556,7 @@ def export_excel(report_dir: Path, out_xlsx: Path) -> Path:
     for cell in ws3[1]:
         cell.fill = hdr_fill; cell.font = hdr_font
     for idx, g in enumerate(d["gitleaks"], 1):
-        fp = g.get("File", "").replace("/mnt/f/ERP-Audit-Lab/repo/", "").replace("/mnt/f/ERP-Audit-Lab/targets/", "")
+        fp = re.sub(r"^(?:/mnt/f/ERP-Audit-Lab|/opt/acefoods-aisecurity-v8)/(?:repo|targets)/", "", g.get("File", ""))
         ws3.append([idx, "CRITICAL", g.get("RuleID", ""), fp, g.get("StartLine", ""), "***REDACTED***", REMEDIATION_KB["hardcoded"]])
         ws3.cell(idx + 1, 2).fill = crit_fill
     ws3.auto_filter.ref = f"A1:G{max(1, len(d['gitleaks'])+1)}"
@@ -639,7 +696,7 @@ def export_sarif_210(report_dir: Path, out_sarif: Path) -> Path:
             "tool": {
                 "driver": {
                     "name": "AI Security Audit Platform",
-                    "version": "7.6.0",
+                    "version": "14.0.0",
                     "informationUri": "https://github.com/tammuoigian/aisecurity",
                     "rules": list(rules_map.values()),
                 }
@@ -677,7 +734,7 @@ def _render_v7_pdf_section(v7: dict) -> str:
     if not rows:
         return ""
     return (
-        "<h2>4. Bề Mặt Web (DAST), OSINT/TLS Android, Mail Server, YARA &amp; DFIR Storyline (v7.0)</h2>"
+        "<h2>4. Bề Mặt Web (DAST), OSINT/TLS Android, Mail Server, YARA &amp; DFIR Storyline (v14.0)</h2>"
         "<table><thead><tr><th style='width:12%'>Mức độ</th><th style='width:18%'>Nguồn</th>"
         "<th style='width:38%'>Phát hiện / Bằng chứng</th><th style='width:32%'>Khuyến nghị &amp; Playbook</th></tr></thead>"
         f"<tbody>{''.join(rows)}</tbody></table>"
@@ -696,7 +753,7 @@ def export_pdf(report_dir: Path, out_pdf: Path) -> Path:
 
     sec_rows = "".join(
         f"<tr><td><span class='sev-CRITICAL'>CRITICAL</span></td><td><code>{escape_html_safe(g.get('RuleID',''))}</code></td>"
-        f"<td><code>{escape_html_safe(g.get('File','').replace('/mnt/f/ERP-Audit-Lab/repo/','').replace('/mnt/f/ERP-Audit-Lab/targets/',''))}</code></td>"
+        f"<td><code>{escape_html_safe(re.sub(r'^(?:/mnt/f/ERP-Audit-Lab|/opt/acefoods-aisecurity-v8)/(?:repo|targets)/', '', g.get('File','')))}</code></td>"
         f"<td>{escape_html_safe(g.get('StartLine',''))}</td><td>{get_secret_solution_html(g.get('RuleID',''), g.get('File',''))}</td></tr>"
         for g in d["gitleaks"][:40]
     ) or "<tr><td colspan='5'>Không phát hiện lộ thông tin bí mật.</td></tr>"
@@ -710,6 +767,14 @@ def export_pdf(report_dir: Path, out_pdf: Path) -> Path:
 
     cis = d["cis"]
     cis_label = f"{cis['score']}/100 (Hạng {cis['grade']})" if cis.get("available") else "N/A"
+    ly = d.get("lynis") or {}
+    lynis_sub = f" &nbsp;|&nbsp; Lynis Hardening Index: <b>{escape_html_safe(ly['label'])}</b>" if ly.get("available") else ""
+    kpi4_val = escape_html_safe(f"{ly['score']}/100") if ly.get("available") else cis_label
+    kpi4_lbl = (
+        f"Lynis Hardening · {ly.get('warnings',0)} Warn / {ly.get('suggestions',0)} Sugg"
+        if ly.get("available")
+        else f"CIS Score · {len(d['attack_paths'])} Attack Paths"
+    )
     cis_html = ""
     if cis.get("available"):
         c_rows = "".join(
@@ -767,16 +832,20 @@ pre {{ background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radi
 .page-break {{ page-break-before: always; }}
 </style></head><body>
 <div class="cover">
-  <h1>BÁO CÁO KIỂM TOÁN BẢO MẬT HỆ THỐNG (AI SECURITY AUDIT v7.6.0)</h1>
-  <div class="sub">Đợt kiểm toán: <b>{d['folder']}</b> &nbsp;|&nbsp; Ngày xuất: <b>{d['generated_at']}</b> &nbsp;|&nbsp; Điểm CIS: <b>{cis_label}</b>{delta_txt}</div>
+  <h1>BÁO CÁO KIỂM TOÁN BẢO MẬT HỆ THỐNG (AI SECURITY AUDIT v14.0)</h1>
+  <div class="sub">Đợt kiểm toán: <b>{d['folder']}</b> &nbsp;|&nbsp; Ngày xuất: <b>{d['generated_at']}</b> &nbsp;|&nbsp; Điểm CIS: <b>{cis_label}</b>{lynis_sub}{delta_txt}</div>
 </div>
 <div class="kpis">
   <div class="kpi"><div class="num red">{d['kpi']['sast_critical']} / {d['kpi']['sast_high']}</div><div class="lbl">SAST Critical / High</div></div>
   <div class="kpi"><div class="num yel">{d['kpi']['sast_medium']} / {d['kpi']['sast_low']}</div><div class="lbl">SAST Medium / Low</div></div>
   <div class="kpi"><div class="num red">{d['kpi']['secrets_total']} / {d['kpi']['kev_count']}</div><div class="lbl">Lộ Secret / CISA KEV CVE</div></div>
-  <div class="kpi"><div class="num org">{cis_label}</div><div class="lbl">CIS Score · {len(d['attack_paths'])} Attack Paths</div></div>
+  <div class="kpi"><div class="num org">{kpi4_val}</div><div class="lbl">{kpi4_lbl}</div></div>
 </div>
 <div class="plan-box">
+  <b>Phân Rổ Bằng Chứng Độc Lập (Separation of Duties):</b>
+  ✅ <b>CONFIRMED: {d.get('verdict_buckets',{}).get('confirmed',0)}</b> &nbsp;|&nbsp;
+  🔍 <b>UNVERIFIED: {d.get('verdict_buckets',{}).get('unverified',0)}</b> &nbsp;|&nbsp;
+  🧹 <b>REJECTED (FP/Fixed): {d.get('verdict_buckets',{}).get('rejected',0)}</b><br>
   <b>Lộ Trình Khắc Phục Ưu Tiên (Remediation Roadmap):</b><br>
   • <b>P0 (Khẩn cấp 24 giờ):</b> Xử lý toàn bộ lỗi <b>CRITICAL</b>, <b>CISA KEV CVE</b> &amp; <b>Lộ Secret</b> (xoay vòng mật khẩu/key, bật ModSecurity Virtual Patch chặn tạm trên WAF).<br>
   • <b>P1 (Trong 7 ngày):</b> Cắt đứt các chuỗi <b>Attack Path</b>, vá lỗi <b>HIGH / MEDIUM</b>, gỡ <code>network_mode: host</code>, nâng cấp gói thư viện có CVE.<br>
@@ -797,14 +866,16 @@ pre {{ background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radi
     tmp_html = out_pdf.with_suffix(".tmp.html")
     tmp_html.write_text(html, encoding="utf-8")
     browser = _find_edge()
-    if not browser:
-        raise RuntimeError("Microsoft Edge/Chrome not found for PDF rendering")
     try:
-        subprocess.run(
-            [browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
-             f"--print-to-pdf={out_pdf}", tmp_html.as_uri()],
-            check=True, timeout=60, capture_output=True
-        )
+        if browser:
+            subprocess.run(
+                [browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
+                 f"--print-to-pdf={out_pdf}", tmp_html.as_uri()],
+                check=True, timeout=60, capture_output=True
+            )
+        else:
+            import weasyprint  # Linux native HTML -> PDF (full UTF-8 Vietnamese support)
+            weasyprint.HTML(filename=str(tmp_html)).write_pdf(str(out_pdf))
     finally:
         if tmp_html.exists():
             tmp_html.unlink(missing_ok=True)

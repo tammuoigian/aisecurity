@@ -479,14 +479,19 @@ def main():
     finally:
         cli.close()
 
-    wsl_dir = "/mnt/" + target_dir.drive[0].lower() + target_dir.as_posix()[2:]
+    if os.name == "nt":
+        wsl_dir = "/mnt/" + target_dir.drive[0].lower() + target_dir.as_posix()[2:]
+        shell_prefix = ["wsl", "-u", "root", "bash", "-c"]
+    else:
+        wsl_dir = str(target_dir.resolve())
+        shell_prefix = ["bash", "-lc"]
     tag = "ssh-" + datetime.now().strftime("%Y%m%d-%H%M")
     git_cmd = (
         f"git config --global --add safe.directory '*' && cd '{wsl_dir}' && "
         f"([ -d .git ] || (git init -q && git config user.name 'AI Security Audit' && git config user.email 'audit@secops.local')) && "
         f"git add -A && (git diff --cached --quiet || (git commit -q -m 'Agentless sync {tag}' && git tag -f '{tag}'))"
     )
-    subprocess.run(["wsl", "-u", "root", "bash", "-c", git_cmd], check=False)
+    subprocess.run(shell_prefix + [git_cmd], check=False)
     print(f"[Agentless-SSH] SYNC COMPLETE -> {target_dir} (tag: {tag})", flush=True)
 
 if __name__ == "__main__":

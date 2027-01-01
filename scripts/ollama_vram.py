@@ -15,7 +15,21 @@ import time
 import urllib.request
 from typing import Any, Dict, List
 
-OLLAMA_DEFAULT = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+def _resolve_default_ollama() -> str:
+    env_u = (os.environ.get("OLLAMA_URL") or "").strip()
+    if env_u:
+        return env_u.rstrip("/")
+    try:
+        import gpu_router_v8
+        loc = (gpu_router_v8.load_gpu_config().get("local_url") or "").strip()
+        if loc:
+            return loc.rstrip("/")
+    except Exception:
+        pass
+    return "http://10.7.0.19:11434" if os.name != "nt" else "http://127.0.0.1:11434"
+
+
+OLLAMA_DEFAULT = _resolve_default_ollama()
 
 
 def list_loaded_models(ollama_url: str = OLLAMA_DEFAULT, timeout: int = 4) -> List[str]:

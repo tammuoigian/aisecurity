@@ -1,0 +1,14 @@
+rules:
+  - id: acefoods-dotnet-raw-sqli
+    languages: [csharp]
+    severity: ERROR
+    message: "Phát hiện cộng chuỗi SQL trực tiếp vào SqlCommand/ExecuteSqlRaw — nguy cơ SQL Injection trên ERP .NET/SQL Server. Hãy dùng SqlParameter/parameterized query."
+    metadata:
+      owasp: "A03:2021-Injection"
+      asvs: "V5.3.4"
+      stack: "ASP.NET / SQL Server"
+    patterns:
+      - pattern-either:
+          - pattern: new SqlCommand($Q + $X, ...)
+          - pattern: $CTX.Database.ExecuteSqlRaw($Q + $X, ...)
+          - pattern: $CTX.Database.FromSqlRaw($Q + $X, ...)

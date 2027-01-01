@@ -1,5 +1,5 @@
 """
-cbom_pqc_auditor.py — AI Security Audit Platform v7.6.0 (Pha 2 — inspired by 0security foxguard CBOM/PQC)
+cbom_pqc_auditor.py — AI Security Audit Platform v14.0 (inspired by 0security foxguard CBOM/PQC)
 Cryptographic Bill of Materials (CycloneDX CBOM) & Post-Quantum Cryptography (PQC) Readiness Auditor.
 
 Statically inventories cryptographic algorithms across source code and infrastructure configs
@@ -98,7 +98,7 @@ def scan_directory_cbom_pqc(target_dir: Path, out_dir: Optional[Path] = None) ->
     cbom = {
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
-        "schema_version": "aisec-cbom-pqc-v7.6",
+        "schema_version": "aisec-cbom-pqc-v14.0",
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "target_dir": str(target_dir),
         "files_checked": files_checked,

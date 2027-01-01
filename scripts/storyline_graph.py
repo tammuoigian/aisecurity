@@ -1,5 +1,5 @@
 """
-storyline_graph.py — AI Security Audit Platform v6.0
+storyline_graph.py — AI Security Audit Platform v14.0
 SentinelOne Storyline™ + ARTEX Dual-Graph Engine (100% Defensive, Read-Only)
 
 Builds two linked graphs from existing scan artifacts in a report folder:
@@ -264,7 +264,7 @@ def build_storyline_dual_graph(folder: Path) -> dict:
             "Kho mã nguồn ứng dụng / API",
             f"{len(gitleaks)} Secret bị lộ (Gitleaks) & {len(err_sg)} cảnh báo SAST/Taint mức cao (Semgrep)",
             "Kẻ tấn công có thể dùng trực tiếp credential bị lộ hoặc khai thác điểm chìm đầu vào chưa kiểm soát.",
-            "Xoay vòng ngay toàn bộ secret bị lộ, đưa vào biến môi trường/Vault, và chạy AI Agentic Verifier (v6.0) để xác minh & vá điểm chìm mã nguồn.",
+            "Xoay vòng ngay toàn bộ secret bị lộ, đưa vào biến môi trường/Vault, và chạy AI Agentic Verifier (v14.0) để xác minh & vá điểm chìm mã nguồn.",
             [n["id"] for n in asset_nodes if n["type"] in ("secret", "sast")][:4],
         )
 

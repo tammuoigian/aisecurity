@@ -1,5 +1,5 @@
 """
-ai_labyrinth.py — AI Security Audit Platform v7.11.0
+ai_labyrinth.py — AI Security Audit Platform v14.0
 Active Cyber Deception (Cloudflare AI Labyrinth-inspired) for Nginx + CrowdSec Edge Nodes.
 
 100% Defensive & Zero-GPU on Production:
@@ -101,7 +101,7 @@ def generate_labyrinth_bundle(
 
     # 2. Drop-in Nginx Tarpit & Honeypot Trap Snippet
     nginx_snippet = f"""# =============================================================================
-# AI Labyrinth — Active Cyber Deception & Bot Tarpit Snippet (AI Security Audit v7.11.0)
+# AI Labyrinth — Active Cyber Deception & Bot Tarpit Snippet (AI Security Audit v14.0)
 # Deploy to: /etc/nginx/snippets/ai-labyrinth-trap.conf
 # Static HTML maze path: /var/www/ai-labyrinth/
 # Include inside server {{ listen 443 ... }} blocks on 10.7.0.5 & 10.7.0.21
@@ -194,7 +194,7 @@ echo "     then run: sudo nginx -t && sudo systemctl reload nginx && sudo system
 
     zip_kb = round(zip_path.stat().st_size / 1024.0, 1)
     md = [
-        f"# 🌀 Gói Phòng Thủ Chủ Động AI Labyrinth (Active Cyber Deception — v7.11.0)",
+        f"# 🌀 Gói Phòng Thủ Chủ Động AI Labyrinth (Active Cyber Deception — v14.0)",
         f"- **Thời điểm tạo:** `{ts}` | **Đường dẫn mê cung:** `{maze_prefix}/` | **Số trang mồi tĩnh:** `{page_count}` trang",
         f"- **Tốc độ giam chân (Tarpit):** `{tarpit_rate}/s` | **CrowdSec Auto-Ban:** `{ban_duration}` (0% khóa nhầm người thật)",
         f"- **Gói ZIP sẵn sàng triển khai:** `ai_labyrinth_pack.zip` (`{files_packed}` tệp, **`{zip_kb} KB`** — 0% tốn GPU/CPU trên Production)",

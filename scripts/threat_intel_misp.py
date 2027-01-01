@@ -1,5 +1,5 @@
 """
-threat_intel_misp.py — AI Security Audit Platform v7.10.0
+threat_intel_misp.py — AI Security Audit Platform v14.0
 Lightweight MISP API Connector & Built-in Threat Intelligence IOC Feed Engine (SQLite).
 Zero extra RAM overhead (no Docker MySQL/Redis/Apache required on 32GB host):
   - Syncs live public high-confidence IOC feeds (Abuse.ch Feodo C2 IPs, URLhaus, CISA KEV)
@@ -75,7 +75,7 @@ def get_ioc_stats(db_path: Path, misp_cfg_path: Optional[Path] = None) -> Dict[s
 
 
 def _fetch_text(url: str, headers: Optional[Dict[str, str]] = None, timeout: int = 20) -> str:
-    req = urllib.request.Request(url, headers=headers or {"User-Agent": "AI-Security-Audit/7.10.0"})
+    req = urllib.request.Request(url, headers=headers or {"User-Agent": "AI-Security-Audit/14.0.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
@@ -266,7 +266,7 @@ def match_report_folder_iocs(report_dir: Path, db_path: Path) -> Dict[str, Any]:
         conn.close()
 
     md = [
-        f"# 🌐 Báo Cáo Đối Chiếu Threat Intelligence / MISP IOC (`{report_dir.name}` — v7.10.0)",
+        f"# 🌐 Báo Cáo Đối Chiếu Threat Intelligence / MISP IOC (`{report_dir.name}` — v14.0)",
         f"- **Thời điểm:** `{ts}` | **Trích xuất:** `{len(found_ips)}` IP công cộng, `{len(found_cves)}` CVE, `{len(found_hashes)}` SHA-256",
         f"- **Tổng IOC khớp kho Threat Intel (Feodo / URLhaus / CISA KEV / MISP):** **`{len(matches)}`**",
         "",

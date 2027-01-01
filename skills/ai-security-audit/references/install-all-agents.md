@@ -87,3 +87,18 @@ AISEC_URL="http://127.0.0.1:2810" AISEC_API_KEY="aisec_..." \
   python mcp/server.py --transport streamable-http --host 0.0.0.0 --port 2811
 ```
 Sau đó trỏ các client hỗ trợ Remote MCP vào `http://<AUDIT_SERVER>:2811/mcp`.
+
+---
+
+## 3. Runbook Nhanh Khi Cài Lại Máy SIEM (`10.7.0.3`)
+
+1. Lấy `mcp_api_key` mới sinh trên SIEM:
+   ```bash
+   sudo jq -r '.mcp_api_key' /opt/acefoods-aisecurity-v8/web/auth.json
+   ```
+2. Cập nhật `AISEC_URL = "http://10.7.0.3:2810"` và `AISEC_API_KEY` trong `C:\Users\<USER>\.gemini\antigravity\mcp_config.json`.
+3. Kiểm tra kết nối 2 giây (không in secret):
+   ```powershell
+   python d:\IT-ACEFOODS\ERP\aisecurity-v8\mcp\server.py --self-check
+   ```
+   Xác nhận `"ok": true`, `"health_version": "14.0.0-purple"`, `"aivss_fixtures": "13/13"`, `"servers_up": 8`.

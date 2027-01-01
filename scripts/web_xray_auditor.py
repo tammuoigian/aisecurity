@@ -1,5 +1,5 @@
 """
-web_xray_auditor.py — AI Security Audit Platform v7.13.0
+web_xray_auditor.py — AI Security Audit Platform v14.0
 All-in-One Passive Website X-Ray & Hygiene Auditor (inspired by lissy93/web-check).
 100% Passive, Pure Python, 0 VRAM, ~3-5 seconds per URL:
   - HTTP->HTTPS redirect chain & WAF/Tech fingerprint
@@ -99,7 +99,8 @@ def _check_dns_hygiene(domain: str) -> Dict[str, Any]:
 
     def _dig(qtype: str, name: str) -> List[str]:
         try:
-            r = subprocess.run(["wsl", "bash", "-lc", f"dig +short +time=3 +tries=1 {qtype} {name}"], capture_output=True, text=True, timeout=6)
+            cmd = ["wsl", "bash", "-lc", f"dig +short +time=3 +tries=1 {qtype} {name}"] if os.name == "nt" else ["dig", "+short", "+time=3", "+tries=1", qtype, name]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=6)
             return [l.strip() for l in (r.stdout or "").splitlines() if l.strip()]
         except Exception:
             return []
@@ -226,7 +227,7 @@ def run_web_xray_audit(url: str, out_dir: Path, connect_ip: str = "") -> Dict[st
 
     # 8. Build Markdown Report
     md = [
-        f"# 🩻 Báo Cáo Web X-Ray Toàn Cảnh (`{raw_url}` — v7.13.0)",
+        f"# 🩻 Báo Cáo Web X-Ray Toàn Cảnh (`{raw_url}` — v14.0)",
         f"- **Thời điểm:** `{ts}` | **HTTP Status:** `{status}` | **Điểm Security Headers:** **`{score}/100 (Grade {grade})`**",
         f"- **Chuyển hướng HTTP → HTTPS:** `{http_upgrade}` | **Server / Powered-By:** `{server_hdr or '(Ẩn — Tốt)'}` / `{powered_by or '(Ẩn — Tốt)'}`",
         "",

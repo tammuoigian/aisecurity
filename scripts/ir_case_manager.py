@@ -1,5 +1,5 @@
 """
-ir_case_manager.py — AI Security Audit Platform v7.10.0
+ir_case_manager.py — AI Security Audit Platform v14.0
 Lightweight Incident Response Case Manager (SQLite — 0 extra RAM) + TheHive 5 Alert Webhook Exporter.
 Replaces the 8-12GB Cassandra/Elasticsearch stack of full TheHive 5 on single-node 32GB hosts,
 while staying 100% API-compatible with TheHive 5 (/api/v1/alert) when you later connect a dedicated SOC server.
@@ -179,7 +179,7 @@ def build_thehive_alert_payload(case: Dict[str, Any]) -> Dict[str, Any]:
                 "data": str(o["data"]),
                 "tlp": 2,
                 "pap": 2,
-                "message": o.get("message", "Attached from AI Security Audit Platform v7.10.0"),
+                "message": o.get("message", "Attached from AI Security Audit Platform v14.0"),
             })
         elif isinstance(o, str) and o.strip():
             observables.append({"dataType": "other", "data": o.strip(), "tlp": 2, "pap": 2})
@@ -192,7 +192,7 @@ def build_thehive_alert_payload(case: Dict[str, Any]) -> Dict[str, Any]:
 
     return {
         "type": "aisec-audit",
-        "source": "AI-Security-Audit-Platform-v7.10",
+        "source": "AI-Security-Audit-Platform-v14.0",
         "sourceRef": case["id"],
         "title": case["title"],
         "description": desc.strip() or case["title"],

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-aisec_cli.py — AI Security Audit Platform v7.13.0
+aisec_cli.py — AI Security Audit Platform v14.0
 Headless Developer CLI & CI/CD Pull-Request Security Gate (inspired by Strix CLI).
 Zero external dependencies (pure Python 3 standard library).
 
@@ -105,7 +105,7 @@ def cmd_scan(args) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="AI Security Audit Platform v7.13.0 — Headless CI/CD CLI")
+    ap = argparse.ArgumentParser(description="AI Security Audit Platform v14.0 — Headless CI/CD CLI")
     ap.add_argument("--url", default=DEFAULT_URL)
     ap.add_argument("--api-key", default=DEFAULT_KEY)
     sub = ap.add_subparsers(dest="cmd", required=True)

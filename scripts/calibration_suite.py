@@ -1,5 +1,5 @@
 """
-calibration_suite.py — AI Security Audit Platform v7.5.0
+calibration_suite.py — AI Security Audit Platform v14.0
 Safe Built-in Self-Test Calibration Suite (Zero-FP, True-Positive & STRICT_0_LEAKS QA Labs)
 
 Runs in an isolated temporary directory with synthetic fixtures (zero real exploitation)
@@ -266,7 +266,7 @@ def run_calibration_suite() -> dict:
     passed = sum(1 for c in checks if c["status"] == "PASS")
     all_pass = passed == len(checks)
     return {
-        "version": "7.7.0",
+        "version": "14.0.0",
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "passed": passed,
         "total": len(checks),

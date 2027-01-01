@@ -1,5 +1,5 @@
 """
-agentic_verifier.py — AI Security Audit Platform v6.0
+agentic_verifier.py — AI Security Audit Platform v14.0
 ARTEX Defensive Planner-Worker + Autonomy-with-Brakes (100% Read-Only, VRAM-Aware)
 
 Architecture:
@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 import ollama_vram
 
-OLLAMA_DEFAULT = "http://127.0.0.1:11434"
+OLLAMA_DEFAULT = ollama_vram.OLLAMA_DEFAULT
 MAX_TURNS_PER_FINDING = 5
 ALLOWED_READONLY_TOOLS = frozenset({
     "read_code_context",
@@ -231,10 +231,20 @@ def verify_report_folder(
         # Immediately return 100% GPU VRAM after verification batch completes (v7.6.1)
         ollama_vram.unload_model(model, ollama_url=ollama_url)
 
+    verdict_buckets = {
+        "CONFIRMED": stats.get("AI-VERIFIED-TRUE", 0),
+        "UNVERIFIED": stats.get("NEEDS-REVIEW", 0),
+        "REJECTED": stats.get("AI-LIKELY-FP", 0),
+    }
+    for it in verified_items:
+        v = it.get("verdict", "NEEDS-REVIEW")
+        it["bucket"] = "CONFIRMED" if v == "AI-VERIFIED-TRUE" else ("REJECTED" if v == "AI-LIKELY-FP" else "UNVERIFIED")
+
     out_data = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "folder": folder.name,
         "model": model,
+        "investigator_role": "independent_readonly_critic",
         "concurrency": 1,
         "guardrails": {
             "read_only_only": True,
@@ -242,22 +252,23 @@ def verify_report_folder(
             "prompt_injection_framing": True,
         },
         "stats": stats,
+        "verdict_buckets": verdict_buckets,
         "items": verified_items,
     }
 
     md = [
-        f"# 🛡️ ARTEX Defensive Planner-Worker — Báo cáo Xác minh Bằng chứng (`{folder.name}`)",
-        f"- **Model xác minh:** `{model}` (Single-Queue VRAM-Aware `concurrency=1` tối ưu RTX 3050 8 GB)",
+        f"# 🛡️ Independent Investigator — Báo cáo Xác minh 3 Rổ (`{folder.name}` · v14.0)",
+        f"- **Model xác minh độc lập:** `{model}` (Single-Queue VRAM-Aware `concurrency=1` tối ưu RTX 3050 8 GB)",
         f"- **Guardrails:** Read-Only Allowlist | Scope Deny-Wins | Prompt-Injection Framing | Budget ≤ {MAX_TURNS_PER_FINDING} turns",
-        f"- **Kết quả tổng hợp:** ✅ Thật (`AI-VERIFIED-TRUE`): **{stats['AI-VERIFIED-TRUE']}** | 🧹 Báo động giả (`AI-LIKELY-FP`): **{stats['AI-LIKELY-FP']}** | 🔍 Cần xem thêm (`NEEDS-REVIEW`): **{stats['NEEDS-REVIEW']}**",
+        f"- **Phân rổ kết luận (Separation of Duties):** ✅ **CONFIRMED**: **{verdict_buckets['CONFIRMED']}** | 🔍 **UNVERIFIED**: **{verdict_buckets['UNVERIFIED']}** | 🧹 **REJECTED (FP)**: **{verdict_buckets['REJECTED']}**",
         "",
-        "| # | Loại | Rule | Vị trí | Kết luận AI | Độ tin cậy | Lý do & Cách vá |",
-        "|---|---|---|---|---|---|---|",
+        "| # | Rổ | Loại | Rule | Vị trí | Kết luận AI | Độ tin cậy | Lý do & Cách vá |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for i, it in enumerate(verified_items, 1):
         badge = f"`[{it['verdict']}]`"
         reason_fix = f"{it['reason']} — **Vá:** {it['safe_fix']}".replace("|", "\\|").replace("\n", " ")
-        md.append(f"| {i} | {it['kind']} | `{it['rule']}` | `{it['location']}` | {badge} | {it['confidence']}% | {reason_fix} |")
+        md.append(f"| {i} | **{it['bucket']}** | {it['kind']} | `{it['rule']}` | `{it['location']}` | {badge} | {it['confidence']}% | {reason_fix} |")
 
     (folder / "09b_ai_verified_receipts.json").write_text(json.dumps(out_data, indent=2, ensure_ascii=False), encoding="utf-8")
     (folder / "09b_ai_verified_receipts.md").write_text("\n".join(md), encoding="utf-8")
@@ -265,7 +276,7 @@ def verify_report_folder(
 
 
 def main():
-    ap = argparse.ArgumentParser(description="ARTEX Defensive Read-Only AI Verifier (v6.0)")
+    ap = argparse.ArgumentParser(description="ARTEX Defensive Read-Only AI Verifier (v14.0)")
     ap.add_argument("--folder", required=True)
     ap.add_argument("--model", default="qwen3-vl:8b")
     ap.add_argument("--max-findings", type=int, default=6)

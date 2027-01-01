@@ -1,5 +1,5 @@
 """
-netalert_lan_inventory.py — AI Security Audit Platform v7.14.0
+netalert_lan_inventory.py — AI Security Audit Platform v14.0
 Lightweight NetAlertX-inspired LAN Asset Inventory, MAC/OUI Rogue Device Detection,
 ARP Spoof (IP-MAC Drift) Alerting, Critical Asset Down Monitoring & Topology Map.
 Pure Python + SQLite (0 extra Docker/RAM overhead). 100% Defensive & Read-Only.
@@ -83,10 +83,11 @@ def _discover_arp_hosts(cidr: str) -> List[Dict[str, str]]:
     """Discover alive IP + MAC + Vendor on LAN using read-only Nmap ARP/Ping + Windows arp -a."""
     hosts_by_ip: Dict[str, Dict[str, str]] = {}
 
-    # 1. WSL2 Nmap fast discovery (-sn -T4)
+    # 1. Nmap fast discovery (-sn -T4) — native Linux or WSL2 on Windows
     try:
+        nmap_cmd = ["wsl", "bash", "-lc", f"nmap -sn -T4 --max-retries 1 {cidr}"] if os.name == "nt" else ["bash", "-lc", f"nmap -sn -T4 --max-retries 1 {cidr}"]
         proc = subprocess.run(
-            ["wsl", "bash", "-lc", f"nmap -sn -T4 --max-retries 1 {cidr}"],
+            nmap_cmd,
             capture_output=True, text=True, timeout=45,
         )
         cur_ip = ""
@@ -244,7 +245,7 @@ def scan_subnet_inventory(db_path: Path, cidr: str = "10.7.0.0/24", out_dir: Opt
     down_crit = sum(1 for a in assets if a["is_critical"] and a["online_status"] == "DOWN")
 
     md = [
-        f"# 📡 Báo Cáo Giám Sát Mạng Nội Bộ & Thiết Bị Lạ (NetAlertX-Style — `{cidr}` · v7.14.0)",
+        f"# 📡 Báo Cáo Giám Sát Mạng Nội Bộ & Thiết Bị Lạ (NetAlertX-Style — `{cidr}` · v14.0)",
         f"- **Thời điểm:** `{ts}` | **Tổng thiết bị theo dõi:** `{len(assets)}` | **Online:** `{online_cnt}` | **Thiết bị lạ (Rogue MAC):** **`{rogue_cnt}`** | **Máy chủ lõi DOWN:** **`{down_crit}`**",
         "",
         "## 1. Cảnh báo Tức thì (Rogue MAC / ARP Spoofing / Critical Down)",

@@ -1,5 +1,5 @@
 """
-velociraptor_bridge.py — AI Security Audit Platform v7.9.0
+velociraptor_bridge.py — AI Security Audit Platform v14.0
 Velociraptor (Go) DFIR & Live Threat Hunting Integration:
   1. Direct local/WSL2 VQL Threat Hunt (Zero-Agent, < 50MB RAM, 0 VRAM)
   2. Offline Collector Package Generator (Zero-Agent triage bundles for Windows/IIS & Linux servers)
@@ -91,7 +91,8 @@ def check_velociraptor_status() -> Dict[str, Any]:
             info["windows"]["error"] = str(e)
 
     try:
-        r = subprocess.run(["wsl", "bash", "-lc", "/usr/local/bin/velociraptor version"], capture_output=True, text=True, timeout=10)
+        v_cmd = ["wsl", "bash", "-lc", "/usr/local/bin/velociraptor version"] if os.name == "nt" else ["/usr/local/bin/velociraptor", "version"]
+        r = subprocess.run(v_cmd, capture_output=True, text=True, timeout=10)
         if r.returncode == 0:
             m = [l.strip() for l in r.stdout.splitlines() if "version:" in l.lower()]
             info["linux_wsl"] = {
@@ -147,7 +148,10 @@ def run_vql_hunt(
     for qname, vql in queries:
         try:
             if use_wsl:
-                cmd = ["wsl", "bash", "-lc", f"/usr/local/bin/velociraptor query {json.dumps(vql)} --format jsonl"]
+                if os.name == "nt":
+                    cmd = ["wsl", "bash", "-lc", f"/usr/local/bin/velociraptor query {json.dumps(vql)} --format jsonl"]
+                else:
+                    cmd = ["/usr/local/bin/velociraptor", "query", vql, "--format", "jsonl"]
             else:
                 cmd = [wbin, "query", vql, "--format", "jsonl"]
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
@@ -174,7 +178,7 @@ def run_vql_hunt(
 
     elapsed = round(time.time() - t0, 1)
     md = [
-        f"# 🦖 Báo Cáo Velociraptor DFIR & Threat Hunting (Go — v7.9.0)",
+        f"# 🦖 Báo Cáo Velociraptor DFIR & Threat Hunting (Go — v14.0)",
         f"- **Thời điểm:** `{ts}` | **Bộ săn mối đe dọa:** `{title}` | **Thời lượng:** `{elapsed}s`",
         f"- **Chế độ thực thi:** `{'WSL2 Linux Binary' if use_wsl else 'Windows Native Go Binary'}` | **Tổng bản ghi DFIR:** `{total_rows}`",
         "",
@@ -213,13 +217,13 @@ def run_vql_hunt(
     }
 
 
-def generate_offline_collector_script(target_os: str = "windows", server_url: str = "http://10.7.0.19:2810") -> Dict[str, Any]:
+def generate_offline_collector_script(target_os: str = "windows", server_url: str = "http://10.7.0.3:2810") -> Dict[str, Any]:
     """Generate a ready-to-run Zero-Agent Offline Collector command/script for Windows or Linux endpoints."""
     target_os = (target_os or "windows").lower().strip()
     if target_os == "linux":
         script = (
             "#!/usr/bin/env bash\n"
-            "# Velociraptor Zero-Agent Linux DFIR Triage Collector (AI Security Audit v7.9.0)\n"
+            "# Velociraptor Zero-Agent Linux DFIR Triage Collector (AI Security Audit v14.0)\n"
             "set -e\n"
             "OUT_DIR=\"/tmp/velo_triage_$(hostname)_$(date +%Y%m%d_%H%M)\"\n"
             "mkdir -p \"$OUT_DIR\"\n"
@@ -238,7 +242,7 @@ def generate_offline_collector_script(target_os: str = "windows", server_url: st
             "note": f"Chạy trên máy Linux đích (đã có binary velociraptor-linux-amd64) rồi tải kết quả vào {server_url} để dựng Storyline Dual-Graph.",
         }
     script = (
-        "# Velociraptor Zero-Agent Windows DFIR Triage Collector (AI Security Audit v7.9.0)\n"
+        "# Velociraptor Zero-Agent Windows DFIR Triage Collector (AI Security Audit v14.0)\n"
         "$OutDir = \"$env:TEMP\\velo_triage_$($env:COMPUTERNAME)_$(Get-Date -Format 'yyyyMMdd_HHmm')\"\n"
         "New-Item -ItemType Directory -Force -Path $OutDir | Out-Null\n"
         "$Velo = '.\\velociraptor.exe'\n"

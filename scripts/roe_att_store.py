@@ -1,5 +1,5 @@
 """
-roe_att_store.py — AI Security Audit Platform v7.5.0 (Pha 1)
+roe_att_store.py — AI Security Audit Platform v14.0
 RoE Policy Gate (Decepticon-inspired) + Audit Task Tree (ATT — PentestGPT-inspired)
 SQLite-backed scope enforcement, audit log, and OWASP ASVS / CIS / NIST task tree state.
 
@@ -213,7 +213,7 @@ def init_db(db_path: Path) -> None:
                     json.dumps(ALL_AUDIT_MODES),
                     0,
                     1,
-                    "Chính sách RoE mặc định (v7.5.0). Thêm domain/IP/CIDR vào allowed_targets và bật enforce_strict=1 để khóa cứng phạm vi.",
+                    "Chính sách RoE mặc định (v14.0). Thêm domain/IP/CIDR vào allowed_targets và bật enforce_strict=1 để khóa cứng phạm vi.",
                     now,
                     now,
                 ),

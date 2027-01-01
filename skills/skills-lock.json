@@ -1,0 +1,241 @@
+{
+  "schema": "acefoods-skills-lock/v1",
+  "generated_at": "2027-01-01 19:55:57 SE Asia Standard Time",
+  "skills_count": 26,
+  "skills": {
+    "skills/find-skills": {
+      "path": "C:\\Users\\gd\\.agents\\skills\\find-skills",
+      "file_count": 1,
+      "bundle_sha256": "c6b30b309f1ffd4c38f1d0740d8f041ff5374287ecdbddcbf72c690af7326222",
+      "files": {
+        "SKILL.md": "1e85f6f9686e145aca4a124e3b704b9bbea9aa87e08515c1e352eee70f6e6e7a"
+      }
+    },
+    "skills/security-audit": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\security-audit",
+      "file_count": 20,
+      "bundle_sha256": "97d97f67f4dd7fa49a9bc067a5ca125b5860cdb9f392893a558be2c994cfd8e5",
+      "files": {
+        "AI-AND-LLM.md": "0d57a4d8b1ce05015e867bc89277aabf80f4a3031beba42df4481fc92027f83b",
+        "ATTACK-CLASSES.md": "fff6ce0269696d17bda38bfeb27410bdce820f2299cb68a7ceb81883204a3604",
+        "CLIENT-SIDE.md": "e9098dc5da89a996e28c25e9e3e3e976ec777a19c4f05c9a04cd4c0d4a3ce120",
+        "CLOUD-AND-DEPLOYMENT.md": "29514d7c3a9e83d48f1f519e70e8b2fde4e1d1ac92d2500737b6c8be718c3b2d",
+        "DATA-ISOLATION-AND-LIFECYCLE.md": "5c546940150363cb4039038e2c00c080a8d302e7a2e50f72f3960e4c67801b5e",
+        "DESKTOP-MOBILE-AND-LOCAL-IPC.md": "055fec61e744d5ba434cbf0c1f2994b1f83d961f5e43d89cc0bb690d16a11f3b",
+        "HUNTING.md": "b980765f1a616a141044b00e3dcbb7c36ec4d7cf43740d85985d0bdbca9cfe91",
+        "MEMORY-SAFETY-AND-BINARY.md": "c88390b508fc86838b7b12889499fabf28acfe32ca34f2d4ff655a420264f44f",
+        "PROTOCOLS-RPC-AND-MESSAGING.md": "2bc534260d9842cc9a6bb15615e58c5350201008880083da78969bdeb657a7ce",
+        "RECONNAISSANCE.md": "a02316fae383754621d312215170479685f85c1142b6c117a9a03c6ad8f907e4",
+        "report-schema.json": "7bea150f30dcef07df1859d33d01406953cf600f6a08250e1e59e10f252e2c4c",
+        "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md": "a9590f9966de194e51dd7c82f930bc910662f0275357e433e33758756755ec8d",
+        "SKILL.md": "2a68ab5531dfccedac2b054e0814f2b6517daae9887b3ee40afcc5d8a7063c3a",
+        "SUPPLY-CHAIN-AND-RELEASE.md": "c1eb0a8b9a6ab1e979b214ee70fd8fff4c173d4063fd82df82fc5269cb115c17",
+        "validate-coverage-ledger.cjs": "db2d1a36031ed1552e1d45cefe1da591ef4eebf2d3f3ee3b0298d07051e3a312",
+        "validate-coverage-ledger.test.cjs": "44dd5a6200952fb4f149a3f0dbabdbe116c402c63f0bd2858043207debe39bcc",
+        "validate-findings.cjs": "31dabfb5ed2454e4bfa5000fe0f2600df0df9f7ad1781a2fdb9a98a50f507963",
+        "validate-findings.test.cjs": "7c91656073b51cbb7e029e33804de97c1d8c0b52f3521fd60e3978133e8cb73a",
+        "VALIDATION-AND-REPORTING.md": "943e68578aa1d7031282837d1455cf64d1e95d032c9df09b3f182ce134e89072",
+        "WEB-PROTOCOL-AND-AUTH.md": "757c5191cc397ad7145ffe5b6ffa438bdd36fefd351da640267630d05f01bfae"
+      }
+    },
+    "skills/01-vietnamese-lyric-and-poetry-craft": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\01-vietnamese-lyric-and-poetry-craft",
+      "file_count": 1,
+      "bundle_sha256": "839b1b8bddab8cb3bfee0e232594cef6fce531c870a7a41454aa0525a4e3a6a1",
+      "files": {
+        "SKILL.md": "748042451a25fb065a4b4514e9b89dd6176371672d72f4fbf7740275c95c7259"
+      }
+    },
+    "skills/02-melody-hook-and-mashup-architecture": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\02-melody-hook-and-mashup-architecture",
+      "file_count": 1,
+      "bundle_sha256": "1350b6717ac8d57c91d120297a4584909818435a416ee6517cc9459160ecb485",
+      "files": {
+        "SKILL.md": "e894ce5084c21989e353874ec721eed3f7b48c866ac49b605ee78b9e3eed2e9d"
+      }
+    },
+    "skills/03-ai-arrangement-and-vocal-direction": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\03-ai-arrangement-and-vocal-direction",
+      "file_count": 1,
+      "bundle_sha256": "c310792198354dbc2b2b5b3bd3df8ae95568901af61a843dfbd0e1c1a74f0fc7",
+      "files": {
+        "SKILL.md": "7d4835cac69ad080924b385c0cd73fafa7442a0ad9072600246325ad611865b0"
+      }
+    },
+    "skills/04-vocal-qc-tone-repair-and-resing": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\04-vocal-qc-tone-repair-and-resing",
+      "file_count": 1,
+      "bundle_sha256": "02b7c52539d78ad485cf77693addbdc5f2e39f883aed90e26c4808067c9a7690",
+      "files": {
+        "SKILL.md": "cda729c91e65a83e7d589670b8ea0757d51c379e237cd3f2c160a9ce7646409d"
+      }
+    },
+    "skills/05-mixing-and-hiend-mastering": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\05-mixing-and-hiend-mastering",
+      "file_count": 1,
+      "bundle_sha256": "72b5531f1861d1020709c82f674f9b61943652d7f0b998c763e888dfe8cade2c",
+      "files": {
+        "SKILL.md": "7b4fe539923597183e6a800ebfa0c5a6e78fb55a27e1c44832dd4c7b393f22e6"
+      }
+    },
+    "skills/06-employee-voice-cloning-and-release-pack": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\06-employee-voice-cloning-and-release-pack",
+      "file_count": 1,
+      "bundle_sha256": "30b4dccbfe7a243f6a1e0944ef05d94866186d26143eabb6b0626908682465db",
+      "files": {
+        "SKILL.md": "5324691e3983320e135285410163bbcf5ba553755366f91c83207196699831b7"
+      }
+    },
+    "skills/07-album-concept-sequencing-and-release": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\07-album-concept-sequencing-and-release",
+      "file_count": 1,
+      "bundle_sha256": "2c65b91a1c624afe3c8789ec6cc5387946bd7771f4ca8702231fc535a59c3376",
+      "files": {
+        "SKILL.md": "aae59c35789c6b774c49bb484acfce12f4401bdb0e9a623fd04af6825b888d24"
+      }
+    },
+    "skills/08-album-art-director-and-visual-identity": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\08-album-art-director-and-visual-identity",
+      "file_count": 1,
+      "bundle_sha256": "5d7b80f14ba6af58000cd578acd6775914083ae8ad2f3ea12bf72aad8b8a0edf",
+      "files": {
+        "SKILL.md": "164b63e6f20428695e8a4de1caf1622ab90db2adef3f722597844da2c7741f81"
+      }
+    },
+    "skills/09-factory-v3-dual-gate-batch-ops": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\09-factory-v3-dual-gate-batch-ops",
+      "file_count": 1,
+      "bundle_sha256": "955d91577d0e6a1c891280486fb7580aaa6b9ecfd3a68c44c1d90dc191b5ef4c",
+      "files": {
+        "SKILL.md": "27b85143523dd51db5a76d199315c878261a1457443c0eb2fcbb6b689d42bfbf"
+      }
+    },
+    "skills/10-tunecore-legal-and-voice-rights-compliance": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\10-tunecore-legal-and-voice-rights-compliance",
+      "file_count": 1,
+      "bundle_sha256": "6f7266dfb7cf548b7261441e257ff2131eaf9c94d93a8f235a795015a889aa3c",
+      "files": {
+        "SKILL.md": "9d0796617b806f5bb6c908fe63d71778e1435c2943f9d2fdd9c99c4fb6ddedb3"
+      }
+    },
+    "skills/11-enterprise-secops-and-telegram-incident-response": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\11-enterprise-secops-and-telegram-incident-response",
+      "file_count": 1,
+      "bundle_sha256": "6f51461c870c51f83c112262fb342486c97f385bde6fc4f3066789944c2b757c",
+      "files": {
+        "SKILL.md": "93a6de466d6b8f778c82e3f073489c3f5910a4216e1f390fe9e15718ecb7ae52"
+      }
+    },
+    "skills/12-abbey-road-mastering-ab-and-multi-tenant-studio": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\12-abbey-road-mastering-ab-and-multi-tenant-studio",
+      "file_count": 1,
+      "bundle_sha256": "0fb29824ffe11dc8c8582b06e4591a15308011b47dbadb5e4bdd041c7413aaea",
+      "files": {
+        "SKILL.md": "dd2f0430604ae521d784d3315aca29528b31308ae96de0fcad93185103660e7a"
+      }
+    },
+    "skills/acefoods-docker-hardening-audit": {
+      "path": "d:\\IT-ACEFOODS\\ERP\\aisecurity-v8\\skills\\acefoods-docker-hardening-audit",
+      "file_count": 1,
+      "bundle_sha256": "28a621b36d67158f5f1fbb9c0abf7f432e596f11ac77a78b541021ce6fadc4bd",
+      "files": {
+        "SKILL.md": "e9032ca872c28069390493fad11822c8d1fee1f605d8cd4c6e56bf130fb042c5"
+      }
+    },
+    "skills/acefoods-linux-kernel-patch-sop": {
+      "path": "d:\\IT-ACEFOODS\\ERP\\aisecurity-v8\\skills\\acefoods-linux-kernel-patch-sop",
+      "file_count": 1,
+      "bundle_sha256": "00d859904388e91224b8b5a384a664c8119e4ef1402dfc0d3f90211a868949dc",
+      "files": {
+        "SKILL.md": "d7de619ed68ef9d2fbb9302c10410f1f3e16ec109b6180f0e61f8ceeb952298a"
+      }
+    },
+    "skills/acefoods-skill-supply-chain-guard": {
+      "path": "d:\\IT-ACEFOODS\\ERP\\aisecurity-v8\\skills\\acefoods-skill-supply-chain-guard",
+      "file_count": 1,
+      "bundle_sha256": "8241c42cd6f9d31aaf255ea0ddd3c15f6cd33dd537890eede10eff799d044a2e",
+      "files": {
+        "SKILL.md": "7f4acd3abe73bc611fb4354b82b5b3c1df0c60c63471ff215d8bf38b185c9d9c"
+      }
+    },
+    "skills/ai-security-audit": {
+      "path": "d:\\IT-ACEFOODS\\ERP\\aisecurity-v8\\skills\\ai-security-audit",
+      "file_count": 5,
+      "bundle_sha256": "b9dc8db14fe5e087f85abf51fcafde7478fa6e100632c0c4785bcf44200f71c4",
+      "files": {
+        "references/7-question-gate.md": "6879fc1b15de410222e8cee95d7baa9a2e9d4ccbd49c2543b9d72ae282645b44",
+        "references/agent-role-playbook.md": "143a2e20c79da8bbd626379dc0aa1050ad864a92b7e4802ea2f22f9e9cfa9d59",
+        "references/install-all-agents.md": "03f8e5fdc5df903e338b904e630242275e86a1be426d14bbdc78a012f2e4d296",
+        "references/playbooks-14.md": "f16fb1fd825b1b7108bc9fac7472e8e6cef554ed9b5f7e49adeeade03ce07ef0",
+        "SKILL.md": "93c7cf0d46d27b9de7f39f0c9aa0111ff7cf21d0468147ea6338405f9fc51388"
+      }
+    },
+    "skills/artex": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\artex",
+      "file_count": 1,
+      "bundle_sha256": "c3577afa9250f877b921fb868393937921bef1d11144b42666e5870d150e7226",
+      "files": {
+        "SKILL.md": "1c8915596e1951b13ce904087ff2b60b025e25c8c6b20b6037b4ddd8c2fb7840"
+      }
+    },
+    "skills/dipnet-hr-doc-ingestor": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\dipnet-hr-doc-ingestor",
+      "file_count": 4,
+      "bundle_sha256": "999482e6dd307a30890d8f34c6a321898098106248887d9c1675c9cb7d94b312",
+      "files": {
+        "assets/spec_template.yaml": "594d4e396d2e37ecc11bf3578c5968ce105668f3025a2bea48dc4f616197e527",
+        "references/specs.md": "f4c2d285ed179000a1ae629944926e2b08563bb53be456805edee29b88e981ab",
+        "scripts/scan_inbox.py": "81b27fd4277793550034dd38d381485d59414f0155ba6265d697713af56e722c",
+        "SKILL.md": "69d9d0041d13a4ac082e691bce9c9454a08f691bb51b545b2274a6981c3616df"
+      }
+    },
+    "skills/dipnet-license-audit": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\dipnet-license-audit",
+      "file_count": 1,
+      "bundle_sha256": "25bc90e02f65c5bd9fe2c6ea6de5298ed7ffc35b42ce614898a47df6a0eb542e",
+      "files": {
+        "SKILL.md": "f0adcdfe27f2c2996859649018ac0f3d79cc8fa4e1f914bfbad69879aa8120cb"
+      }
+    },
+    "skills/invest-book-second-brain": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\invest-book-second-brain",
+      "file_count": 1,
+      "bundle_sha256": "ec537def1761eddc7ef015db6b211cee20306be371473842b769333a71395b1c",
+      "files": {
+        "SKILL.md": "786370f3b8c86d95a403f81f2001eedf240913dabe305a245506b653d854030a"
+      }
+    },
+    "skills/smokyace-editorial-publisher": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\smokyace-editorial-publisher",
+      "file_count": 1,
+      "bundle_sha256": "816004bea3568c607f3dd26fbb67fd0bdda6c17530fb4a0257ff63f1cdece920",
+      "files": {
+        "SKILL.md": "ca41b6d9ae80033f94714bf51606e2c447dcd56e546dd3b80c14fc3182127540"
+      }
+    },
+    "skills/vn-bctc-forensic-auditor": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\vn-bctc-forensic-auditor",
+      "file_count": 1,
+      "bundle_sha256": "7b9262c3f94f30308a816f0233e093e6aacac407105e06a10ddb7a9ad547a6d0",
+      "files": {
+        "SKILL.md": "f2a701c18cf0bf91ccde1c08a15c6bd365ad4c6c0727b16058e456d789a93b6c"
+      }
+    },
+    "skills/vn-macro-oil-fed-strategist": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\vn-macro-oil-fed-strategist",
+      "file_count": 1,
+      "bundle_sha256": "974ce151db301149af2dfc1aebe933150f205b92439bcb7f6990eae11a45d114",
+      "files": {
+        "SKILL.md": "35df38c638d2649c6174b50762f12d5e01266dcc469c7650977a50adf22bc61a"
+      }
+    },
+    "skills/vn-stock-command-center": {
+      "path": "C:\\Users\\gd\\.gemini\\config\\skills\\vn-stock-command-center",
+      "file_count": 1,
+      "bundle_sha256": "830fed71610238e95475a0c96127246cff3dca90324dcd8348fe38e60f992ccb",
+      "files": {
+        "SKILL.md": "fb3792120cc92a5ca36c38e63eef4f0aad047da86ec0f3ab81f07d2a5c7065ef"
+      }
+    }
+  }
+}

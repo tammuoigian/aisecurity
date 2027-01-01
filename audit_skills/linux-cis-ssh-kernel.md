@@ -1,3 +1,14 @@
+---
+id: linux-cis-ssh-kernel
+name: Linux CIS, SSH & Kernel Hardening
+description: Audit SSH auth settings, root login, UFW/nftables, sysctl hardening, deleted running binaries, and Auditd.
+stacks: [ubuntu, linux]
+mitre_attack: [T1021.004, T1110, T1548.003]
+mitre_d3fend: [D3-MFA, D3-NTF, D3-PA]
+nist_csf: [PR.AA-01, PR.PS-01, DE.CM-01]
+asvs_focus: [V14]
+triggers: [ssh, sshd, cis, linux, ubuntu, kernel, auditd]
+---
 # Defensive Audit Skill: Linux Server CIS, SSH, UFW & Kernel Patch Hygiene
 - **Triggers:** `sshd_config`, `00_live_system_audit.md`, `ufw`, Ubuntu/Debian/RHEL servers.
 - **Static Checklist:**

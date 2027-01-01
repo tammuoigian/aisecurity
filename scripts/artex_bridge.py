@@ -1,5 +1,5 @@
 """
-artex_bridge.py — AI Security Audit Platform v7.7.0 (Pha 2)
+artex_bridge.py — AI Security Audit Platform v14.0
 Read-Only Bridge: ARTEX Sandbox Verification (:8787) -> AI Security Audit Unified Hub (:2810).
 
 Imports verified dynamic findings from ARTEX (via HTTP API or JSON export), normalizes them
@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-DEFAULT_ARTEX_URL = os.environ.get("ARTEX_URL", "http://127.0.0.1:8787").rstrip("/")
+DEFAULT_ARTEX_URL = os.environ.get("ARTEX_URL", "http://10.7.0.19:8787").rstrip("/")
 
 SECRET_REDACT_RE = re.compile(
     r"(?i)(password|passwd|secret|token|api_?key|authorization|cookie)\s*[:=]\s*([^\s,;\"']{6,})"
@@ -155,7 +155,7 @@ def normalize_and_save_artex_findings(
         by_sev[f["severity"]] = by_sev.get(f["severity"], 0) + 1
 
     res = {
-        "schema_version": "aisec-artex-bridge-v7.7",
+        "schema_version": "aisec-artex-bridge-v14.0",
         "source": "ARTEX",
         "artex_url": artex_url,
         "task_id": str(task_id or ""),
@@ -165,7 +165,7 @@ def normalize_and_save_artex_findings(
     }
 
     md = [
-        f"# 🔗 Phát hiện Đã Xác minh Động từ ARTEX (`[ARTEX-VERIFIED]` — v7.7.0)",
+        f"# 🔗 Phát hiện Đã Xác minh Động từ ARTEX (`[ARTEX-VERIFIED]` — v14.0)",
         f"- **Nguồn:** `{artex_url}` | **Task ID:** `{task_id or 'all'}` | **Đồng bộ lúc:** `{res['synced_at']}`",
         f"- **Tổng phát hiện:** `{len(normalized)}` (CRITICAL: `{by_sev['CRITICAL']}`, HIGH: `{by_sev['HIGH']}`, MEDIUM: `{by_sev['MEDIUM']}`, LOW: `{by_sev['LOW']}`)",
         "",

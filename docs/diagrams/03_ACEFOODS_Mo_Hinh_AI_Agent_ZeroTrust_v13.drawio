@@ -1,0 +1,172 @@
+<mxfile host="app.diagrams.net" modified="2026-12-19T15:50:00.000Z" agent="ACEFOODS-ZeroTrust-OASM-v13" version="24.7.0">
+  <diagram id="acefoods-ai-agent-v13" name="ACEFOODS AI Agent Zero-Trust & OASM v13">
+    <mxGraphModel dx="1800" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="1040" background="#f8fafc" math="0" shadow="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#cbd5e1;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="10" y="10" width="1660" height="1020" as="geometry" />
+        </mxCell>
+        <mxCell id="3" value="&lt;b&gt;🛡️ MÔ HÌNH &amp;amp; LUỒNG VẬN HÀNH AI AGENT ZERO-TRUST + OASM EASM — ACEFOODS v13&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:12px&#x27; color=&#x27;#cbd5e1&#x27;&gt;① Quản trị viên ra lệnh → ② Cổng Zero-Trust Ed25519 → ③ 6 Purple Agents (+4 Biến thể WAF mới) → ④ Não AI Hybrid GPU (Colab Auto-Connect ↔ Local 0đ) → ⑤ OASM EASM + 25 Luật + Sổ cái + Falco&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0f172a;strokeColor=#38bdf8;strokeWidth=2;fontColor=#ffffff;fontSize=17.5;" vertex="1" parent="1">
+          <mxGeometry x="30" y="26" width="1620" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="4" value="&lt;font style=&#x27;font-size:28px&#x27;&gt;👤&lt;/font&gt;&lt;br/&gt;&lt;b&gt;① QUẢN TRỊ AN NINH / IT SECOPS&lt;/b&gt;&lt;br/&gt;&lt;font color=&#x27;#475569&#x27;&gt;• Telegram: /easm /ledger&lt;br/&gt;• Web Portal :2810&lt;br/&gt;• Báo cáo sáng 07:30&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#2563eb;strokeWidth=2.5;fontColor=#0f172a;fontSize=11.5;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="116" width="260" height="174" as="geometry" />
+        </mxCell>
+        <mxCell id="5" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=2;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="325" y="116" width="510" height="174" as="geometry" />
+        </mxCell>
+        <mxCell id="6" value="&lt;b&gt;② CỔNG ZERO-TRUST AI AGENT (10.7.0.3)&lt;/b&gt;" style="text;html=1;align=left;fontColor=#1d4ed8;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="340" y="124" width="480" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="7" value="&lt;font style=&#x27;font-size:24px&#x27;&gt;🤖&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Hermes Planner&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;Đọc câu hỏi&lt;br/&gt;Cấm chặn IP LAN&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#3b82f6;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="154" width="148" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="8" value="&lt;font style=&#x27;font-size:24px&#x27;&gt;🔑&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Ed25519 Lease&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;Vé ký số 1 lần&lt;br/&gt;Hạn 90 giây&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fefce8;strokeColor=#eab308;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="506" y="154" width="148" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="9" value="&lt;font style=&#x27;font-size:24px&#x27;&gt;⚡&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Executor&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;Quản trị /approve&lt;br/&gt;Ghi Sổ cái&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="672" y="154" width="148" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="10" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#9333ea;strokeWidth=2;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="875" y="116" width="775" height="174" as="geometry" />
+        </mxCell>
+        <mxCell id="11" value="&lt;b&gt;④ BỘ NÃO AI — HYBRID GPU AUTO-FAILOVER (COLAB PRO+ TỰ KẾT NỐI QUA TELEGRAM)&lt;/b&gt;" style="text;html=1;align=left;fontColor=#7e22ce;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="890" y="124" width="740" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="12" value="&lt;font style=&#x27;font-size:24px&#x27;&gt;🔀&lt;/font&gt;&lt;br/&gt;&lt;b&gt;GPU Router&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;OWASP LLM01 + Ẩn PII&lt;br/&gt;Ưu tiên Colab&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a855f7;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="890" y="154" width="165" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="13" value="&lt;font style=&#x27;font-size:24px&#x27;&gt;☁️&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Colab Pro+ L4 / A100 (v13)&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#6b21a8&#x27;&gt;&lt;b&gt;Nemotron-30B / Muse-Glimmer / 72B&lt;/b&gt; (Phân tích sâu)&lt;br/&gt;Bấm Run all → Tự bắn Auto-Sync (&amp;lt;3s)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7e22ce;strokeWidth=2;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1075" y="154" width="285" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="14" value="&lt;font style=&#x27;font-size:24px&#x27;&gt;🖥️&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Local 10.7.0.19 (RTX 3050)&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#0369a1&#x27;&gt;&lt;b&gt;deepseek-9b&lt;/b&gt; + &lt;b&gt;qwen3-vl&lt;/b&gt; (Ảnh)&lt;br/&gt;Tự Fallback 0đ · Xả VRAM 60s&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1380" y="154" width="255" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="15" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6366f1;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="30" y="322" width="1620" height="326" as="geometry" />
+        </mxCell>
+        <mxCell id="16" value="&lt;font style=&#x27;font-size:18px&#x27;&gt;🟣&lt;/font&gt; &lt;b&gt;③ BỘ ĐIỀU PHỐI PURPLE ORCHESTRATOR (Tự chạy 01:45 AM · siemace 10.7.0.3)&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:11px&#x27; color=&#x27;#e0e7ff&#x27;&gt;Gọi 6 Agent đo dữ liệu thật + OASM EASM → Ghép Raw JSON → Nhờ Bộ não AI phân tích → Chấm Scorecard 100đ&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#4338ca;strokeColor=#312e81;strokeWidth=2;fontColor=#ffffff;fontSize=12;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="470" y="336" width="740" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="17" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff1f2;strokeColor=#f43f5e;strokeWidth=1.8;" vertex="1" parent="1">
+          <mxGeometry x="50" y="418" width="775" height="212" as="geometry" />
+        </mxCell>
+        <mxCell id="18" value="&lt;b&gt;🔴 CỤM 3 RED AGENTS — THỬ ĐÂM XUYÊN AN TOÀN (+ BIẾN THỂ MỚI)&lt;/b&gt;" style="text;html=1;align=left;fontColor=#be123c;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="66" y="424" width="480" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="19" value="&lt;font style=&#x27;font-size:26px&#x27;&gt;🛡️&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Agent 1: Edge WAF&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;8 CVE cũ + &lt;b&gt;4 Biến thể mới&lt;/b&gt;&lt;br/&gt;(Thử độ nhạy CRS 4.28)&lt;br/&gt;&lt;b&gt;Chặn HTTP 403&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#f43f5e;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="66" y="454" width="238" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="20" value="&lt;font style=&#x27;font-size:26px&#x27;&gt;🔎&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Agent 2: App &amp;amp; SAST&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;Nmap nội bộ APP/API&lt;br/&gt;Kiểm tra ARTEX :8787&lt;br/&gt;&lt;b&gt;0 cổng lạ&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#f43f5e;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="318" y="454" width="238" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="21" value="&lt;font style=&#x27;font-size:26px&#x27;&gt;🍯&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Agent 3: DB &amp;amp; Bẫy&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;OpenCanary 10 cổng&lt;br/&gt;TrueNAS 514 + DNS HA&lt;br/&gt;&lt;b&gt;Bẫy &amp;amp; NAS sống&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#f43f5e;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="570" y="454" width="238" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="22" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0284c7;strokeWidth=1.8;" vertex="1" parent="1">
+          <mxGeometry x="855" y="418" width="775" height="212" as="geometry" />
+        </mxCell>
+        <mxCell id="23" value="&lt;b&gt;🔵 CỤM 3 BLUE AGENTS — GIÁM SÁT, SĂN DẤU VẾT &amp;amp; BÁO CÁO&lt;/b&gt;" style="text;html=1;align=left;fontColor=#0369a1;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="871" y="424" width="460" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="24" value="&lt;font style=&#x27;font-size:26px&#x27;&gt;👁️&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Agent 4: SOC &amp;amp; RAM&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;Wazuh v5.0 (8/8 Active)&lt;br/&gt;NOC 9 Server · 10 Web&lt;br/&gt;&lt;b&gt;Canh RAM &amp;lt;85%&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0284c7;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="871" y="454" width="238" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="25" value="&lt;font style=&#x27;font-size:26px&#x27;&gt;🔬&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Agent 5: DFIR Hunt&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;Velociraptor (:8889)&lt;br/&gt;MISP IOC (:8443)&lt;br/&gt;&lt;b&gt;Săn Ransomware&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0284c7;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1123" y="454" width="238" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="26" value="&lt;font style=&#x27;font-size:26px&#x27;&gt;📋&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Agent 6: AI Báo cáo&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10.5px&#x27; color=&#x27;#475569&#x27;&gt;Scorecard 100đ + EASM&lt;br/&gt;Telegram HTML v13&lt;br/&gt;&lt;b&gt;Bằng chứng gốc&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0284c7;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1375" y="454" width="238" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="27" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="30" y="680" width="960" height="164" as="geometry" />
+        </mxCell>
+        <mxCell id="28" value="&lt;b&gt;⑤ OASM EASM (CHỐNG 0-DAY / SHADOW IT) &amp;amp; LỚP BẢO CHỨNG ZERO-TRUST&lt;/b&gt;" style="text;html=1;align=left;fontColor=#047857;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="46" y="686" width="600" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="29" value="&lt;font style=&#x27;font-size:22px&#x27;&gt;🌍&lt;/font&gt;&lt;br/&gt;&lt;b&gt;OASM EASM (/easm)&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10px&#x27; color=&#x27;#475569&#x27;&gt;Subfinder · Httpx · Katana&lt;br/&gt;&lt;b&gt;Nuclei -ut&lt;/b&gt; (01:15) · Trivy&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0284c7;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="46" y="716" width="225" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="30" value="&lt;font style=&#x27;font-size:22px&#x27;&gt;✅&lt;/font&gt;&lt;br/&gt;&lt;b&gt;28 Infra-Invariants&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10px&#x27; color=&#x27;#475569&#x27;&gt;Kiểm 28 luật (+SPF/DMARC/LLM01)&lt;br/&gt;WAF · OWASP · DNS · VPN&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#06b6d4;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="282" y="716" width="225" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="31" value="&lt;font style=&#x27;font-size:22px&#x27;&gt;⛓️&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Audit Ledger Ed25519&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10px&#x27; color=&#x27;#475569&#x27;&gt;Chuỗi băm SHA-256&lt;br/&gt;Cấm sửa lịch sử · /ledger&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#16a34a;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="518" y="716" width="225" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="32" value="&lt;font style=&#x27;font-size:22px&#x27;&gt;🦅&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Falco eBPF (.17)&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10px&#x27; color=&#x27;#475569&#x27;&gt;5 luật Kernel Container&lt;br/&gt;Bắt shell ẩn &amp;amp; egress LAN&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="754" y="716" width="222" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="33" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="1015" y="680" width="635" height="164" as="geometry" />
+        </mxCell>
+        <mxCell id="34" value="&lt;b&gt;⑥ HẠ TẦNG THẬT ACEFOODS (9 SERVER · 10 DOMAIN · 8/8 WAZUH 5.0)&lt;/b&gt;" style="text;html=1;align=left;fontColor=#1e293b;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="686" width="560" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="35" value="&lt;font style=&#x27;font-size:22px&#x27;&gt;🌐&lt;/font&gt;&lt;br/&gt;&lt;b&gt;Edge WAAP&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10px&#x27; color=&#x27;#475569&#x27;&gt;ProxyHA .5/.21&lt;br/&gt;CRS 4.28 · Labyrinth&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0284c7;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="716" width="196" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="36" value="&lt;font style=&#x27;font-size:22px&#x27;&gt;🖥️&lt;/font&gt;&lt;br/&gt;&lt;b&gt;App·DB·Web·VPN&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10px&#x27; color=&#x27;#475569&#x27;&gt;ERP · API · DB · Mail&lt;br/&gt;Web (.17) · WG (.1)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7c3aed;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1236" y="716" width="196" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="37" value="&lt;font style=&#x27;font-size:22px&#x27;&gt;🗄️&lt;/font&gt;&lt;br/&gt;&lt;b&gt;SOC &amp;amp; Vault&lt;/b&gt;&lt;br/&gt;&lt;font style=&#x27;font-size:10px&#x27; color=&#x27;#475569&#x27;&gt;Wazuh 5.0 · TheHive&lt;br/&gt;TrueNAS ZFS Hold&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#059669;strokeWidth=1.8;fontColor=#0f172a;fontSize=11;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1442" y="716" width="196" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="38" value="&lt;b&gt;💡 HIỂU NGAY TRONG 10 GIÂY — CÁCH HỆ THỐNG ĐỠ 0-DAY &amp;amp; KẾT NỐI COLAB PRO+:&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Đỡ Payload mới (0-Day):&lt;/b&gt; ModSec CRS 4.28 chặn theo ngữ pháp + &lt;b&gt;Agent 1 thử 4 biến thể mới mỗi đêm&lt;/b&gt; + &lt;b&gt;Nuclei -ut&lt;/b&gt; tự kéo CVE mới hằng ngày + &lt;b&gt;Falco eBPF &amp;amp; 4 ASR&lt;/b&gt; chặn hành vi chạy shell.&lt;br/&gt;• &lt;b&gt;Phát hiện Shadow IT (OASM):&lt;/b&gt; &lt;b&gt;Subfinder + Httpx + Katana&lt;/b&gt; tự quét &lt;code&gt;*.acefoods.vn&lt;/code&gt; &amp;amp; &lt;code&gt;demo.acefoods.vn&lt;/code&gt;, báo Telegram ngay nếu xuất hiện subdomain/cổng lạ (tách biệt 100% &lt;code&gt;smokyace.vn&lt;/code&gt;).&lt;br/&gt;• &lt;b&gt;Colab Pro+ Tự Kết Nối:&lt;/b&gt; Bấm &lt;b&gt;Run all&lt;/b&gt; trên Colab → tự bắn tin nhắn &lt;code&gt;ACEFOODS_COLAB_AUTOSYNC&lt;/code&gt; vào Telegram → &lt;b&gt;Hermes Bot tự gắn vào GPU Router (&amp;lt;3s)&lt;/b&gt;; khi tắt Colab tự chuyển về Local &lt;code&gt;10.7.0.19&lt;/code&gt; (0đ)." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fefce8;strokeColor=#eab308;strokeWidth=2;fontColor=#1e293b;fontSize=11.5;align=left;spacingLeft=16;" vertex="1" parent="1">
+          <mxGeometry x="30" y="868" width="1620" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="39" value="① Lệnh" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=2.5;fontColor=#2563eb;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="4" target="7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="40" value="Lease" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#ca8a04;strokeWidth=2.5;fontColor=#ca8a04;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="7" target="8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="41" value="/approve" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16a34a;strokeWidth=2.5;fontColor=#16a34a;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="8" target="9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="42" value="Kích hoạt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#4338ca;strokeWidth=2.5;fontColor=#4338ca;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="7" target="16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="43" value="Raw JSON" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9333ea;strokeWidth=2.5;fontColor=#9333ea;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="16" target="12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="44" value="Chính (35B)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7e22ce;strokeWidth=2.5;fontColor=#7e22ce;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="12" target="13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="45" value="Fallback 0đ" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284c7;strokeWidth=2.5;fontColor=#0284c7;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="12" target="14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="46" value="Auto-Sync TG" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7e22ce;strokeWidth=2.5;fontColor=#7e22ce;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="13" target="7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="47" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#f43f5e;strokeWidth=2.5;fontColor=#f43f5e;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="16" target="19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="48" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#f43f5e;strokeWidth=2.5;fontColor=#f43f5e;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="16" target="20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="49" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#f43f5e;strokeWidth=2.5;fontColor=#f43f5e;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="16" target="21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="50" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284c7;strokeWidth=2.5;fontColor=#0284c7;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="16" target="24">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="51" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284c7;strokeWidth=2.5;fontColor=#0284c7;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="16" target="25">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="52" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284c7;strokeWidth=2.5;fontColor=#0284c7;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="16" target="26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="53" value="Ký sổ cái" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16a34a;strokeWidth=2.5;fontColor=#16a34a;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="29" target="31">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="54" value="JSON → Wazuh" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#ea580c;strokeWidth=2.5;fontColor=#ea580c;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="32" target="37">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="55" value="Telemetry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2.5;fontColor=#059669;fontSize=11;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="37" target="24">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
