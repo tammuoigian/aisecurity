@@ -34,7 +34,16 @@ ALERTS_JSON_CANDIDATES = [
     Path("/var/lib/docker/volumes/wazuh5_wazuh_logs/_data/alerts/alerts.json"),
     Path("/var/ossec/logs/alerts/alerts.json"),
 ]
-ALERTS_JSON_PATH = next((p for p in ALERTS_JSON_CANDIDATES if p.exists()), ALERTS_JSON_CANDIDATES[0])
+
+
+def _safe_exists(p: Path) -> bool:
+    try:
+        return p.exists() and os.access(str(p), os.R_OK)
+    except OSError:
+        return False
+
+
+ALERTS_JSON_PATH = next((p for p in ALERTS_JSON_CANDIDATES if _safe_exists(p)), ALERTS_JSON_CANDIDATES[0])
 
 _SSL_CTX = ssl._create_unverified_context()
 
@@ -89,8 +98,8 @@ def _tail_alerts_json(max_lines: int = 1500) -> List[Dict[str, Any]]:
     """Read recent alerts safely from Wazuh alerts.json (or docker exec fallback)."""
     lines: List[str] = []
     try:
-        target_p = next((p for p in ALERTS_JSON_CANDIDATES if p.exists()), ALERTS_JSON_PATH)
-        if target_p.exists():
+        target_p = next((p for p in ALERTS_JSON_CANDIDATES if _safe_exists(p)), None)
+        if target_p is not None:
             proc = subprocess.run(
                 ["tail", "-n", str(max_lines), str(target_p)],
                 capture_output=True, text=True, timeout=8,
