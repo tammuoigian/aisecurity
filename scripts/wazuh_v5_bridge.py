@@ -28,12 +28,13 @@ DATA_DIR = Path(os.environ.get("AISEC_DATA_DIR", "/opt/acefoods-ai-secops/data")
 WAZUH5_ENV_FILE = DATA_DIR / "wazuh5_manager.env"
 WAZUH_API_BASE = os.environ.get("WAZUH_API_URL", "https://127.0.0.1:55000").rstrip("/")
 WAZUH_INDEXER_BASE = os.environ.get("WAZUH_INDEXER_URL", "https://127.0.0.1:9200").rstrip("/")
-ALERTS_JSON_PATH = Path(
-    os.environ.get(
-        "WAZUH_ALERTS_JSON",
-        "/var/lib/docker/volumes/wazuh5_wazuh_logs/_data/alerts/alerts.json",
-    )
-)
+ALERTS_JSON_CANDIDATES = [
+    Path(os.environ.get("WAZUH_ALERTS_JSON", "/var/lib/docker/volumes/single-node_wazuh_logs/_data/alerts/alerts.json")),
+    Path("/var/lib/docker/volumes/single-node_wazuh_logs/_data/alerts/alerts.json"),
+    Path("/var/lib/docker/volumes/wazuh5_wazuh_logs/_data/alerts/alerts.json"),
+    Path("/var/ossec/logs/alerts/alerts.json"),
+]
+ALERTS_JSON_PATH = next((p for p in ALERTS_JSON_CANDIDATES if p.exists()), ALERTS_JSON_CANDIDATES[0])
 
 _SSL_CTX = ssl._create_unverified_context()
 
@@ -88,9 +89,10 @@ def _tail_alerts_json(max_lines: int = 1500) -> List[Dict[str, Any]]:
     """Read recent alerts safely from Wazuh alerts.json (or docker exec fallback)."""
     lines: List[str] = []
     try:
-        if ALERTS_JSON_PATH.exists():
+        target_p = next((p for p in ALERTS_JSON_CANDIDATES if p.exists()), ALERTS_JSON_PATH)
+        if target_p.exists():
             proc = subprocess.run(
-                ["tail", "-n", str(max_lines), str(ALERTS_JSON_PATH)],
+                ["tail", "-n", str(max_lines), str(target_p)],
                 capture_output=True, text=True, timeout=8,
             )
             lines = proc.stdout.splitlines()
@@ -102,7 +104,7 @@ def _tail_alerts_json(max_lines: int = 1500) -> List[Dict[str, Any]]:
             proc = subprocess.run(
                 [
                     "bash", "-c",
-                    f"docker exec single-node-wazuh.manager-1 tail -n {max_lines} /var/ossec/logs/alerts/alerts.json 2>/dev/null || true",
+                    f"for c in single-node-wazuh.manager single-node-wazuh.manager-1; do docker exec $c tail -n {max_lines} /var/ossec/logs/alerts/alerts.json 2>/dev/null && break; done || true",
                 ],
                 capture_output=True, text=True, timeout=10,
             )
@@ -182,10 +184,13 @@ def get_wazuh_alerts(hours: int = 24, min_level: int = 7, limit: int = 30) -> Di
         if ts and ts < cutoff:
             continue
         mitre = rule.get("mitre") or {}
+        data_obj = ev.get("data") or {}
+        src_ip = str(data_obj.get("srcip") or data_obj.get("src_ip") or ((data_obj.get("win") or {}).get("eventdata") or {}).get("ipAddress") or "").strip()
         matched.append({
             "timestamp": ev.get("timestamp"),
             "agent": (ev.get("agent") or {}).get("name"),
             "agent_ip": (ev.get("agent") or {}).get("ip"),
+            "src_ip": src_ip,
             "rule_id": rule.get("id"),
             "level": lvl,
             "description": rule.get("description"),

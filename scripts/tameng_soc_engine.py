@@ -469,7 +469,7 @@ def check_enforce_readiness(hours: int = 168) -> Dict[str, Any]:
 # =============================================================================
 # 5. DUAL-AI DEBATE PANEL (Prosecutor vs Benign Advocate on Local Ollama 0đ)
 # =============================================================================
-def _ollama_chat_fast(model: str, system: str, prompt: str, ollama_url: str, timeout: int = 90) -> str:
+def _ollama_chat_fast(model: str, system: str, prompt: str, ollama_url: str, timeout: int = 120, unload_after: bool = True) -> str:
     import ollama_vram
     body: Dict[str, Any] = {
         "model": model,
@@ -478,8 +478,8 @@ def _ollama_chat_fast(model: str, system: str, prompt: str, ollama_url: str, tim
             {"role": "user", "content": prompt + ("\n/no_think" if "qwen3" in model.lower() else "")},
         ],
         "stream": False,
-        "keep_alive": 0,
-        "options": {"temperature": 0.15, "num_ctx": 4096, "num_predict": 450},
+        "keep_alive": 0 if unload_after else "60s",
+        "options": {"temperature": 0.15, "num_ctx": 4096, "num_predict": 260},
     }
     if "qwen3" in model.lower() or "deepseek-r1" in model.lower():
         body["think"] = False
@@ -496,31 +496,50 @@ def _ollama_chat_fast(model: str, system: str, prompt: str, ollama_url: str, tim
         txt = re.sub(r"<think>[\s\S]*?</think>", "", txt, flags=re.I).strip()
         return txt
     finally:
-        ollama_vram.unload_model(model, ollama_url=ollama_url)
+        if unload_after:
+            ollama_vram.unload_model(model, ollama_url=ollama_url)
 
 
 def run_dual_ai_debate(incident: Dict[str, Any], ollama_url: str = "") -> Dict[str, Any]:
     """Tameng-style Dual-AI Debate: Model A argues Attack (Prosecutor) vs Model B argues Benign (Advocate)."""
     if not ollama_url:
         ollama_url = os.environ.get("OLLAMA_URL", "http://10.7.0.19:11434").rstrip("/")
-    ev_json = json.dumps(incident, ensure_ascii=False)[:2600]
+    ev_json = json.dumps(incident, ensure_ascii=False)[:1800]
     t0 = time.monotonic()
 
     m_pros = "deepseek-v4-pro-9b-32k:latest"
     m_adv = "qwen3-vl:8b"
 
-    pros_text = _ollama_chat_fast(
-        m_pros,
-        "Bạn là AI Prosecutor (Công tố viên SOC). Chỉ dựa trên bằng chứng JSON được cung cấp, nêu ngắn gọn (tối đa 4 gạch đầu dòng tiếng Việt) lý do sự cố này CÓ THỂ là tấn công thật và tác động nếu bỏ qua.",
-        f"Bằng chứng Incident:\n{ev_json}",
-        ollama_url,
-    )
-    adv_text = _ollama_chat_fast(
-        m_adv,
-        "Bạn là AI Benign Advocate (Biện hộ chống báo động giả). Chỉ dựa trên bằng chứng JSON được cung cấp, nêu ngắn gọn (tối đa 4 gạch đầu dòng tiếng Việt) lời giải thích vô hại/quản trị bình thường hoặc dấu hiệu cảnh báo giả, và chốt cuối dòng 1 nhãn duy nhất: [CONFIRMED_ATTACK] hoặc [LIKELY_BENIGN] hoặc [INVESTIGATE_FURTHER].",
-        f"Bằng chứng Incident:\n{ev_json}\n\nLập luận từ Prosecutor:\n{pros_text[:900]}",
-        ollama_url,
-    )
+    try:
+        pros_text = _ollama_chat_fast(
+            m_pros,
+            "Bạn là AI Prosecutor (Công tố viên SOC). Chỉ dựa trên JSON bằng chứng, viết tối đa 3 gạch đầu dòng tiếng Việt ngắn gọn: vì sao sự cố này CÓ THỂ là tấn công thật.",
+            f"Incident:\n{ev_json}",
+            ollama_url,
+            timeout=90,
+            unload_after=False,
+        )
+    except Exception as ex:
+        pros_text = f"(Prosecutor {m_pros} tạm quá thời gian: {type(ex).__name__})"
+
+    try:
+        adv_text = _ollama_chat_fast(
+            m_adv,
+            "Bạn là AI Benign Advocate (Biện hộ chống báo động giả). Dựa trên JSON và lập luận Prosecutor, viết tối đa 3 gạch đầu dòng tiếng Việt ngắn gọn giải thích khả năng vô hại/quản trị, và kết thúc bằng ĐÚNG 1 nhãn: [CONFIRMED_ATTACK] hoặc [LIKELY_BENIGN] hoặc [INVESTIGATE_FURTHER].",
+            f"Incident:\n{ev_json}\n\nProsecutor:\n{pros_text[:700]}",
+            ollama_url,
+            timeout=90,
+            unload_after=True,
+        )
+    except Exception as ex:
+        adv_text = f"(Advocate {m_adv} tạm quá thời gian: {type(ex).__name__}) [INVESTIGATE_FURTHER]"
+    finally:
+        try:
+            import ollama_vram
+            ollama_vram.unload_model(m_pros, ollama_url=ollama_url)
+            ollama_vram.unload_model(m_adv, ollama_url=ollama_url)
+        except Exception:
+            pass
     verdict = "INVESTIGATE_FURTHER"
     for v in ("CONFIRMED_ATTACK", "LIKELY_BENIGN", "INVESTIGATE_FURTHER"):
         if v in adv_text.upper():
